@@ -681,4 +681,68 @@
     }
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x, y, w, 2);
   };
+
+  // ---- Generated pixel-art assets (js/artdata.js) -----------------------------
+  // Pixel art made with an image model and forced onto a true pixel grid by tools/pixelize.py.
+  // When an asset exists it replaces the hand-coded fallback above; callers do not change.
+  const LOADED = {};
+  // Character sprites are drawn at 2x the detail of the fallback sprites, so caller scales halve.
+  const SPRITE_FILE = { hero: 'spr_hero', rat: 'spr_rat', slime: 'spr_slime', skeleton: 'spr_skeleton', shaman: 'spr_shaman', imp: 'spr_imp', knight: 'spr_knight', king: 'spr_king', spider: 'spr_spider',
+    chest: 'prop_chest', chest_open: 'prop_chest_open', fire: 'prop_fire', well: 'prop_well', shrine: 'prop_shrine', mystery: 'prop_mystery', bones: 'prop_bones', satchel: 'prop_satchel', mushrooms: 'prop_mushrooms' };
+  const UNIT = 2;
+  art.loadAssets = () => Promise.all(Object.entries(BPD.ART_DATA || {}).map(([k, v]) => new Promise((res) => {
+    const im = new Image();
+    im.onload = () => { LOADED[k] = im; res(); };
+    im.onerror = () => res();
+    im.src = v.src;
+  })));
+  art.hasImg = (k) => !!LOADED[k];
+  art.img = (k) => LOADED[k] || null;
+  // Returns a data URL of a loaded asset scaled with nearest-neighbour (and optionally flipped/greyed/whitened).
+  art.assetURL = (key, scale, opts) => {
+    opts = opts || {};
+    const im = LOADED[key];
+    if (!im) return '';
+    scale = scale || 1;
+    return cached(['asset', key, scale, opts.flip ? 1 : 0, opts.gray ? 1 : 0, opts.white ? 1 : 0].join(':'), () => {
+      const w = Math.max(1, Math.round(im.width * scale)), h = Math.max(1, Math.round(im.height * scale));
+      const c = makeCanvas(w, h);
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      if (opts.flip) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+      ctx.drawImage(im, 0, 0, w, h);
+      if (opts.gray || opts.white) {
+        const d = ctx.getImageData(0, 0, w, h);
+        for (let i = 0; i < d.data.length; i += 4) {
+          if (opts.white) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; continue; }
+          const l = d.data[i] * 0.3 + d.data[i + 1] * 0.59 + d.data[i + 2] * 0.11;
+          d.data[i] = d.data[i + 1] = d.data[i + 2] = l * 0.55;
+        }
+        ctx.putImageData(d, 0, 0);
+      }
+      return c.toDataURL();
+    });
+  };
+  const baseSpriteURL = art.spriteURL, baseSpriteSize = art.spriteSize, basePackURL = art.packURL;
+  art.spriteURL = (name, scale, frame, opts) => {
+    const key = SPRITE_FILE[name];
+    if (key && LOADED[key]) {
+      let s = (scale || 1) / UNIT;
+      if (s >= 1) s = Math.round(s);
+      return art.assetURL(key, s, opts);
+    }
+    return baseSpriteURL(SPR[name] ? name : 'chest', scale, frame, opts);
+  };
+  art.spriteSize = (name) => {
+    const key = SPRITE_FILE[name];
+    if (key && LOADED[key]) return { w: LOADED[key].width / UNIT, h: LOADED[key].height / UNIT };
+    return baseSpriteSize(name);
+  };
+  art.packURL = (packId, opts) => {
+    const key = 'pack_' + packId;
+    if (LOADED[key]) return art.assetURL(key, 1, { gray: opts && opts.locked });
+    return basePackURL(packId, opts);
+  };
+  art.cardArtURL0 = art.cardArtURL;
+  art.cardArtURL = (id, gray) => (LOADED['card_' + id] ? art.assetURL('card_' + id, 1, { gray }) : art.cardArtURL0(id, gray));
 })(typeof window !== 'undefined' ? window : globalThis);

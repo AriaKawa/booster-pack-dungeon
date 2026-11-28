@@ -86,7 +86,7 @@
     const layer = Math.min(BPD.MAP_LAYERS, r.cleared + 1);
     UI.render(`<div class="screen map">
       ${runBar('FLOOR ' + layer + '/' + BPD.MAP_LAYERS)}
-      <canvas class="map-canvas" id="mapc" width="320" height="150"></canvas>
+      <canvas class="map-canvas" id="mapc" width="640" height="300"></canvas>
       <div class="floor-labels">${r.map.layers.map((l, li) => `<span class="${li === r.cleared ? 'cur' : li < r.cleared ? 'done' : ''}" style="left:${(26 + li * 39) * MS}px">${li === BPD.MAP_LAYERS - 1 ? 'BOSS' : 'F' + (li + 1)}</span>`).join('')}</div>
       <img class="map-hero" id="mhero" src="${art.spriteURL('hero', MS)}" alt="">
       <div class="map-legend">
@@ -123,6 +123,8 @@
     }
     function draw() {
       frame++;
+      // Geometry is laid out on a 320x150 grid; the canvas is 2x so sprites can show at native detail.
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
       const avail = walking ? [] : BPD.availableNodes(r).map((n) => n.id);
       ctx.fillStyle = '#0a0710'; ctx.fillRect(0, 0, 320, 150);
       // Rock texture
@@ -163,9 +165,11 @@
         art.drawRoom(ctx, b.x, b.y, b.w, b.h, { wall, floor: n.type === 'boss' ? ['#3a2226', '#442a2e'] : ['#2a2236', '#30283d'] });
         // Contents
         const drawSpr = (name, f, flip) => {
-          const im = getImg(name + ':' + (f || 0) + (flip ? 'f' : ''), () => art.spriteURL(name, 1, f, { flip }));
+          const im = getImg(name + ':' + (f || 0) + (flip ? 'f' : ''), () => art.spriteURL(name, 2, f, { flip }));
           if (!im.complete || !im.width) return;
-          ctx.drawImage(im, Math.round(b.cx - im.width / 2), Math.round(b.y + b.h - 3 - im.height));
+          ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.drawImage(im, Math.round(b.cx * 2 - im.width / 2), Math.round((b.y + b.h - 2) * 2 - im.height));
+          ctx.restore();
         };
         if (n.visited && n.id !== r.pos && (n.type === 'battle' || n.type === 'elite')) drawSpr('bones');
         else if (n.type === 'battle' || n.type === 'elite' || n.type === 'boss') {
@@ -174,7 +178,7 @@
           if (n.group.length > 1 && !n.visited) for (let i = 0; i < n.group.length; i++) { ctx.fillStyle = '#ff8a80'; ctx.fillRect(b.x + 3 + i * 4, b.y + 3, 2, 2); }
         } else if (n.type === 'treasure') drawSpr(n.visited ? 'chest_open' : 'chest');
         else if (n.type === 'camp') drawSpr('fire', Math.floor(frame / 3) % 2);
-        else if (n.type === 'event') drawSpr(n.visited ? ({ well: 'well', shrine: 'shrine', satchel: 'chest_open', mushrooms: 'shaman' }[n.event] || 'mystery') : 'mystery');
+        else if (n.type === 'event') drawSpr(n.visited ? ({ well: 'well', shrine: 'shrine', satchel: 'satchel', mushrooms: 'mushrooms' }[n.event] || 'mystery') : 'mystery');
         if (n.visited && n.id !== r.pos) { ctx.fillStyle = 'rgba(10,7,16,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h); }
         else if (!n.visited && !reach.has(n.id)) { ctx.fillStyle = 'rgba(8,5,14,0.72)'; ctx.fillRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4); }
         if (isAvail) {
@@ -331,7 +335,7 @@
       };
     } else if (pd.kind === 'event') {
       const ev = BPD.EVENTS[pd.event];
-      const spr = { well: 'well', shrine: 'shrine', satchel: 'chest', mushrooms: 'shaman' }[pd.event];
+      const spr = { well: 'well', shrine: 'shrine', satchel: 'satchel', mushrooms: 'mushrooms' }[pd.event];
       UI.modal(`<h2>${pix(ev.name.toUpperCase(), '#f5c447', 4)}</h2>
         <div style="text-align:center"><img src="${art.spriteURL(spr, 6)}" alt=""></div>
         <p style="text-align:center;max-width:520px;margin:10px auto">${esc(ev.text)}</p>
@@ -367,7 +371,8 @@
     UI.state.combatUI = ui;
 
     UI.render(`<div class="screen combat">
-      <img class="bg" src="${art.dungeonBgURL(variant)}" style="top:-90px;height:810px" alt="">
+      ${UI.bgHTML(variant === 2 && art.hasImg('bg_boss') ? 'bg_boss' : 'bg_combat', -235, art.dungeonBgURL(variant), variant === 1 && !art.hasImg('bg_boss') ? '' : '')}
+      ${variant === 1 ? '<div class="bg" style="background:#1e3b2c;mix-blend-mode:color;opacity:0.35;pointer-events:none"></div>' : ''}
       ${runBar(node.type === 'boss' ? 'BOSS' : node.type === 'elite' ? 'ELITE' : 'BATTLE')}
       <div class="combat-log" id="clog"></div>
       <div class="field" id="field"></div>
@@ -387,7 +392,7 @@
     }), '');
 
     {
-      const amb = UI.ambient($('.screen.combat'), [[400, 150], [880, 150]], 14);
+      const amb = UI.ambient($('.screen.combat'), art.hasImg('bg_combat') ? (variant === 2 ? [] : [[204, 62], [1084, 62]]) : [[400, 150], [880, 150]], 14);
       amb.style.zIndex = '0';
       $('.screen.combat .bg').after(amb);
     }
@@ -410,7 +415,7 @@
         const thru = Math.max(0, inc - u.block);
         if (!inc || s.phase !== 'player') intent = '<div class="intent none"></div>';
         else if (thru === 0) intent = `<div class="intent incoming safe" data-tip="<b>Incoming: ${inc}</b><br>Your Block covers every enemy attack this turn.">${UI.small('shield', 4)}<span style="color:#a2d8ec">${inc} BLOCKED</span></div>`;
-        else intent = `<div class="intent incoming" data-tip="<b>Incoming: ${inc}</b><br>Enemies plan to deal ${inc} attack damage. After your Block you would take <b>${thru}</b>. Play Block cards or kill attackers to reduce it.">${UI.small('sword', 4)}<span style="color:#ff8a80">${inc}${u.block ? ' &rarr; ' + thru : ''}</span><small style="color:#b3abbb;font-size:11px">INCOMING</small></div>`;
+        else intent = `<div class="intent incoming" data-tip="<b>Incoming: ${inc}</b><br>Enemies plan to deal ${inc} attack damage. After your Block you would take <b>${thru}</b>. Play Block cards or kill attackers to reduce it.">${UI.small('sword', 4)}<span style="color:#ff8a80">${inc}${u.block ? ' &rarr; ' + thru : ''}</span><small style="color:#b3abbb;font-size:14px">INCOMING</small></div>`;
       } else {
         const info = BPD.intentInfo(s, u);
         if (info && !u.dead) {
@@ -488,7 +493,7 @@
           live: { p: s.player, t: d.target === 'enemy' ? lt : null },
           cls: `${can ? '' : 'cant'} ${ui.sel === c.uid ? 'sel' : ''} ${isNew ? 'drawn' : ''}`,
           attrs: `data-uid="${c.uid}" style="left:${start + i * spacing}px;transform:translateY(${dy}px) rotate(${rot}deg);z-index:${i + 1};${isNew ? 'animation-delay:' + (i * 0.05) + 's' : ''}"`,
-        }).replace('<div class="c-cost">', `<div class="c-key" style="position:absolute;right:4px;bottom:2px;font-size:10px;color:#786f82">${i < 9 ? i + 1 : ''}</div><div class="c-cost">`);
+        }).replace('<div class="c-cost">', `<div class="c-key" style="position:absolute;right:4px;bottom:2px;font-size:13px;color:#786f82">${i < 9 ? i + 1 : ''}</div><div class="c-cost">`);
       }).join('');
       ui.lastHand = new Set(s.hand.map((c) => c.uid));
       $$('.card', hand).forEach((el) => el.addEventListener('pointerdown', (e) => onCardDown(e, el.dataset.uid)));
@@ -847,9 +852,9 @@
     const unlockedDiff = BPD.DIFFICULTIES[r.difficulty + 1];
     const unlockMsg = unlockedDiff && p.bossWins[r.difficulty] === 1 ? `<div class="unlock-msg">★ ${unlockedDiff.name} difficulty unlocked!</div>` : '';
     const choices = BPD.PACK_ORDER.filter((id) => BPD.isPackUnlocked(p, id)).map((id) => `<div class="choice panel" data-act="pack" data-arg="${id}">
-      <img src="${art.packURL(id)}" style="width:72px;height:102px" alt=""><h4>${esc(BPD.PACKS[id].name)}</h4><p>${esc(BPD.PACKS[id].tagline)}</p></div>`).join('');
+      <img src="${art.packURL(id)}" style="width:72px;height:108px" alt=""><h4>${esc(BPD.PACKS[id].name)}</h4><p>${esc(BPD.PACKS[id].tagline)}</p></div>`).join('');
     UI.render(`<div class="screen result-screen">
-      <img class="bg" src="${art.dungeonBgURL(2)}" alt="" style="filter:brightness(0.6)">
+      ${UI.bgHTML(art.hasImg('bg_boss') ? 'bg_boss' : 'bg_combat', -150, art.dungeonBgURL(2), 'filter:brightness(0.6)')}
       <div class="center panel">
         <h2 style="margin:0">${pix('DUNGEON CLEARED!', '#f5c447', 5)}</h2>
         <p>You defeated the boss on <b>${BPD.DIFFICULTIES[r.difficulty].name}</b>.</p>
@@ -865,7 +870,7 @@
         p.run = null;
         UI.save();
         sfx.play('coin');
-        UI.modal(`<h2>${pix('BONUS PACK!', '#f5c447', 4)}</h2><div style="text-align:center"><img src="${art.packURL(id)}" style="width:120px;height:170px" alt=""></div>
+        UI.modal(`<h2>${pix('BONUS PACK!', '#f5c447', 4)}</h2><div style="text-align:center"><img src="${art.packURL(id)}" style="width:120px;height:180px" alt=""></div>
           <p style="text-align:center">A ${esc(BPD.PACKS[id].name)} was added to your shop.</p>
           <div class="actions"><button class="btn gold big" data-act="open">Open it now</button><button class="btn" data-act="camp">Back to camp</button></div>`, {
           open: () => UI.show('opening', id), camp: () => UI.show('hub'),
@@ -885,7 +890,7 @@
     p.run = null;
     UI.save();
     UI.render(`<div class="screen result-screen">
-      <img class="bg" src="${art.dungeonBgURL(0)}" alt="" style="filter:brightness(0.35) saturate(0.4)">
+      ${UI.bgHTML('bg_combat', -150, art.dungeonBgURL(0), 'filter:brightness(0.35) saturate(0.4)')}
       <div class="center panel">
         <h2 style="margin:0">${pix('YOU FELL...', '#ff8a80', 5)}</h2>
         <div style="margin:16px 0"><img src="${art.spriteURL('bones', 6)}" alt=""></div>

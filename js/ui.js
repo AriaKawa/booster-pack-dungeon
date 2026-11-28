@@ -10,6 +10,10 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   UI.$ = $; UI.$$ = $$; UI.esc = esc;
 
+  // Full-screen scene: a generated 192x128 background at exactly 7x, or the fallback image.
+  UI.bgHTML = (key, top, fallback, style) => (art.hasImg(key)
+    ? `<img class="bg scene" src="${art.assetURL(key, 1)}" style="left:-32px;top:${top}px;width:1344px;height:896px;${style || ''}" alt="">`
+    : `<img class="bg" src="${fallback}" style="${style || ''}" alt="">`);
   UI.pix = (str, color, scale, cls) => `<img class="pix ${cls || ''}" src="${art.textURL(str, color || '#fff3b0', scale || 3)}" alt="${esc(str)}" draggable="false">`;
   UI.icon = (name, scale, cls) => `<img class="${cls || ''}" src="${art.iconURL(name, scale || 2)}" draggable="false" alt="">`;
   UI.small = (name, scale) => `<img src="${art.smallURL(name, scale || 3)}" draggable="false" alt="">`;
@@ -104,7 +108,7 @@
   };
   UI.closeModal = () => { $('#modal-root').innerHTML = ''; UI.state.modalOpen = false; };
   UI.confirm = (title, text, yes, onYes) => {
-    UI.modal(`<h2>${pix(title, '#fff3b0', 3)}</h2><p style="text-align:center;max-width:480px">${text}</p>
+    UI.modal(`<h2><span class="ribbon">${pix(title, '#fff3b0', 3)}</span></h2><p style="text-align:center;max-width:480px">${text}</p>
       <div class="actions"><button class="btn red" data-act="yes">${esc(yes)}</button><button class="btn" data-act="no">Cancel</button></div>`,
     { yes: () => { UI.closeModal(); onYes(); }, no: () => UI.closeModal() }, { dismiss: true });
   };
@@ -223,7 +227,7 @@
   UI.banner = (text, color, sub) => {
     const b = document.createElement('div');
     b.className = 'banner';
-    b.innerHTML = `<div>${pix(text, color || '#fff3b0', 5)}${sub ? '<div style="text-align:center;margin-top:6px;font-size:14px;color:#b3abbb">' + esc(sub) + '</div>' : ''}</div>`;
+    b.innerHTML = `<div>${pix(text, color || '#fff3b0', 5)}${sub ? '<div style="text-align:center;margin-top:6px;font-size:18px;color:#b3abbb">' + esc(sub) + '</div>' : ''}</div>`;
     $('#floaters').appendChild(b);
     setTimeout(() => b.remove(), 1350);
   };
@@ -342,10 +346,10 @@
     const floats = [[250, 390, 'bulwark', 0], [970, 380, 'blight', 1.2], [150, 540, 'ember', 2.1], [1070, 545, 'bulwark', 0.6]]
       .map(([x, y, pk, dl]) => `<img class="float-card" style="left:${x}px;top:${y}px;animation-delay:${dl}s" src="${art.packURL(pk)}" alt="">`).join('');
     UI.render(`<div class="screen title-screen">
-      <img class="bg" src="${art.dungeonBgURL(0)}" alt="">
+      ${UI.bgHTML('bg_combat', -150, art.dungeonBgURL(0))}
       ${floats}
       <div class="logo">${pix('BOOSTER PACK', '#fff3b0', 9)}${pix('DUNGEON', '#f5c447', 12)}
-        <div style="margin-top:10px;color:#b3abbb;font-size:15px">Crack packs. Build a deck. Delve deeper.</div></div>
+        <div style="margin-top:10px;color:#b3abbb;font-size:20px">Crack packs. Build a deck. Delve deeper.</div></div>
       <div class="title-hero"><img src="${art.spriteURL('hero', 7)}" alt=""></div>
       <div id="titleamb"></div>
       <div class="menu">
@@ -365,7 +369,7 @@
         BPD.deleteSave(); UI.state.P = BPD.newProfile(); UI.save(); UI.toast('Save erased. Fresh start!', 'good'); UI.show('title');
       }),
     });
-    const amb = UI.ambient($('.title-screen'), [[160, 200], [1120, 200]], 18);
+    const amb = UI.ambient($('.title-screen'), art.hasImg('bg_combat') ? [[204, 135], [1084, 135]] : [[160, 200], [1120, 200]], 18);
     $('.title-screen .bg').after(amb);
   };
 
@@ -385,7 +389,7 @@
     }).join('');
     const run = P.run;
     UI.render(`<div class="screen hub">
-      <img class="bg" src="${art.hubBgURL()}" alt="">
+      ${UI.bgHTML('bg_hub', -176, art.hubBgURL())}
       ${UI.topBar('DELVERS CAMP')}
       <div class="hub-hero"><img src="${art.spriteURL('hero', 5)}" alt=""></div>
       <div class="hub-fire"><img id="hubfire" src="${art.spriteURL('fire', 4)}" alt=""></div>
@@ -394,7 +398,7 @@
           ${unopened ? `<span class="pill new">${unopened} to open!</span>` : ''}
           <h3>${pix('PACK SHOP', '#f5c447', 3)}</h3>
           <p>Buy booster packs with gold and tear them open. 5 cards each, at least one Rare or better.</p>
-          <div class="row" style="margin-top:12px">${BPD.PACK_ORDER.map((id) => `<img src="${art.packURL(id, { locked: !BPD.isPackUnlocked(P, id) })}" style="width:48px;height:68px" alt="">`).join('')}</div>
+          <div class="row" style="margin-top:12px">${BPD.PACK_ORDER.map((id) => `<img src="${art.packURL(id, { locked: !BPD.isPackUnlocked(P, id) })}" style="width:48px;height:72px" alt="">`).join('')}</div>
         </div>
         <div class="sign panel" data-act="collection">
           <span class="pill ${dv.ok ? 'ok' : 'bad'}">${dv.ok ? 'Deck ready ✓' : 'Deck invalid!'}</span>
@@ -450,7 +454,7 @@
   const GUIDE = [
     { t: 'WELCOME, DELVER', img: () => `<img src="${art.spriteURL('hero', 8)}" alt="">`, body: `<p>Explore short dungeon runs, earn <b class="gold-t">gold</b> and <b class="xp-t">XP</b>, and spend gold on <b>booster packs</b> to build a stronger deck.</p>
       <ul><li>You start with a 12-card starter deck and <b>3 free Bulwark Packs</b>.</li><li>Gold and XP from each room are kept even if you fall.</li><li>Level 3 unlocks the <b>Blight Pack</b>, level 5 the <b>Ember Pack</b>.</li></ul>` },
-    { t: 'BOOSTER PACKS', img: () => `<img src="${art.packURL('bulwark')}" style="width:96px;height:136px" alt="">`, body: `<ul><li>Each pack has 5 cards with at least one <b class="c-rare">Rare</b> or better.</li>
+    { t: 'BOOSTER PACKS', img: () => `<img src="${art.packURL('bulwark')}" style="width:96px;height:144px" alt="">`, body: `<ul><li>Each pack has 5 cards with at least one <b class="c-rare">Rare</b> or better.</li>
       <li>Drag across the top of a pack (or click it) to tear it open, then click cards to flip them.</li>
       <li>You keep 2 copies of each card. Extra copies become <b class="shard-t">shards</b> for crafting.</li>
       <li><b class="c-epic">Pity:</b> after 7 packs in a row without an Epic, the 8th is guaranteed one.</li></ul>` },
@@ -463,7 +467,7 @@
   UI.showGuide = (i, first) => {
     const g = GUIDE[i];
     const body = typeof g.body === 'function' ? g.body() : g.body;
-    UI.modal(`<div class="guide-page"><h2>${pix(g.t, '#fff3b0', 4)}</h2>
+    UI.modal(`<div class="guide-page"><h2><span class="ribbon">${pix(g.t, '#fff3b0', 3)}</span></h2>
       <div class="pg">${g.img() ? `<div style="flex:none;width:120px;text-align:center">${g.img()}</div>` : ''}<div style="flex:1">${body}</div></div>
       <div class="dots">${GUIDE.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
       <div class="actions">${i > 0 ? '<button class="btn" data-act="prev">◀ Back</button>' : ''}
@@ -535,7 +539,7 @@
       <p style="text-align:center">Per pack: <b class="c-epic">${pct(pEpic)}</b> chance of an Epic or better, <b class="c-legendary">${pct(pLeg)}</b> chance of a Legendary.</p>
       <p class="hint" style="text-align:center">Within a rarity, cards you own fewer than 2 of are 3× as likely, and a pack never repeats a card when it can avoid it.</p>
       <p class="hint" style="text-align:center">Duplicates beyond 2 copies become shards: ${BPD.RARITIES.map((r) => `<span class="c-${r}">${BPD.RARITY_INFO[r].name} ${CFG.shardsPerDupe[r]}</span>`).join(' · ')}</p>
-      <div style="font-size:13px;line-height:1.7;margin-top:10px">${pool}</div>
+      <div style="font-size:17px;line-height:1.7;margin-top:10px">${pool}</div>
       <div class="actions"><button class="btn" data-act="close">Close</button></div>`, { close: () => UI.closeModal() }, { dismiss: true, width: 680 });
   };
 
@@ -575,8 +579,8 @@
     }
 
     function sealed() {
-      area.innerHTML = `<div class="tear-pack wiggle" id="tp">
-          <div class="body"><img src="${art.packURL(packId)}" alt=""><div style="position:absolute;left:0;right:0;top:69%;text-align:center;pointer-events:none">${pix(pk.name.replace(' Pack', ''), pk.light, 3)}</div></div>
+      area.innerHTML = `<div class="halftone" style="--hc:${pk.light};left:330px;top:0;width:620px;height:620px;opacity:0.45"></div><div class="tear-pack wiggle" id="tp">
+          <div class="body"><img src="${art.packURL(packId)}" alt=""><div style="position:absolute;left:0;right:0;top:80%;text-align:center;pointer-events:none">${pix(pk.name.replace(' Pack', ''), pk.light, 3)}</div></div>
           <div class="top"><img src="${art.packURL(packId)}" alt=""></div>
           <div class="tear-guide"></div><div class="tear-line" id="tl"></div>
         </div>
@@ -653,6 +657,12 @@
         sfx.play(pl.rarity);
         if (pl.rarity === 'common') UI.burst(cx, cy, ['#b3abbb', '#f2ecdf'], 10, { speed: 3 });
         if (pl.rarity === 'rare') UI.burst(cx, cy, [col, '#a2d8ec', '#f2ecdf'], 26, { speed: 4 });
+      }
+      if (pl.rarity !== 'common') {
+        const ht = document.createElement('div');
+        ht.className = 'halftone';
+        ht.style.cssText = `--hc:${col};left:-120px;top:-90px;width:420px;height:420px;z-index:-1;opacity:${pl.rarity === 'rare' ? 0.5 : 0.85}`;
+        el.appendChild(ht);
       }
       if (pl.rarity === 'epic' || pl.rarity === 'legendary') {
         const rays = document.createElement('div');

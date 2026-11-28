@@ -22,5 +22,12 @@
   G.addEventListener('beforeunload', () => UI.save());
   // Debug/test hook.
   G.__bpd = { BPD, UI, get P() { return UI.state.P; } };
-  UI.show('title');
+  // Generated art is embedded as data URIs; decode it before the first screen.
+  BPD.art.loadAssets().then(() => {
+    // Expose generated UI art to CSS as variables (e.g. --ui-frame).
+    for (const k of ['ui_frame', 'ui_frame_wide', 'ui_btn_gold', 'ui_btn_slate', 'ui_ribbon', 'ui_orb', 'ui_tab']) {
+      if (BPD.art.hasImg(k)) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${BPD.art.assetURL(k, 1)})`);
+    }
+    return document.fonts && document.fonts.load ? Promise.all(['20px Jersey10', '20px Jersey15', '10px Silkscreen'].map((f) => document.fonts.load(f).catch(() => null))) : null;
+  }).then(() => UI.show('title'));
 })(typeof window !== 'undefined' ? window : globalThis);

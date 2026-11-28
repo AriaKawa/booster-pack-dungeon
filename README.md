@@ -77,7 +77,22 @@ saves. Use **Reset save** on the title screen to start over.
 - Packs never repeat a card within one pack when they can avoid it. Cards you own fewer than 2
   of are 3× as likely within their rarity.
 
+## Art and fonts
+
+- **Pixel art.** The packs, characters, card illustrations, UI frames, props and backgrounds were
+  generated with ChatGPT image generation, then forced onto a true low-resolution grid by
+  `tools/pixelize.py`. That script keys out the magenta background, samples the dominant colour of
+  each grid cell, and reduces the palette without dithering. Raw sources are in `art-source/` (not
+  shipped). The cleaned PNGs are in `assets/art/`, and `python -I tools/build_artdata.py` embeds them
+  into `js/artdata.js`, so the game still runs from `file://`. If an asset is missing, the hand-coded
+  fallback art in `js/art.js` is used.
+- **Fonts.** The game uses Jersey 10, Jersey 15 (The Soft Type Project Authors) and Silkscreen
+  (The Silkscreen Project Authors), all under the SIL Open Font License 1.1. Their licenses are in
+  `assets/fonts/`.
+
 ## Tests
+
+
 
 
 
@@ -93,7 +108,8 @@ node scripts/qa-shots.mjs <outDir> <path-to-playwright>  # full-size screenshot 
 - `js/core.js`: profile, levels, packs, pity, shards, crafting, deck rules, save/load.
 - `js/combat.js`: the turn-based combat engine. Its state is plain JSON, so fights save mid-turn.
 - `js/dungeon.js`: map generation, rooms, rewards, and the autoplayer used by tests.
-- `js/art.js`: palette, sprites, icons, card art, pack art, backdrops, pixel font.
+- `js/art.js`: palette, fallback sprites and icons, generated-asset loader, card and pack art, backdrops, pixel font.
+- `js/artdata.js`: generated pixel art embedded as data URIs (built by `tools/build_artdata.py`).
 - `js/audio.js`: synthesized sound effects.
 - `js/music.js`: procedural chiptune soundtrack.
 - `js/ui.js`: title, camp, shop, pack opening, collection and deck editor.
