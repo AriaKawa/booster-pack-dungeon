@@ -15,22 +15,22 @@
   const HERO_TOP = [
     '................',
     '......kkkkk.....',
-    '.....kCCCCCk....',
-    '....kCCCCCCCk...',
-    '....kCCkssssk...',
-    '....kCCkskssk...',
-    '....kCCCkssk....',
-    '...kcCCCCkk.....',
-    '..kcCCCCCCCk....',
-    '..kcCCyCCCkkkkkk',
-    '..kcCCCCCCsyGGGw',
-    '..kccCCCCCkkkkkk',
-    '...kcbbbbbk.....',
+    '.....kaCCCck....',
+    '....kaCaCCCck...',
+    '....kaCkssstk...',
+    '....kCakskstk...',
+    '....kcCCkttk....',
+    '...kcaCCCkk.....',
+    '..kcCaCCaCck....',
+    '..kcCaYCCckkkkkk',
+    '..kccCCCaCsYgGww',
+    '..kcCcCcCckkkkkk',
+    '...kcbBybbk.....',
   ];
   const SPR = {
     hero: [
-      HERO_TOP.concat(['...kcBkkkBk.....', '...kBBk.kBBk....', '...kkk..kkkk....']),
-      HERO_TOP.concat(['...kcBk.kBk.....', '..kBBk...kBk....', '..kkk....kkk....']),
+      HERO_TOP.concat(['...kctkkkBk.....', '...ktBk.kBbk....', '...kkk..kkkk....']),
+      HERO_TOP.concat(['...kctk.kBk.....', '..ktBk...kbk....', '..kkk....kkk....']),
     ],
     rat: [[
       '..kk............',
@@ -360,7 +360,7 @@
   art.smallURL = (name, scale) => cached(['sm', name, scale].join(':'), () => rowsCanvas(SMALL[name] || ICON[name], scale).toDataURL());
 
   // Each card and wrapper has its own native-resolution illustration.
-  art.cardArtURL = (id) => 'assets/cards/' + id + '.png';
+  art.cardArtURL = (id) => 'assets/cards/' + id + '.png?v=pixel2';
   art.packURL = (id) => 'assets/packs/' + id + '.png';
 
   // ---- 5x7 pixel font for headings, banners and numbers -----------------------
