@@ -3,8 +3,7 @@
 A single-player pixel-art dungeon crawler and deckbuilder for desktop browsers. Open booster packs,
 build a 12-card deck, explore a short branching dungeon, and come back stronger.
 
-No build step, no dependencies, no network: plain HTML/CSS/JS. All art is drawn in code from
-original pixel sprites, and all sound is synthesized with WebAudio.
+No build step, no dependencies, no network: plain HTML/CSS/JS. Card and wrapper illustrations are bundled as local PNGs. Other pixel sprites are drawn in code, and sound is synthesized with WebAudio.
 
 ## Launch
 

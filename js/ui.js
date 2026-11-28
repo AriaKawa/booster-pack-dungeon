@@ -287,8 +287,8 @@
     return `<div class="card r-${d.rarity} s-${d.set} ${o.cls || ''}" data-card="${id}" ${o.attrs || ''} ${o.noTip ? '' : `data-tip="${esc(UI.cardTip(id))}"`}>
       <div class="c-cost">${d.cost}</div>
       <div class="c-name">${esc(d.name)}</div>
-      <div class="c-art"><img src="${art.cardArtURL(id, o.gray)}" draggable="false" alt=""></div>
-      <div class="c-type">${TYPE_NAME[d.type]} · ${BPD.RARITY_INFO[d.rarity].name}</div>
+      <div class="c-art"><img src="${art.cardArtURL(id)}" class="${o.gray ? 'dim-art' : ''}" draggable="false" alt=""></div>
+      <div class="c-type"><i class="c-foil-mark" aria-hidden="true"></i>${BPD.RARITY_INFO[d.rarity].name} · ${TYPE_NAME[d.type]}</div>
       <div class="c-text"><div>${UI.fmtText(d.text, d, o.live)}</div></div>
       ${o.badge || ''}
     </div>`;
@@ -394,7 +394,7 @@
           ${unopened ? `<span class="pill new">${unopened} to open!</span>` : ''}
           <h3>${pix('PACK SHOP', '#f5c447', 3)}</h3>
           <p>Buy booster packs with gold and tear them open. 5 cards each, at least one Rare or better.</p>
-          <div class="row" style="margin-top:12px">${BPD.PACK_ORDER.map((id) => `<img src="${art.packURL(id, { locked: !BPD.isPackUnlocked(P, id) })}" style="width:48px;height:68px" alt="">`).join('')}</div>
+          <div class="row" style="margin-top:12px">${BPD.PACK_ORDER.map((id) => `<img src="${art.packURL(id)}" style="width:48px;height:68px;${BPD.isPackUnlocked(P, id) ? '' : 'filter:grayscale(.65) brightness(.7)'}" alt="">`).join('')}</div>
         </div>
         <div class="sign panel" data-act="collection">
           <span class="pill ${dv.ok ? 'ok' : 'bad'}">${dv.ok ? 'Deck ready ✓' : 'Deck invalid!'}</span>
@@ -484,13 +484,13 @@
       const ok = BPD.isPackUnlocked(P, id);
       const n = P.packs[id] || 0;
       const owned = BPD.packPool(id).filter((c) => P.collection[c] > 0).length;
-      return `<div class="pack-col panel ${ok ? '' : 'locked'}">
+      return `<div class="pack-col panel ${ok ? '' : 'locked'}" style="--pack-light:${pk.light};--pack-glow:${pk.color}64">
         <div class="pack-wrap">
-          <img class="pack-img" src="${art.packURL(id, { locked: !ok })}" ${ok && n ? `data-act="open" data-arg="${id}" data-silent="1"` : ''} alt="${esc(pk.name)}">
-          <div class="pack-label">${pix(pk.name.replace(' Pack', ''), ok ? pk.light : '#9a9aa6', 2)}</div>
-          ${ok ? '' : `<div class="lock-badge">${pix('LOCKED', '#f2ecdf', 3)}<div class="pill">Reach level ${pk.unlockLevel} (you: ${L})</div></div>`}
+          <img class="pack-img" src="${art.packURL(id)}" ${ok && n ? `data-act="open" data-arg="${id}" data-silent="1"` : ''} alt="${esc(pk.name)}">
+          ${ok ? '' : `<div class="lock-badge"><div class="pill">Reach level ${pk.unlockLevel} (you: ${L})</div></div>`}
         </div>
-        <div style="font-weight:bold;color:${pk.light}">${esc(pk.tagline)}</div>
+        <h3 class="pack-title">${esc(pk.name)}</h3>
+        <div class="pack-theme">${esc(pk.tagline)}</div>
         <div class="desc">${esc(pk.blurb)}</div>
         <div class="hint">${owned} / ${BPD.packPool(id).length} cards discovered</div>
         <div class="owned">Unopened: <span style="color:#fff3b0">${n}</span></div>
@@ -502,7 +502,7 @@
       </div>`;
     }).join('');
     const pityBar = Array.from({ length: CFG.pityThreshold }, (_, i) => `<i class="${i < P.pity ? 'on' : ''} ${i === CFG.pityThreshold - 1 ? 'last' : ''}"></i>`).join('');
-    UI.render(`<div class="screen shop" style="background:radial-gradient(ellipse at 50% 30%, #2e2440, #120d1b 70%)">
+    UI.render(`<div class="screen shop">
       ${UI.topBar('PACK SHOP', { back: 'Camp' })}
       <div class="packs">${cols}</div>
       <div class="pity panel">
@@ -545,14 +545,14 @@
     if (!(P.packs[packId] > 0)) { UI.show('shop'); return; }
     const pk = BPD.PACKS[packId];
     const quick = P.settings.quickReveal;
-    UI.render(`<div class="screen opening">
+    UI.render(`<div class="screen opening" style="--pack-light:${pk.light};--pack-glow:${pk.color}76">
       <div class="rays"></div>
       ${UI.topBar('OPENING ' + pk.name.toUpperCase(), { back: 'Shop', backAct: 'toshop' })}
       <div id="openArea"></div>
       <div class="open-controls" id="openCtl"></div>
     </div>`, UI.topHandlers({ toshop: () => UI.show('shop') }));
     const area = $('#openArea');
-    let result = null;
+    let result = null, dealt = false;
     const revealed = [false, false, false, false, false];
 
     function controls() {
@@ -561,12 +561,12 @@
       const ctl = $('#openCtl');
       ctl.innerHTML = `
         <div class="check" data-act="quick"><i>${P.settings.quickReveal ? '✓' : ''}</i> Quick reveal</div>
-        ${result && !done ? '<button class="btn gold" data-act="all">Reveal all</button>' : ''}
+        ${dealt && !done ? '<button class="btn gold" data-act="all">Reveal all</button>' : ''}
         ${done && left ? `<button class="btn gold big" data-act="again">Open another (${left})</button>` : ''}
         ${done ? '<button class="btn big" data-act="toshop">Back to shop</button><button class="btn" data-act="col">Collection</button>' : ''}
         ${done && result.shardsGained ? `<span class="pill" style="color:#e07ad6">+${result.shardsGained} shards from duplicates</span>` : ''}`;
       UI.bind(ctl, {
-        quick: () => { P.settings.quickReveal = !P.settings.quickReveal; UI.save(); controls(); if (P.settings.quickReveal && result) revealAll(true); },
+        quick: () => { P.settings.quickReveal = !P.settings.quickReveal; UI.save(); controls(); if (P.settings.quickReveal && dealt) revealAll(true); },
         all: () => revealAll(P.settings.quickReveal),
         again: () => UI.show('opening', packId),
         toshop: () => UI.show('shop'),
@@ -575,51 +575,27 @@
     }
 
     function sealed() {
-      area.innerHTML = `<div class="tear-pack wiggle" id="tp">
-          <div class="body"><img src="${art.packURL(packId)}" alt=""><div style="position:absolute;left:0;right:0;top:69%;text-align:center;pointer-events:none">${pix(pk.name.replace(' Pack', ''), pk.light, 3)}</div></div>
-          <div class="top"><img src="${art.packURL(packId)}" alt=""></div>
-          <div class="tear-guide"></div><div class="tear-line" id="tl"></div>
-        </div>
-        <div class="open-hint">${pix('DRAG ACROSS TO TEAR', '#f2ecdf', 2)}<br><span class="hint">or just click the pack</span></div>`;
-      const tp = $('#tp'), tl = $('#tl');
-      let down = null, progress = 0, lastX = 0, moved = 0;
-      tp.addEventListener('pointerdown', (e) => {
-        sfx.unlock();
-        down = UI.toStage(e.clientX, e.clientY); lastX = down.x; moved = 0;
-        tp.setPointerCapture(e.pointerId); tp.classList.remove('wiggle');
-      });
-      tp.addEventListener('pointermove', (e) => {
-        if (!down) return;
-        const p = UI.toStage(e.clientX, e.clientY);
-        const dx = Math.abs(p.x - lastX);
-        moved += dx + Math.abs(p.y - down.y) * 0.1;
-        lastX = p.x;
-        progress = Math.min(1, progress + dx / 260);
-        tl.style.width = Math.round(progress * 100) + '%';
-        if (dx > 2 && Math.random() < 0.5) { sfx.play('draw'); UI.burst(p.x, 110 + 408 * 0.12, ['#f2ecdf', pk.light], 2, { speed: 2, size: 3 }); }
-        if (progress >= 0.85) { down = null; tear(); }
-      });
-      tp.addEventListener('pointerup', () => {
-        if (!down) return;
-        down = null;
-        if (moved < 10) tear();
-      });
+      area.innerHTML = `<button type="button" class="tear-pack" id="tp" aria-label="Tear open ${esc(pk.name)}">
+          <canvas width="116" height="140" aria-hidden="true"></canvas>
+          <span class="seam-tab" aria-hidden="true">›</span><span class="seam-tab" aria-hidden="true">‹</span>
+        </button>
+        <div class="open-hint seal-copy"><strong>Pull the foil seal</strong><span>Drag across from either side, or click the pack.</span></div>`;
+      BPD.attachPackTear($('#tp'), pk, open, dealCards);
     }
 
-    function tear() {
-      if (result) return;
+    function open() {
+      if (result || !area.isConnected) return false;
       result = BPD.openPack(P, packId);
+      if (!result) { UI.show('shop'); return false; }
       UI.save();
-      sfx.play('tear');
-      UI.burst(640, 160, ['#f2ecdf', pk.light, pk.color], 40, { speed: 6, size: 4 });
-      const tp = $('#tp');
-      if (tp) tp.classList.add('torn');
-      setTimeout(dealCards, 650);
+      return true;
     }
 
     function dealCards() {
+      if (!area.isConnected || dealt) return;
+      dealt = true;
       area.innerHTML = `<div class="reveal-row">${result.pulls.map((pl, i) => `
-        <div class="flip h-${pl.rarity}" data-i="${i}" style="animation-delay:${i * 0.09}s">
+        <div class="flip h-${pl.rarity}" data-i="${i}" style="--launch-x:${(2 - i) * 175}px;--launch-roll:${(i - 2) * 12}deg;animation-delay:${i * 0.065}s">
           <div class="flip-inner">
             <div class="face back"><img src="${art.iconURL(pk.emblem, 6)}" alt=""></div>
             <div class="face front">${UI.cardHTML(pl.id)}</div>
@@ -641,7 +617,7 @@
     }
 
     function reveal(i, quiet) {
-      if (revealed[i]) return;
+      if (!area.isConnected || !dealt || revealed[i]) return;
       revealed[i] = true;
       const pl = result.pulls[i];
       const el = $(`.flip[data-i="${i}"]`, area);
@@ -684,7 +660,7 @@
     }
 
     controls();
-    if (quick) { tear(); } else sealed();
+    if (quick) { if (open()) dealCards(); } else sealed();
   };
 
   // ---- Collection & deck editor --------------------------------------------------

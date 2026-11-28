@@ -1,0 +1,155 @@
+/* Folio typography keeps pixel lettering on signs and uses readable type on cards. */
+body { font-family:"Trebuchet MS","Segoe UI",sans-serif; }
+.btn, .stat, .hint { letter-spacing:.02em; }
+.btn { font-weight:700; }
+.card {
+  padding:6px;
+  border:1px solid #fcf1dc25;
+  box-shadow:0 0 0 2px #15101c,0 0 0 5px var(--rc),0 0 0 7px #15101c,4px 6px 0 7px #080510b0;
+  background:linear-gradient(155deg,#3b3143,#191422 58%);
+}
+.card.r-common { --rc:#bab1ad; --foil:#5a5158; }
+.card.r-rare { --rc:#72bcff; --foil:#244a70; }
+.card.r-epic { --rc:#cd91ff; --foil:#593777; }
+.card.r-legendary { --rc:#ffd47b; --foil:#78502f; }
+.card::before {
+  content:""; position:absolute; inset:1px; pointer-events:none;
+  background:linear-gradient(var(--rc),var(--rc)) 0 0/7px 1px no-repeat,
+    linear-gradient(var(--rc),var(--rc)) 0 0/1px 7px no-repeat,
+    linear-gradient(var(--rc),var(--rc)) 100% 100%/7px 1px no-repeat,
+    linear-gradient(var(--rc),var(--rc)) 100% 100%/1px 7px no-repeat;
+}
+.card .c-cost {
+  background:linear-gradient(135deg,#fff0bd,#d59855 65%,#8e583e);
+  border-radius:0; width:29px; height:29px; left:-8px; top:-7px;
+  clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),
+    calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px);
+  box-shadow:inset 0 0 0 2px #4f2d2c,inset 0 0 0 4px #fff0b57d;
+  color:#241829; font:700 19px/1 Georgia,serif;
+}
+.card .c-name {
+  flex:0 0 27px;
+  display:grid; align-content:center;
+  padding:1px 0 3px 13px;
+  font:700 14px/.99 Georgia,serif;
+  text-align:center; text-wrap:balance; white-space:normal;
+  color:#fff0d5;
+}
+.card .c-art { flex:none; height:82px; border:1px solid var(--rc); box-shadow:0 0 0 1px #11101a; }
+.card .c-art img { object-fit:cover; image-rendering:pixelated; }
+.card .c-art img.dim-art { filter:grayscale(.78) brightness(.67); }
+.card .c-type {
+  flex:none; display:flex; justify-content:center; align-items:center; gap:5px;
+  margin:4px 0 3px; padding:3px 2px; background:var(--foil);
+  color:#fff5ea; letter-spacing:0; text-transform:none; font-size:10px; line-height:1;
+}
+.c-foil-mark { width:5px; height:5px; background:var(--rc); transform:rotate(45deg); flex:none; }
+.card .c-text {
+  padding:3px 3px;
+  font:600 11.5px/1.2 "Trebuchet MS","Segoe UI",sans-serif;
+  background:#100d18b5; color:#f3e8dd;
+}
+.card .c-text .live {font-size:.9em;}
+.card.unowned { filter:brightness(.74); }
+.card.unowned:hover { filter:brightness(.9); }
+.card.r-epic::after {box-shadow:0 0 14px 1px #c27df948;}
+.card.r-legendary::after {box-shadow:0 0 16px 2px #ffcc6555;}
+.shop {
+  background:
+    linear-gradient(120deg,#34293bc0,#150d19e6),
+    repeating-linear-gradient(45deg,#211724 0 14px,#281a29 14px 27px);
+}
+.shop .pack-col {
+  border-top:2px solid var(--pack-light);
+  background:radial-gradient(ellipse at 50% 30%,var(--pack-glow),transparent 61%),#191321;
+}
+.shop .pack-wrap { width:220px; height:244px; display:grid; place-items:center; }
+.shop .pack-img { width:158px; height:224px; filter:drop-shadow(7px 10px 0 #0b0711aa); }
+.shop .pack-col.locked .pack-img { opacity:.84; }
+.shop .pack-title {
+  margin:-1px 0 0;
+  color:#fff0cc;
+  font:700 23px/1 Georgia,serif;
+}
+.shop .pack-theme { color:var(--pack-light); font-size:13px; font-weight:700; }
+.shop .lock-badge { inset:auto 0 3px; gap:0; pointer-events:none; }
+.shop .lock-badge .pill { color:#eee4d8; background:#141019e8; }
+.shop .pity { border-top:1px solid #bd91c374; }
+.opening {
+  background:
+    radial-gradient(ellipse at 50% 44%,var(--pack-glow),transparent 51%),
+    radial-gradient(ellipse at 50% 65%,#281c33,#100c17 68%,#07050b);
+}
+.opening .rays { opacity:.09; }
+.opening .tear-pack {
+  top:45px; width:464px; height:560px; margin-left:-232px; padding:0;
+  border:0; background:none; overflow:visible; color:inherit;
+  cursor:grab; appearance:none; animation:none;
+}
+.opening .tear-pack:active {cursor:grabbing;}
+.opening .tear-pack:focus-visible { outline:2px dashed #ffe1a0; outline-offset:-62px; }
+.opening .tear-pack canvas {
+  display:block; width:100%; height:100%; image-rendering:pixelated; pointer-events:none;
+  filter:drop-shadow(7px 12px 0 #080511a8);
+  animation:foilHover 3.5s ease-in-out infinite;
+}
+.opening .tear-pack.working canvas { animation:none; }
+.opening .tear-pack.snapped canvas { filter:drop-shadow(0 0 15px var(--pack-light)); }
+.opening .tear-pack .seam-tab {
+  position:absolute; top:24%; width:30px; height:26px; transform:translateY(-50%);
+  display:grid; place-items:center; color:#fff4bc; pointer-events:none;
+  border:1px solid var(--pack-light);
+  background:#1b1525; font-size:18px; line-height:1;
+  box-shadow:0 0 13px var(--pack-glow);
+  animation:foilGuide 1.7s ease-in-out infinite;
+}
+.opening .seam-tab:first-of-type { left:13%; }
+.opening .seam-tab:last-of-type { right:13%; }
+.opening .tear-pack.working .seam-tab { opacity:0; animation:none; }
+.opening .tear-pack.snapped { pointer-events:none; }
+.opening .seal-copy {
+  top:552px; display:grid; justify-items:center; gap:8px;
+}
+.opening .seal-copy strong {
+  color:#fff0c8; font:700 23px/1 Georgia,serif; letter-spacing:.01em;
+}
+.seam-meter { width:118px; height:4px; display:block; margin:0; }
+.tear-pack:not(.snapped)::after {
+  content:""; position:absolute; top:88%; left:30%; width:40%; height:3px;
+  background:linear-gradient(90deg,var(--pack-light) var(--split,0%),#2d2037 var(--split,0%));
+  pointer-events:none;
+}
+.opening .open-controls { bottom:33px; }
+.opening .reveal-row { top:158px; gap:34px; }
+.opening .flip {
+  animation:foilDeal .49s cubic-bezier(.18,.77,.37,1.03) both;
+}
+.opening .flip .back {
+  background:radial-gradient(ellipse at 50% 39%,var(--pack-glow),transparent 55%),
+    repeating-conic-gradient(from 45deg,#281d43 0deg 90deg,#332349 90deg 180deg) 0 0/21px 21px;
+}
+.opening .flip .back::before {
+  border:2px solid #f8db9b66; inset:11px;
+  box-shadow:inset 0 0 0 2px #100d19,inset 0 0 0 4px #f1d5962c;
+}
+.opening .flip .back img { position:relative; filter:drop-shadow(3px 3px 0 #110b20); }
+.opening .flip.flipped.h-epic::after,.opening .flip.flipped.h-legendary::after {
+  content:""; position:absolute; pointer-events:none; inset:-8px;
+  background:radial-gradient(circle at 9% 12%,#fff4b3 2px,transparent 3px),
+    radial-gradient(circle at 87% 18%,#fffadc 2px,transparent 3px),
+    radial-gradient(circle at 75% 83%,#ffe7a0 2px,transparent 3px),
+    radial-gradient(circle at 10% 75%,#ffe7a0 1px,transparent 3px);
+  animation:foilStars .66s ease-out both;
+}
+@keyframes foilHover { 50% { transform:translateY(-4px); } }
+@keyframes foilGuide { 50% { opacity:.55; } }
+@keyframes foilDeal {
+  from { transform:translate(var(--launch-x),175px) scale(.24) rotate(var(--launch-roll)); opacity:.1; }
+  to { transform:none; opacity:1; }
+}
+@keyframes foilStars { 0% {opacity:.9; transform:scale(.94);} 100% {opacity:0; transform:scale(1.2);} }
+@media(prefers-reduced-motion:reduce) {
+  .opening .rays,.opening .tear-pack canvas,.opening .seam-tab,.opening .flip,.opening .flip .back,
+  .opening .flip::after,.opening .burst-rays,.card.r-legendary::after { animation:none !important; }
+  .opening .flip-inner,.opening .pull-label { transition:none; }
+}
