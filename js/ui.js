@@ -549,14 +549,14 @@
     if (!(P.packs[packId] > 0)) { UI.show('shop'); return; }
     const pk = BPD.PACKS[packId];
     const quick = P.settings.quickReveal;
-    UI.render(`<div class="screen opening">
+    UI.render(`<div class="screen opening" style="--pack-light:${pk.light};--pack-glow:${pk.color}76">
       <div class="rays"></div>
       ${UI.topBar('OPENING ' + pk.name.toUpperCase(), { back: 'Shop', backAct: 'toshop' })}
       <div id="openArea"></div>
       <div class="open-controls" id="openCtl"></div>
     </div>`, UI.topHandlers({ toshop: () => UI.show('shop') }));
     const area = $('#openArea');
-    let result = null;
+    let result = null, dealt = false;
     const revealed = [false, false, false, false, false];
 
     function controls() {
@@ -565,12 +565,12 @@
       const ctl = $('#openCtl');
       ctl.innerHTML = `
         <div class="check" data-act="quick"><i>${P.settings.quickReveal ? '✓' : ''}</i> Quick reveal</div>
-        ${result && !done ? '<button class="btn gold" data-act="all">Reveal all</button>' : ''}
+        ${dealt && !done ? '<button class="btn gold" data-act="all">Reveal all</button>' : ''}
         ${done && left ? `<button class="btn gold big" data-act="again">Open another (${left})</button>` : ''}
         ${done ? '<button class="btn big" data-act="toshop">Back to shop</button><button class="btn" data-act="col">Collection</button>' : ''}
         ${done && result.shardsGained ? `<span class="pill" style="color:#e07ad6">+${result.shardsGained} shards from duplicates</span>` : ''}`;
       UI.bind(ctl, {
-        quick: () => { P.settings.quickReveal = !P.settings.quickReveal; UI.save(); controls(); if (P.settings.quickReveal && result) revealAll(true); },
+        quick: () => { P.settings.quickReveal = !P.settings.quickReveal; UI.save(); controls(); if (P.settings.quickReveal && dealt) revealAll(true); },
         all: () => revealAll(P.settings.quickReveal),
         again: () => UI.show('opening', packId),
         toshop: () => UI.show('shop'),
@@ -579,51 +579,29 @@
     }
 
     function sealed() {
-      area.innerHTML = `<div class="halftone" style="--hc:${pk.light};left:330px;top:0;width:620px;height:620px;opacity:0.45"></div><div class="tear-pack wiggle" id="tp">
-          <div class="body"><img src="${art.packURL(packId)}" alt=""><div style="position:absolute;left:0;right:0;top:80%;text-align:center;pointer-events:none">${pix(pk.name.replace(' Pack', ''), pk.light, 3)}</div></div>
-          <div class="top"><img src="${art.packURL(packId)}" alt=""></div>
-          <div class="tear-guide"></div><div class="tear-line" id="tl"></div>
-        </div>
-        <div class="open-hint">${pix('DRAG ACROSS TO TEAR', '#f2ecdf', 2)}<br><span class="hint">or just click the pack</span></div>`;
-      const tp = $('#tp'), tl = $('#tl');
-      let down = null, progress = 0, lastX = 0, moved = 0;
-      tp.addEventListener('pointerdown', (e) => {
-        sfx.unlock();
-        down = UI.toStage(e.clientX, e.clientY); lastX = down.x; moved = 0;
-        tp.setPointerCapture(e.pointerId); tp.classList.remove('wiggle');
-      });
-      tp.addEventListener('pointermove', (e) => {
-        if (!down) return;
-        const p = UI.toStage(e.clientX, e.clientY);
-        const dx = Math.abs(p.x - lastX);
-        moved += dx + Math.abs(p.y - down.y) * 0.1;
-        lastX = p.x;
-        progress = Math.min(1, progress + dx / 260);
-        tl.style.width = Math.round(progress * 100) + '%';
-        if (dx > 2 && Math.random() < 0.5) { sfx.play('draw'); UI.burst(p.x, 110 + 408 * 0.12, ['#f2ecdf', pk.light], 2, { speed: 2, size: 3 }); }
-        if (progress >= 0.85) { down = null; tear(); }
-      });
-      tp.addEventListener('pointerup', () => {
-        if (!down) return;
-        down = null;
-        if (moved < 10) tear();
-      });
+      // Foil-seal tear (BPD.attachPackTear in js/pack-tear.js): drag from either side or click.
+      area.innerHTML = `<div class="halftone" style="--hc:${pk.light};left:330px;top:0;width:620px;height:620px;opacity:0.45"></div>
+        <button type="button" class="tear-pack" id="tp" aria-label="Tear open ${esc(pk.name)}">
+          <canvas width="92" height="110" aria-hidden="true"></canvas>
+          <span class="seam-tab" aria-hidden="true">›</span><span class="seam-tab" aria-hidden="true">‹</span>
+        </button>
+        <div class="open-hint seal-copy"><strong>PULL THE FOIL SEAL</strong><span>Drag across from either side, or click the pack.</span></div>`;
+      BPD.attachPackTear($('#tp'), pk, open, dealCards);
     }
 
-    function tear() {
-      if (result) return;
+    function open() {
+      if (result || !area.isConnected) return false;
       result = BPD.openPack(P, packId);
+      if (!result) { UI.show('shop'); return false; }
       UI.save();
-      sfx.play('tear');
-      UI.burst(640, 160, ['#f2ecdf', pk.light, pk.color], 40, { speed: 6, size: 4 });
-      const tp = $('#tp');
-      if (tp) tp.classList.add('torn');
-      setTimeout(dealCards, 650);
+      return true;
     }
 
     function dealCards() {
+      if (!area.isConnected || dealt) return;
+      dealt = true;
       area.innerHTML = `<div class="reveal-row">${result.pulls.map((pl, i) => `
-        <div class="flip h-${pl.rarity}" data-i="${i}" style="animation-delay:${i * 0.09}s">
+        <div class="flip h-${pl.rarity}" data-i="${i}" style="--launch-x:${(2 - i) * 175}px;--launch-roll:${(i - 2) * 12}deg;animation-delay:${i * 0.065}s">
           <div class="flip-inner">
             <div class="face back"><img src="${art.iconURL(pk.emblem, 6)}" alt=""></div>
             <div class="face front">${UI.cardHTML(pl.id)}</div>
@@ -645,7 +623,7 @@
     }
 
     function reveal(i, quiet) {
-      if (revealed[i]) return;
+      if (!area.isConnected || !dealt || revealed[i]) return;
       revealed[i] = true;
       const pl = result.pulls[i];
       const el = $(`.flip[data-i="${i}"]`, area);
@@ -694,7 +672,7 @@
     }
 
     controls();
-    if (quick) { tear(); } else sealed();
+    if (quick) { if (open()) dealCards(); } else sealed();
   };
 
   // ---- Collection & deck editor --------------------------------------------------

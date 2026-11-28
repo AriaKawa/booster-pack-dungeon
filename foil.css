@@ -1,0 +1,73 @@
+/* Foil-seal pack opening (merged from the live repo's foil reveal, restyled for the vault UI). */
+.opening {
+  background:
+    radial-gradient(ellipse at 50% 44%, var(--pack-glow), transparent 51%),
+    radial-gradient(ellipse at 50% 65%, #281c33, #100c17 68%, #07050b);
+}
+.opening .rays { opacity: .09; }
+.opening .tear-pack {
+  top: 40px; width: 460px; height: 550px; margin-left: -230px; padding: 0;
+  border: 0; background: none; overflow: visible; color: inherit;
+  cursor: grab; appearance: none; animation: none;
+}
+.opening .tear-pack:active { cursor: grabbing; }
+.opening .tear-pack:focus-visible { outline: 2px dashed #ffe1a0; outline-offset: -70px; }
+.opening .tear-pack canvas {
+  display: block; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none;
+  filter: drop-shadow(7px 12px 0 #080511a8);
+  animation: foilHover 3.5s ease-in-out infinite;
+}
+.opening .tear-pack.working canvas { animation: none; }
+.opening .tear-pack.snapped canvas { filter: drop-shadow(0 0 15px var(--pack-light)); }
+.opening .tear-pack .seam-tab {
+  position: absolute; top: 25%; width: 34px; height: 30px; transform: translateY(-50%);
+  display: grid; place-items: center; color: #fff4bc; pointer-events: none;
+  border: 2px solid var(--pack-light);
+  background: #1b1525; font-family: 'Jersey15', monospace; font-size: 26px; line-height: 1;
+  box-shadow: 0 0 13px var(--pack-glow), 3px 3px 0 #0009;
+  animation: foilGuide 1.7s ease-in-out infinite;
+}
+.opening .seam-tab:first-of-type { left: 12%; }
+.opening .seam-tab:last-of-type { right: 12%; }
+.opening .tear-pack.working .seam-tab { opacity: 0; animation: none; }
+.opening .tear-pack.snapped { pointer-events: none; }
+.opening .seal-copy { top: 520px; display: grid; justify-items: center; gap: 4px; }
+.opening .seal-copy strong { color: #fff0c8; font-family: 'Jersey15', monospace; font-weight: normal; font-size: 34px; letter-spacing: 1px; text-shadow: 3px 3px 0 #140f1e; }
+.opening .seal-copy span { color: var(--G); font-size: 20px; }
+.tear-pack:not(.snapped)::after {
+  content: ""; position: absolute; top: 86%; left: 32%; width: 36%; height: 4px;
+  background: linear-gradient(90deg, var(--pack-light) var(--split, 0%), #2d2037 var(--split, 0%));
+  box-shadow: 0 0 0 2px #140f1e;
+  pointer-events: none;
+}
+.opening .open-controls { bottom: 30px; }
+.opening .flip { animation: foilDeal .49s cubic-bezier(.18, .77, .37, 1.03) both; }
+.opening .flip .back {
+  background: radial-gradient(ellipse at 50% 39%, var(--pack-glow), transparent 55%),
+    repeating-conic-gradient(from 45deg, #281d43 0deg 90deg, #332349 90deg 180deg) 0 0 / 21px 21px;
+}
+.opening .flip .back::before {
+  border: 2px solid #f8db9b66; inset: 11px;
+  box-shadow: inset 0 0 0 2px #100d19, inset 0 0 0 4px #f1d5962c;
+}
+.opening .flip .back img { position: relative; filter: drop-shadow(3px 3px 0 #110b20); }
+.opening .flip.flipped.h-epic::after, .opening .flip.flipped.h-legendary::after {
+  content: ""; position: absolute; pointer-events: none; inset: -8px;
+  background: radial-gradient(circle at 9% 12%, #fff4b3 2px, transparent 3px),
+    radial-gradient(circle at 87% 18%, #fffadc 2px, transparent 3px),
+    radial-gradient(circle at 75% 83%, #ffe7a0 2px, transparent 3px),
+    radial-gradient(circle at 10% 75%, #ffe7a0 1px, transparent 3px);
+  animation: foilStars .66s ease-out both;
+}
+@keyframes foilHover { 50% { transform: translateY(-4px); } }
+@keyframes foilGuide { 50% { opacity: .55; } }
+@keyframes foilDeal {
+  from { transform: translate(var(--launch-x), 175px) scale(.24) rotate(var(--launch-roll)); opacity: .1; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes foilStars { 0% { opacity: .9; transform: scale(.94); } 100% { opacity: 0; transform: scale(1.2); } }
+@media (prefers-reduced-motion: reduce) {
+  .opening .rays, .opening .tear-pack canvas, .opening .seam-tab, .opening .flip, .opening .flip .back,
+  .opening .flip::after, .opening .burst-rays, .card.r-legendary::after { animation: none !important; }
+  .opening .flip-inner, .opening .pull-label { transition: none; }
+}
