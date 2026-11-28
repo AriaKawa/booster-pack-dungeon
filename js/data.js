@@ -32,17 +32,17 @@
     bulwark: {
       id: 'bulwark', name: 'Bulwark Pack', unlockLevel: 1, emblem: 'shield',
       color: '#4c80c9', dark: '#263f73', light: '#a2d8ec',
-      tagline: 'Defense & counterattacks', blurb: 'Stack Block, grow Thorns, and turn your armor into damage.',
+      tagline: 'Block and Thorns',
     },
     blight: {
       id: 'blight', name: 'Blight Pack', unlockLevel: 3, emblem: 'drop',
       color: '#5fa047', dark: '#1e3b2c', light: '#c4e86a',
-      tagline: 'Poison & attrition', blurb: 'Pile on Poison that ticks every turn, weaken foes, outlast them.',
+      tagline: 'Poison and Weak',
     },
     ember: {
       id: 'ember', name: 'Ember Pack', unlockLevel: 5, emblem: 'flame',
       color: '#e0603e', dark: '#7a2230', light: '#f5c447',
-      tagline: 'Explosive damage', blurb: 'Build Charge, crack enemies open with Vulnerable, then blow up.',
+      tagline: 'Charge and big damage',
     },
   };
   BPD.PACK_ORDER = ['bulwark', 'blight', 'ember'];
@@ -161,7 +161,7 @@
   BPD.ENEMIES = {
     cave_rat: {
       name: 'Cave Rat', hp: [12, 15], sprite: 'rat', scale: 6,
-      desc: 'Fast and scrappy. Its gnawing leaves you Weak.',
+      desc: 'Bite, or Gnaw (applies Weak).',
       moves: {
         bite: { name: 'Bite', attack: [5, 1] },
         gnaw: { name: 'Gnaw', attack: [3, 1], debuff: { weak: 1 } },
@@ -170,7 +170,7 @@
     },
     bog_slime: {
       name: 'Bog Slime', hp: [20, 24], sprite: 'slime', scale: 6,
-      desc: 'Spits Poison and hardens its jelly.',
+      desc: 'Acid Spit (Poison), Slam, Harden (Block).',
       moves: {
         spit: { name: 'Acid Spit', attack: [3, 1], debuff: { poison: 3 } },
         slam: { name: 'Slam', attack: [8, 1] },
@@ -180,7 +180,7 @@
     },
     skeleton: {
       name: 'Skeleton Guard', hp: [24, 28], sprite: 'skeleton', scale: 6,
-      desc: 'Steady. Alternates a heavy slash with a shield bash.',
+      desc: 'Alternates Rusty Slash and Bone Wall (attack + Block).',
       moves: {
         slash: { name: 'Rusty Slash', attack: [9, 1] },
         wall: { name: 'Bone Wall', attack: [4, 1], block: 8 },
@@ -189,7 +189,7 @@
     },
     fungal_shaman: {
       name: 'Fungal Shaman', hp: [20, 23], sprite: 'shaman', scale: 6,
-      desc: 'Supports allies: heals them and grants Strength.',
+      desc: 'Heals allies and gives them Strength.',
       moves: {
         spores: { name: 'Spore Chant', allyBuff: { strength: 2 } },
         mend: { name: 'Mending Moss', heal: 7 },
@@ -205,17 +205,17 @@
     },
     ember_imp: {
       name: 'Ember Imp', hp: [15, 18], sprite: 'imp', scale: 6,
-      desc: 'Pattern: Flurry, then Stoke, then a big Fireball. Kill it before it fires!',
+      desc: 'Repeats Claw Flurry, Stoke, Fireball.',
       moves: {
         flurry: { name: 'Claw Flurry', attack: [2, 3] },
-        stoke: { name: 'Stoke Flames', block: 4, text: 'Charging a Fireball!' },
+        stoke: { name: 'Stoke Flames', block: 4, text: 'Fireball next turn.' },
         fireball: { name: 'Fireball', attack: [13, 1] },
       },
       ai: (e) => ['flurry', 'stoke', 'fireball'][e.ai.step % 3],
     },
     crypt_knight: {
       name: 'Crypt Knight', hp: [60, 64], sprite: 'knight', scale: 7, elite: true,
-      desc: 'Elite. Fortifies, cleaves, then lands a Crushing Blow that leaves you Vulnerable.',
+      desc: 'Elite. Cleave, Fortify (Block + Strength), Crushing Blow (applies Vulnerable).',
       moves: {
         fortify: { name: 'Fortify', block: 12, buff: { strength: 2 } },
         cleave: { name: 'Cleave', attack: [11, 1] },
@@ -226,9 +226,9 @@
     // ---- Bosses ----
     hollow_king: {
       name: 'The Hollow King', hp: [95, 95], sprite: 'king', scale: 7, boss: true,
-      desc: 'Boss. Phase 1: Decree, Sweep, Execution. At half HP he raises a Skeleton Guard and fights in a frenzy.',
+      desc: 'Boss. At half HP: gains Block, summons a Skeleton Guard, attacks more often.',
       phaseAt: 0.5,
-      phaseText: 'RISE, MY GUARD!',
+      phaseText: 'GUARD SUMMONED',
       onPhase: (e, c) => { c.enemyBlock(e, 12); c.summon(['skeleton']); },
       moves: {
         decree: { name: 'Royal Decree', block: 10, buff: { strength: 1 }, debuff: { weak: 1 } },
@@ -243,9 +243,9 @@
     },
     brood_matriarch: {
       name: 'Brood Matriarch', hp: [100, 100], sprite: 'spider', scale: 7, boss: true,
-      desc: 'Boss. Lays rat swarms and sprays Poison. At half HP she molts: big Block and 2 Thorns.',
+      desc: 'Boss. Summons rats and applies Poison. At half HP: gains Block and 2 Thorns.',
       phaseAt: 0.5,
-      phaseText: 'THE MATRIARCH MOLTS!',
+      phaseText: '+BLOCK, +2 THORNS',
       onPhase: (e, c) => { c.enemyBlock(e, 15); c.enemyStatus(e, 'thorns', 2); },
       moves: {
         eggs: { name: 'Lay Eggs', summon: ['cave_rat', 'cave_rat'], block: 6 },
@@ -277,6 +277,13 @@
   };
   BPD.ELITE_NAMES = { 'crypt_knight': 'Crypt Knight', 'fungal_shaman,skeleton,skeleton': 'Bone Coven', 'ember_imp,crypt_knight': 'Burning Knight' };
 
+  // Reward for reaching each level (past 10: a pack every level, cycling through unlocked packs).
+  BPD.LEVEL_REWARDS = {
+    2: { pack: 'bulwark' }, 3: { pack: 'blight' }, 4: { shards: 60 }, 5: { pack: 'ember' },
+    6: { pack: 'blight' }, 7: { shards: 100 }, 8: { pack: 'ember' }, 9: { shards: 150 }, 10: { pack: 'bulwark', shards: 100 },
+  };
+  BPD.levelReward = (L) => BPD.LEVEL_REWARDS[L] || (L > 10 ? { pack: BPD.PACK_ORDER[L % 3], shards: 50 } : null);
+
   BPD.DIFFICULTIES = [
     { id: 0, name: 'Normal', hp: 1.05, dmg: 1.05, reward: 1.0, unlock: 'Always open', unlockLevel: 1 },
     { id: 1, name: 'Hard', hp: 1.25, dmg: 1.2, reward: 1.5, unlock: 'Reach level 4 or beat Normal', unlockLevel: 4 },
@@ -306,36 +313,32 @@
 
   BPD.EVENTS = {
     well: {
-      name: 'Wishing Well', icon: 'well',
-      text: 'A mossy well glimmers with old coins. A faint voice asks for an offering.',
+      name: 'Well', icon: 'well',
       options: [
-        { id: 'toss', label: 'Toss in 20 gold (heal 18 HP)', need: { gold: 20 } },
-        { id: 'fish', label: 'Fish out coins (gain 25 gold, lose 5 HP)' },
-        { id: 'leave', label: 'Walk away' },
+        { id: 'toss', label: 'Pay 20 gold: heal 18 HP', need: { gold: 20 } },
+        { id: 'fish', label: '+25 gold, -5 HP' },
+        { id: 'leave', label: 'Leave' },
       ],
     },
     shrine: {
-      name: 'Thorned Shrine', icon: 'shrine',
-      text: 'A shrine wrapped in black thorns hums with power. It wants blood.',
+      name: 'Shrine', icon: 'shrine',
       options: [
-        { id: 'pray', label: 'Offer blood (lose 7 HP, gain a random blessing)' },
-        { id: 'leave', label: 'Leave it be' },
+        { id: 'pray', label: '-7 HP: random blessing' },
+        { id: 'leave', label: 'Leave' },
       ],
     },
     satchel: {
-      name: 'Lost Satchel', icon: 'chest',
-      text: 'A fallen delver left a satchel behind. Something rattles inside.',
+      name: 'Satchel', icon: 'chest',
       options: [
-        { id: 'open', label: 'Take it (gain 30 gold and 10 XP)' },
-        { id: 'bury', label: 'Bury the delver respectfully (heal 8 HP)' },
+        { id: 'open', label: '+30 gold, +10 XP' },
+        { id: 'bury', label: 'Heal 8 HP' },
       ],
     },
     mushrooms: {
-      name: 'Glowing Mushrooms', icon: 'mushroom',
-      text: 'A ring of humming mushrooms. They smell... mostly edible.',
+      name: 'Mushrooms', icon: 'mushroom',
       options: [
-        { id: 'eat', label: 'Eat one (50%: heal 15 HP, 50%: lose 5 HP and gain War Band)' },
-        { id: 'leave', label: 'Not today' },
+        { id: 'eat', label: 'Eat: 50% heal 15 HP, 50% -5 HP and War Band (+1 Strength)' },
+        { id: 'leave', label: 'Leave' },
       ],
     },
   };

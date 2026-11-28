@@ -57,10 +57,11 @@ saves. Use **Reset save** on the title screen to start over.
 - **Dungeon:** 8 floors on a branching map. The map is randomized every run with battles,
   mystery events, treasure (gold plus a run-only blessing), an elite floor, a campfire floor
   (rest or train), and a boss.
-- **Progression:** gold and XP are banked after every room, so you keep them even if you lose.
-  Beating the boss gives a big reward and a bonus pack of your choice. Hard unlocks at level 4
-  or after beating Normal. Nightmare unlocks at level 6 or after beating Hard. They give ×1.5
-  and ×2 rewards.
+- **Progression:** gold, XP and packs are banked after every room, so you keep them if you lose.
+  Every level grants a free pack or shards, and the camp shows the next one. Elites drop a pack.
+  The boss gives a big reward plus 1, 2 or 3 bonus packs on Normal, Hard or Nightmare. Hard
+  unlocks at level 4 or after beating Normal, Nightmare at level 6 or after beating Hard, with
+  ×1.5 and ×2 gold and XP.
 
 ## Feel and feedback
 

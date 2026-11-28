@@ -17,12 +17,12 @@
   BPD.MAP_LAYERS = LAYERS.length;
 
   BPD.NODE_INFO = {
-    battle: { name: 'Battle', text: 'Fight a group of monsters for gold and XP.' },
-    elite: { name: 'Elite', text: 'A dangerous foe. Bigger gold and XP.' },
-    treasure: { name: 'Treasure', text: 'A chest of gold and a choice of run blessings.' },
-    camp: { name: 'Campfire', text: 'Rest to heal, or train to raise Max HP for this run.' },
-    event: { name: 'Mystery', text: 'Something strange. Choose how to deal with it.' },
-    boss: { name: 'Boss', text: 'The dungeon lord. Defeat it for a big reward and a bonus pack.' },
+    battle: { name: 'Battle', text: 'Gold and XP.' },
+    elite: { name: 'Elite', text: 'Harder fight. More gold and XP, and drops a pack.' },
+    treasure: { name: 'Treasure', text: 'Gold and a blessing for this run.' },
+    camp: { name: 'Campfire', text: 'Heal 35%, or +8 Max HP for this run.' },
+    event: { name: 'Mystery', text: 'A random event with a choice.' },
+    boss: { name: 'Boss', text: 'Big gold and XP, plus bonus packs.' },
   };
 
   function lanesFor(n, r) {
@@ -173,10 +173,10 @@
     if (action === 'rest') {
       const heal = Math.min(h.maxHp - h.hp, Math.round(h.maxHp * 0.35));
       h.hp += heal;
-      msg = 'You rest by the fire and heal ' + heal + ' HP.';
+      msg = 'Healed ' + heal + ' HP.';
     } else {
       h.maxHp += 8; h.hp += 8;
-      msg = 'You train through the night: +8 Max HP for this run.';
+      msg = '+8 Max HP for this run.';
     }
     const rew = BPD.encounterReward(p, run, 'camp');
     run.cleared++;
@@ -195,37 +195,40 @@
     if (ev === 'well') {
       if (option === 'toss') {
         if (p.gold < 20) return { msg: 'You do not have 20 gold.', fail: true };
-        p.gold -= 20; msg = 'The well glows. You heal ' + heal(18) + ' HP.';
-      } else if (option === 'fish') { hurt(5); bonusGold = 25; msg = 'You scrape your arm but haul up 25 gold.'; }
-      else msg = 'You leave the well in peace.';
+        p.gold -= 20; msg = 'Healed ' + heal(18) + ' HP.';
+      } else if (option === 'fish') { hurt(5); bonusGold = 25; msg = '-5 HP, +25 gold.'; }
     } else if (ev === 'shrine') {
       if (option === 'pray') {
         hurt(7);
         const pool = Object.keys(BPD.BLESSINGS).filter((b) => !h.blessings.includes(b));
         const b = pool.length ? BPD.pick(pool, r) : null;
-        if (b) { BPD.addBlessing(run, b); msg = 'Thorns bite (−7 HP). The shrine grants ' + BPD.BLESSINGS[b].name + ': ' + BPD.BLESSINGS[b].text; }
-        else msg = 'Thorns bite (−7 HP), but the shrine has nothing left to give.';
-      } else msg = 'You step around the shrine.';
+        if (b) { BPD.addBlessing(run, b); msg = '-7 HP. ' + BPD.BLESSINGS[b].name + ': ' + BPD.BLESSINGS[b].text; }
+        else msg = '-7 HP. No blessings left.';
+      }
     } else if (ev === 'satchel') {
-      if (option === 'open') { bonusGold = 30; bonusXp = 10; msg = 'Inside: 30 gold and a scribbled map (+10 XP).'; }
-      else msg = 'You lay the delver to rest and feel lighter. Heal ' + heal(8) + ' HP.';
+      if (option === 'open') { bonusGold = 30; bonusXp = 10; msg = '+30 gold, +10 XP.'; }
+      else msg = 'Healed ' + heal(8) + ' HP.';
     } else if (ev === 'mushrooms') {
       if (option === 'eat') {
-        if (r() < 0.5) msg = 'Delicious! You heal ' + heal(15) + ' HP.';
-        else { hurt(5); BPD.addBlessing(run, 'war_band'); msg = 'Your stomach churns (−5 HP)... then your muscles surge. Gained War Band (+1 Strength each fight).'; }
-      } else msg = 'You leave the mushrooms humming.';
+        if (r() < 0.5) msg = 'Healed ' + heal(15) + ' HP.';
+        else { hurt(5); BPD.addBlessing(run, 'war_band'); msg = '-5 HP. Gained War Band: +1 Strength each fight.'; }
+      }
     }
     const rew = BPD.encounterReward(p, run, 'event');
     if (bonusGold || bonusXp) {
       const lv = BPD.grant(p, bonusGold, bonusXp);
       run.earned.gold += bonusGold + lv.bonusGold; run.earned.xp += bonusXp;
-      if (lv.levelAfter > rew.level.levelAfter) { rew.level.levelAfter = lv.levelAfter; rew.level.unlocks.push(...lv.unlocks); }
+      if (lv.levelAfter > rew.level.levelAfter) { rew.level.levelAfter = lv.levelAfter; rew.level.unlocks.push(...lv.unlocks); rew.level.rewards.push(...lv.rewards); rew.level.bonusGold += lv.bonusGold; }
+      rew.level.xpAfter = lv.xpAfter;
       rew.gold += bonusGold; rew.xp += bonusXp;
     }
     run.cleared++;
     run.pending = null;
     return { msg, reward: rew };
   };
+
+  // Bonus packs for beating the boss: 1 on Normal, 2 on Hard, 3 on Nightmare.
+  BPD.victoryPacks = (run) => 1 + run.difficulty;
 
   BPD.treasureChoose = function (p, run, blessing) {
     BPD.addBlessing(run, blessing);
@@ -242,11 +245,17 @@
       const reward = BPD.encounterReward(p, run, node.type);
       run.cleared++;
       run.combat = null;
+      if (node.type === 'elite') {
+        const open = BPD.PACK_ORDER.filter((id) => BPD.isPackUnlocked(p, id));
+        const pack = BPD.pick(open, BPD.runRng(run));
+        p.packs[pack] = (p.packs[pack] || 0) + 1;
+        run.earned.packs++;
+        reward.pack = pack;
+      }
       if (node.type === 'boss') {
         p.bossWins[run.difficulty] = (p.bossWins[run.difficulty] || 0) + 1;
         p.stats.wins++;
-        run.earned.packs++;
-        run.pending = { kind: 'victory', reward };
+        run.pending = { kind: 'victory', reward, packs: BPD.victoryPacks(run) };
       } else run.pending = { kind: 'reward', reward, nodeType: node.type };
       return { result: 'won', reward };
     }

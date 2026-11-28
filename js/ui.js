@@ -349,7 +349,7 @@
       ${UI.bgHTML('bg_combat', -150, art.dungeonBgURL(0))}
       ${floats}
       <div class="logo">${pix('BOOSTER PACK', '#fff3b0', 9)}${pix('DUNGEON', '#f5c447', 12)}
-        <div style="margin-top:10px;color:#b3abbb;font-size:20px">Crack packs. Build a deck. Delve deeper.</div></div>
+</div>
       <div class="title-hero"><img src="${art.spriteURL('hero', 7)}" alt=""></div>
       <div id="titleamb"></div>
       <div class="menu">
@@ -360,13 +360,13 @@
           <button class="btn small red" data-act="reset">Reset save</button>
         </div>
       </div>
-      <div class="foot">Progress saves automatically in this browser · Click, drag or use keys 1-9 / E in combat</div>
+      <div class="foot">Saves automatically</div>
     </div>`, {
       play: () => { sfx.unlock(); if (P.run) BPD.Play.resume(); else UI.show('hub'); },
       hub: () => UI.show('hub'),
       mute: () => { UI.toggleMute(); UI.show('title'); },
-      reset: () => UI.confirm('RESET SAVE?', 'This erases your collection, gold, level and any run in progress. This cannot be undone.', 'Erase everything', () => {
-        BPD.deleteSave(); UI.state.P = BPD.newProfile(); UI.save(); UI.toast('Save erased. Fresh start!', 'good'); UI.show('title');
+      reset: () => UI.confirm('RESET SAVE?', 'Deletes your collection, gold, level and current run. Cannot be undone.', 'Erase everything', () => {
+        BPD.deleteSave(); UI.state.P = BPD.newProfile(); UI.save(); UI.toast('Save erased', 'good'); UI.show('title');
       }),
     });
     const amb = UI.ambient($('.title-screen'), art.hasImg('bg_combat') ? [[204, 135], [1084, 135]] : [[160, 200], [1120, 200]], 18);
@@ -381,7 +381,6 @@
     const dv = BPD.validateDeck(P);
     if (P.lastDifficulty && !BPD.isDifficultyUnlocked(P, P.lastDifficulty)) P.lastDifficulty = 0;
     const sel = P.lastDifficulty || 0;
-    const next = BPD.PACK_ORDER.map((id) => BPD.PACKS[id]).find((pk) => pk.unlockLevel > L);
     const diffs = BPD.DIFFICULTIES.map((d) => {
       const ok = BPD.isDifficultyUnlocked(P, d.id);
       return `<div class="diff ${ok ? '' : 'locked'} ${d.id === sel ? 'sel' : ''}" data-act="${ok ? 'diff' : 'difflock'}" data-arg="${d.id}" data-tip="<b>${d.name}</b><br>Enemy HP ×${d.hp}, damage ×${d.dmg}<br>Rewards ×${d.reward}${ok ? '' : '<br><i>' + d.unlock + '</i>'}">
@@ -390,34 +389,33 @@
     const run = P.run;
     UI.render(`<div class="screen hub">
       ${UI.bgHTML('bg_hub', -176, art.hubBgURL())}
-      ${UI.topBar('DELVERS CAMP')}
+      ${UI.topBar('CAMP')}
       <div class="hub-hero"><img src="${art.spriteURL('hero', 5)}" alt=""></div>
       <div class="hub-fire"><img id="hubfire" src="${art.spriteURL('fire', 4)}" alt=""></div>
       <div class="signs">
         <div class="sign panel" data-act="shop">
           ${unopened ? `<span class="pill new">${unopened} to open!</span>` : ''}
           <h3>${pix('PACK SHOP', '#f5c447', 3)}</h3>
-          <p>Buy booster packs with gold and tear them open. 5 cards each, at least one Rare or better.</p>
+          <p>5 cards per pack, at least 1 Rare or better.</p>
           <div class="row" style="margin-top:12px">${BPD.PACK_ORDER.map((id) => `<img src="${art.packURL(id, { locked: !BPD.isPackUnlocked(P, id) })}" style="width:48px;height:72px" alt="">`).join('')}</div>
         </div>
         <div class="sign panel" data-act="collection">
           <span class="pill ${dv.ok ? 'ok' : 'bad'}">${dv.ok ? 'Deck ready ✓' : 'Deck invalid!'}</span>
           ${Object.keys(P.newCards || {}).length ? `<span class="pill new" style="bottom:44px">${Object.keys(P.newCards).length} new cards</span>` : ''}
           <h3>${pix('COLLECTION', '#a2d8ec', 3)}</h3>
-          <p>See every card, craft missing ones with shards, and edit your 12-card deck.</p>
+          <p>Edit your deck. Craft cards with shards.</p>
           <p style="margin-top:12px;color:#f2ecdf"><b>${BPD.ownedDistinct(P)}</b> / ${BPD.CARD_ORDER.length} cards discovered · <b class="shard-t">${P.shards}</b> shards</p>
         </div>
         <div class="sign panel wide" style="cursor:default">
           <h3>${pix('THE DUNGEON', '#ff8a80', 3)}</h3>
           ${run ? `<p>A run is in progress (floor ${Math.min(BPD.MAP_LAYERS, run.cleared + 1)} of ${BPD.MAP_LAYERS}, ${BPD.DIFFICULTIES[run.difficulty].name}). HP ${run.hero.hp}/${run.hero.maxHp}.</p>
             <div class="row" style="margin-top:12px"><button class="btn gold big" data-act="resume">Continue Run</button><button class="btn red small" data-act="abandon">Abandon run</button></div>`
-          : `<p>About 8 rooms: battles, an elite, treasure, a campfire and a boss. Gold and XP you earn are kept even if you fall.</p>
+          : `<p>8 floors. Gold, XP and packs are kept if you lose.</p>
             <div class="row" style="align-items:flex-start;gap:20px">
               <div class="diff-list" style="width:310px;flex:none">${diffs}</div>
               <div class="col" style="margin-top:10px">
                 <button class="btn gold big" data-act="descend" ${dv.ok ? '' : 'disabled data-why="Fix your deck first (Collection)."'}>⚔ Descend</button>
                 ${dv.ok ? '' : `<div class="errors">${esc(dv.errors[0])}</div>`}
-                <div class="hint">Your deck: 12 cards, max 2 copies.</div>
               </div>
             </div>`}
         </div>
@@ -425,12 +423,12 @@
       <div class="side panel">
         <h4>Progress</h4>
         <div class="line"><span>Level</span><b class="xp-t">${L}</b></div>
-        <div class="line"><span>Next unlock</span><b>${next ? next.name + ' (Lv ' + next.unlockLevel + ')' : 'All packs unlocked'}</b></div>
+        <div class="line"><span>Level ${L + 1} reward</span></div>
+        <div class="hint" style="text-align:right;color:#fff3b0">${esc(UI.levelRewardText(L + 1))}</div>
         <div class="line"><span>Runs / boss wins</span><b>${P.stats.runs} / ${P.stats.wins}</b></div>
         <div class="line"><span>Packs opened</span><b>${P.stats.packsOpened}</b></div>
         <div class="line"><span>Legendaries pulled</span><b class="c-legendary">${P.stats.legendaries}</b></div>
         <div class="line"><span>Epic pity</span><b class="c-epic">${P.pity} / ${CFG.pityThreshold - 1}</b></div>
-        <div style="margin-top:12px" class="hint">Tip: hover anything with a number or icon for an explanation.</div>
         <button class="btn small" style="margin-top:12px" data-act="title">Title screen</button>
       </div>
     </div>`, UI.topHandlers({
@@ -440,7 +438,7 @@
       difflock: (d) => UI.toast(BPD.DIFFICULTIES[d].unlock, 'bad'),
       descend: () => BPD.Play.startRun(P.lastDifficulty || 0),
       resume: () => BPD.Play.resume(),
-      abandon: () => UI.confirm('ABANDON RUN?', 'You keep all gold and XP already earned, but this run ends.', 'Abandon', () => { P.run = null; UI.save(); UI.show('hub'); }),
+      abandon: () => UI.confirm('ABANDON RUN?', 'Gold, XP and packs earned so far are kept.', 'Abandon', () => { P.run = null; UI.save(); UI.show('hub'); }),
       title: () => UI.show('title'),
     }), '');
     // Animate the campfire.
@@ -452,17 +450,21 @@
 
   // ---- First-run guide / help ---------------------------------------------------
   const GUIDE = [
-    { t: 'WELCOME, DELVER', img: () => `<img src="${art.spriteURL('hero', 8)}" alt="">`, body: `<p>Explore short dungeon runs, earn <b class="gold-t">gold</b> and <b class="xp-t">XP</b>, and spend gold on <b>booster packs</b> to build a stronger deck.</p>
-      <ul><li>You start with a 12-card starter deck and <b>3 free Bulwark Packs</b>.</li><li>Gold and XP from each room are kept even if you fall.</li><li>Level 3 unlocks the <b>Blight Pack</b>, level 5 the <b>Ember Pack</b>.</li></ul>` },
-    { t: 'BOOSTER PACKS', img: () => `<img src="${art.packURL('bulwark')}" style="width:96px;height:144px" alt="">`, body: `<ul><li>Each pack has 5 cards with at least one <b class="c-rare">Rare</b> or better.</li>
-      <li>Drag across the top of a pack (or click it) to tear it open, then click cards to flip them.</li>
+    { t: 'HOW TO PLAY', img: () => `<img src="${art.spriteURL('hero', 8)}" alt="">`, body: `<ul>
+      <li>Run the dungeon to earn <b class="gold-t">gold</b>, <b class="xp-t">XP</b> and packs. You keep them if you lose.</li>
+      <li>Spend gold on <b>booster packs</b>. Build a 12-card deck from what you pull.</li>
+      <li>Every level gives a reward. Level 3 unlocks the <b>Blight Pack</b>, level 5 the <b>Ember Pack</b>.</li></ul>` },
+    { t: 'PACKS', img: () => `<img src="${art.packURL('bulwark')}" style="width:96px;height:144px" alt="">`, body: `<ul>
+      <li>5 cards per pack, at least 1 <b class="c-rare">Rare</b> or better.</li>
+      <li>Drag across the top of a pack, or click it.</li>
       <li>You keep 2 copies of each card. Extra copies become <b class="shard-t">shards</b> for crafting.</li>
-      <li><b class="c-epic">Pity:</b> after 7 packs in a row without an Epic, the 8th is guaranteed one.</li></ul>` },
-    { t: 'COMBAT', img: () => `<img src="${art.iconURL('sword', 5)}" alt="">`, body: `<ul><li>Each turn you get <b>3 energy</b> and draw <b>5 cards</b>. Cards cost energy (top-left gem).</li>
-      <li>Click a card to play it. For single-target cards, then click an enemy (or drag the card onto it).</li>
-      <li>Icons above enemies show their <b>intent</b> for the next turn. Plan your Block!</li>
-      <li>Unplayed cards are discarded at end of turn. Keys: <b>1-9</b> pick cards, <b>E</b> ends turn, <b>Esc</b> cancels.</li></ul>` },
-    { t: 'KEYWORDS', img: () => '', body: () => `<div class="kw-table">${['block', 'poison', 'thorns', 'weak', 'vulnerable', 'strength', 'charge', 'fade'].map((k) => `${UI.small(BPD.KEYWORDS[k].icon === 'drop' ? 'drop' : BPD.KEYWORDS[k].icon, 4)}<div><b>${BPD.KEYWORDS[k].name}</b> — ${esc(BPD.KEYWORDS[k].text)}</div>`).join('')}</div>` },
+      <li><b class="c-epic">Pity:</b> 7 packs in a row without an Epic means the 8th has one.</li></ul>` },
+    { t: 'COMBAT', img: () => `<img src="${art.iconURL('sword', 5)}" alt="">`, body: `<ul>
+      <li><b>3 energy</b> and <b>5 cards</b> each turn. The gem on a card is its cost.</li>
+      <li>Click a card to play it. Targeted cards: click an enemy, or drag the card onto it.</li>
+      <li>The icon above an enemy is its next move. <b>Block</b> absorbs attack damage.</li>
+      <li>Keys: <b>1-9</b> cards, <b>E</b> end turn, <b>Esc</b> cancel.</li></ul>` },
+    { t: 'KEYWORDS', img: () => '', body: () => `<div class="kw-table">${['block', 'poison', 'thorns', 'weak', 'vulnerable', 'strength', 'charge', 'fade'].map((k) => `${UI.small(BPD.KEYWORDS[k].icon, 4)}<div><b>${BPD.KEYWORDS[k].name}:</b> ${esc(BPD.KEYWORDS[k].text)}</div>`).join('')}</div>` },
   ];
   UI.showGuide = (i, first) => {
     const g = GUIDE[i];
@@ -471,7 +473,7 @@
       <div class="pg">${g.img() ? `<div style="flex:none;width:120px;text-align:center">${g.img()}</div>` : ''}<div style="flex:1">${body}</div></div>
       <div class="dots">${GUIDE.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
       <div class="actions">${i > 0 ? '<button class="btn" data-act="prev">◀ Back</button>' : ''}
-        ${i < GUIDE.length - 1 ? '<button class="btn gold" data-act="next">Next ▶</button>' : '<button class="btn gold" data-act="done">' + (first ? "Let's go!" : 'Close') + '</button>'}
+        ${i < GUIDE.length - 1 ? '<button class="btn gold" data-act="next">Next ▶</button>' : '<button class="btn gold" data-act="done">' + (first ? 'Start' : 'Close') + '</button>'}
         ${i < GUIDE.length - 1 ? '<button class="btn small" data-act="done">Skip</button>' : ''}</div></div>`, {
       prev: () => UI.showGuide(i - 1, first),
       next: () => UI.showGuide(i + 1, first),
@@ -495,11 +497,10 @@
           ${ok ? '' : `<div class="lock-badge">${pix('LOCKED', '#f2ecdf', 3)}<div class="pill">Reach level ${pk.unlockLevel} (you: ${L})</div></div>`}
         </div>
         <div style="font-weight:bold;color:${pk.light}">${esc(pk.tagline)}</div>
-        <div class="desc">${esc(pk.blurb)}</div>
         <div class="hint">${owned} / ${BPD.packPool(id).length} cards discovered</div>
         <div class="owned">Unopened: <span style="color:#fff3b0">${n}</span></div>
         <div class="row">
-          <button class="btn gold" data-act="buy" data-arg="${id}" ${ok ? (P.gold >= CFG.packCost ? '' : `disabled data-why="Need ${CFG.packCost} gold — earn more in the dungeon."`) : `disabled data-why="Unlocks at level ${pk.unlockLevel}."`}>${UI.icon('coin', 2)} Buy ${CFG.packCost}</button>
+          <button class="btn gold" data-act="buy" data-arg="${id}" ${ok ? (P.gold >= CFG.packCost ? '' : `disabled data-why="Need ${CFG.packCost} gold."`) : `disabled data-why="Unlocks at level ${pk.unlockLevel}."`}>${UI.icon('coin', 2)} Buy ${CFG.packCost}</button>
           <button class="btn green" data-act="open" data-arg="${id}" ${n ? '' : 'disabled data-why="Buy a pack first."'}>Open${n > 1 ? ' (' + n + ')' : ''}</button>
           <button class="btn small" data-act="odds" data-arg="${id}">Odds</button>
         </div>
@@ -512,7 +513,7 @@
       <div class="pity panel">
         <b class="c-epic">Epic pity counter: ${P.pity} / ${CFG.pityThreshold - 1}</b>
         <div class="pity-bar">${pityBar}</div>
-        <div class="hint">${P.pity >= CFG.pityThreshold - 1 ? '<b style="color:#e07ad6">Your next pack is guaranteed an Epic or Legendary!</b>' : `Packs since your last Epic-or-better. If 7 in a row have none, the 8th pack guarantees one. (${CFG.pityThreshold - 1 - P.pity} more)`}</div>
+        <div class="hint">${P.pity >= CFG.pityThreshold - 1 ? '<b style="color:#e07ad6">Next pack: guaranteed Epic or better</b>' : `Guaranteed Epic or better within ${CFG.pityThreshold - P.pity} packs`}</div>
       </div>
     </div>`, UI.topHandlers({
       buy: (id) => {
@@ -535,7 +536,7 @@
     const pool = BPD.RARITIES.map((r) => `<div><b class="c-${r}">${BPD.RARITY_INFO[r].name}:</b> ${BPD.packPool(id, r).map((c) => esc(BPD.CARDS[c].name)).join(', ')}</div>`).join('');
     UI.modal(`<h2>${pix(BPD.PACKS[id].name.toUpperCase() + ' ODDS', '#fff3b0', 3)}</h2>
       <table class="odds"><tr><th>Rarity</th><th>Slots 1-4 (each)</th><th>Slot 5 (Rare+)</th><th>Pity pack slot 5</th></tr>
-      ${BPD.RARITIES.map((r) => `<tr><td class="c-${r}"><b>${BPD.RARITY_INFO[r].name}</b></td><td>${pct(so[r] || 0)}</td><td>${go[r] ? pct(go[r]) : '—'}</td><td>${po[r] ? pct(po[r]) : '—'}</td></tr>`).join('')}</table>
+      ${BPD.RARITIES.map((r) => `<tr><td class="c-${r}"><b>${BPD.RARITY_INFO[r].name}</b></td><td>${pct(so[r] || 0)}</td><td>${go[r] ? pct(go[r]) : '-'}</td><td>${po[r] ? pct(po[r]) : '-'}</td></tr>`).join('')}</table>
       <p style="text-align:center">Per pack: <b class="c-epic">${pct(pEpic)}</b> chance of an Epic or better, <b class="c-legendary">${pct(pLeg)}</b> chance of a Legendary.</p>
       <p class="hint" style="text-align:center">Within a rarity, cards you own fewer than 2 of are 3× as likely, and a pack never repeats a card when it can avoid it.</p>
       <p class="hint" style="text-align:center">Duplicates beyond 2 copies become shards: ${BPD.RARITIES.map((r) => `<span class="c-${r}">${BPD.RARITY_INFO[r].name} ${CFG.shardsPerDupe[r]}</span>`).join(' · ')}</p>
@@ -585,7 +586,7 @@
           <canvas width="92" height="110" aria-hidden="true"></canvas>
           <span class="seam-tab" aria-hidden="true">›</span><span class="seam-tab" aria-hidden="true">‹</span>
         </button>
-        <div class="open-hint seal-copy"><strong>PULL THE FOIL SEAL</strong><span>Drag across from either side, or click the pack.</span></div>`;
+        <div class="open-hint seal-copy"><strong>DRAG OR CLICK TO OPEN</strong></div>`;
       BPD.attachPackTear($('#tp'), pk, open, dealCards);
     }
 
@@ -734,9 +735,9 @@
         <div class="row" style="justify-content:space-between">${pix('DECK ' + deck.length + '/' + CFG.deckSize, deck.length === CFG.deckSize ? '#86c95b' : '#ff8a80', 3)}
           <span class="hint">avg cost ${deck.length ? (costSum / deck.length).toFixed(1) : 0}</span></div>
         <div class="hint" style="margin-top:4px">${types.attack} attacks · ${types.skill} skills · ${types.power} powers</div>
-        <div class="deck-list">${entries}${Array.from({ length: empties }, () => '<div class="slot-empty">Empty slot — click a card to add it</div>').join('')}</div>
-        <div class="errors">${dv.ok ? '<span class="deck-ok">✓ Deck is valid and saved.</span>' : esc(dv.errors.join(' '))}</div>
-        <div class="hint" style="margin:6px 0">Click a card to add it · click a deck entry to remove · max 2 copies · limited to cards you own.</div>
+        <div class="deck-list">${entries}${Array.from({ length: empties }, () => '<div class="slot-empty">Empty slot</div>').join('')}</div>
+        <div class="errors">${dv.ok ? '<span class="deck-ok">✓ Deck ready</span>' : esc(dv.errors.join(' '))}</div>
+        <div class="hint" style="margin:6px 0">Click a card to add · click an entry to remove · max 2 copies</div>
         <div class="row"><button class="btn small" data-act="starter" data-tip="Replace your deck with the starter deck (uses cards you own).">Starter deck</button>
           <button class="btn small red" data-act="clear">Clear</button>
           <button class="btn small" data-act="dupes" data-tip="How duplicates and crafting work">Shards?</button></div>
@@ -766,9 +767,9 @@
       },
       clear: () => { P.deck = []; UI.save(); UI.show('collection', filters); },
       dupes: () => UI.modal(`<h2>${pix('SHARDS & CRAFTING', '#e07ad6', 3)}</h2>
-        <p>You keep the first <b>2 copies</b> of every card. Any further copy you pull is converted into shards automatically:</p>
+        <p>Copies beyond 2 become shards:</p>
         <table class="odds"><tr><th>Rarity</th><th>Shards per duplicate</th><th>Craft cost</th></tr>${BPD.RARITIES.map((r) => `<tr><td class="c-${r}"><b>${BPD.RARITY_INFO[r].name}</b></td><td>+${CFG.shardsPerDupe[r]}</td><td>${CFG.craftCost[r]}</td></tr>`).join('')}</table>
-        <p>Craft any card you have fewer than 2 of, as long as its pack is unlocked.</p>
+        <p>Craft cards from unlocked packs.</p>
         <div class="actions"><button class="btn" data-act="close">Got it</button></div>`, { close: () => UI.closeModal() }, { dismiss: true, width: 560 }),
     }));
   };
@@ -781,10 +782,73 @@
   }
 
   // Level-up / unlock summary used by reward modals.
+  // One level reward as a chip: a pack picture or a shard count.
+  UI.rewardChip = (rw) => rw.pack
+    ? `<span class="chip"><img src="${art.packURL(rw.pack)}" style="width:24px;height:36px" alt="">${esc(BPD.PACKS[rw.pack].name)}</span>`
+    : `<span class="chip shard-t">${UI.icon('gem', 3)} ${rw.shards} shards</span>`;
+  UI.levelRewardText = (L) => {
+    const parts = [];
+    const rw = BPD.levelReward(L);
+    if (rw && rw.pack) parts.push('free ' + BPD.PACKS[rw.pack].name);
+    if (rw && rw.shards) parts.push(rw.shards + ' shards');
+    for (const id of BPD.PACK_ORDER) if (BPD.PACKS[id].unlockLevel === L) parts.push(BPD.PACKS[id].name.replace(' Pack', '') + ' in shop');
+    for (const d of BPD.DIFFICULTIES) if (d.id > 0 && d.unlockLevel === L) parts.push(d.name + ' mode');
+    return parts.join(' · ');
+  };
+  // Level-up block, revealed by UI.animateRewards once the XP bar fills.
   UI.levelHTML = (lv) => {
     if (!lv || lv.levelAfter <= lv.levelBefore) return '';
-    return `<div class="unlock-msg">${pix('LEVEL UP! ' + lv.levelAfter, '#a2d8ec', 3)}</div>
-      <div class="hint">+${lv.bonusGold} bonus gold</div>
-      ${lv.unlocks.map((u) => `<div class="unlock-msg">★ ${esc(u)}</div>`).join('')}`;
+    return `<div class="lvl-reveal">
+      <div class="unlock-msg">${pix('LEVEL ' + lv.levelAfter, '#a2d8ec', 4)}</div>
+      <div class="chips">${(lv.rewards || []).map(UI.rewardChip).join('')}<span class="chip gold-t">${UI.icon('coin', 3)} ${lv.bonusGold}</span></div>
+      ${lv.unlocks.map((u) => `<div class="unlock-msg">★ ${esc(u)}</div>`).join('')}</div>`;
+  };
+  // Gold/XP line with numbers that count up and an XP bar that fills.
+  UI.rewardHTML = (rew) => {
+    if (!rew) return '';
+    const lv = rew.level || {};
+    const from = lv.xpBefore != null ? lv.xpBefore : null;
+    return `<div class="reward-line">${rew.gold ? `<span class="gold-t">${UI.icon('coin', 3)} +<span data-count="${rew.gold}">0</span></span>` : ''}${rew.xp ? `<span class="xp-t">${UI.icon('xp', 3)} +<span data-count="${rew.xp}">0</span> XP</span>` : ''}</div>
+      ${from != null ? `<div class="xp-track" data-from="${from}" data-to="${lv.xpAfter}"><span class="lv"></span><div class="xpbar big"><i></i></div><span class="nx"></span></div>` : ''}
+      ${rew.pack ? `<div class="loot">${pix('PACK DROP', '#f5c447', 3)}<img class="loot-pack" src="${art.packURL(rew.pack)}" alt=""><b>${esc(BPD.PACKS[rew.pack].name)}</b></div>` : ''}
+      ${UI.levelHTML(lv)}`;
+  };
+  UI.animateRewards = (root) => {
+    if (!root) return;
+    $$('[data-count]', root).forEach((el) => {
+      const to = Number(el.dataset.count), t0 = performance.now();
+      let ticks = 0;
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / 700);
+        el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3)));
+        if (++ticks % 5 === 0 && k < 1) sfx.play('hover');
+        if (k < 1 && el.isConnected) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    const track = $('.xp-track', root);
+    const reveal = $('.lvl-reveal', root);
+    if (!track) { if (reveal) reveal.classList.add('on'); return; }
+    const a = BPD.levelInfo(Number(track.dataset.from)), b = BPD.levelInfo(Number(track.dataset.to));
+    const bar = $('i', track), lvEl = $('.lv', track), nx = $('.nx', track);
+    const set = (info, pct) => { lvEl.textContent = 'Lv ' + info.level; bar.style.width = pct + '%'; nx.textContent = info.into + ' / ' + info.need; };
+    set(a, (100 * a.into) / a.need);
+    bar.style.transition = 'none';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      bar.style.transition = 'width 0.7s ease-out';
+      if (b.level === a.level) { set(b, (100 * b.into) / b.need); return; }
+      bar.style.width = '100%';
+      setTimeout(() => {
+        if (!track.isConnected) return;
+        sfx.play('levelup');
+        track.classList.add('flash');
+        const r = UI.rectInStage(track);
+        UI.burst(r.x + r.w / 2, r.y + 10, ['#a2d8ec', '#4c80c9', '#fff3b0'], 60, { speed: 6 });
+        bar.style.transition = 'none';
+        set(b, 0);
+        requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = 'width 0.5s ease-out'; set(b, (100 * b.into) / b.need); }));
+        if (reveal) reveal.classList.add('on');
+      }, 750);
+    }));
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -93,7 +93,7 @@
         <span>${UI.small('sword', 3)} Battle</span><span style="color:#ff8a80">${UI.small('skull', 3)} Elite</span>
         <span>${UI.icon('coin', 3)} Treasure</span><span>${UI.icon('flame', 2)} Campfire</span>
         <span>${pix('?', '#f5c447', 3)} Mystery</span><span style="color:#f5c447">${UI.small('star', 3)} Boss</span>
-        <span class="hint" style="margin-left:20px">Click a glowing room to walk there. Hover for details.</span>
+        <span class="hint" style="margin-left:20px">Click a lit room to move</span>
       </div>
     </div>`, runHandlers(), '');
     const cv = $('#mapc');
@@ -280,14 +280,9 @@
     return h;
   }
 
-  function rewardLine(rew) {
-    return `<div class="reward-line">${rew.gold ? `<span class="gold-t">${UI.icon('coin', 3)} +${rew.gold}</span>` : ''}${rew.xp ? `<span class="xp-t">${UI.icon('xp', 3)} +${rew.xp} XP</span>` : ''}</div>${UI.levelHTML(rew.level)}`;
-  }
-  function celebrateLevel(rew) {
-    if (rew && rew.level && rew.level.levelAfter > rew.level.levelBefore) {
-      setTimeout(() => { sfx.play('levelup'); UI.burst(640, 300, ['#a2d8ec', '#4c80c9', '#fff3b0'], 60, { speed: 6 }); }, 250);
-    }
-  }
+  const rewardLine = (rew) => UI.rewardHTML(rew);
+  // Level-up fanfare now plays when the XP bar fills (UI.animateRewards).
+  function celebrateLevel() { setTimeout(() => UI.animateRewards($('#modal-root .modal') || $('#screen')), 60); }
 
   // Shows whatever the run is waiting on (reward, treasure, camp, event) as a modal over the map.
   function handlePending() {
@@ -299,29 +294,32 @@
     if (pd.kind === 'victory') { UI.show('runVictory'); return; }
     if (pd.kind === 'defeat') { UI.show('runDefeat'); return; }
     if (pd.kind === 'reward') {
-      sfx.play('coin'); celebrateLevel(pd.reward);
-      UI.modal(`<h2>${pix(pd.nodeType === 'elite' ? 'ELITE DEFEATED!' : 'VICTORY!', '#86c95b', 4)}</h2>
-        <p style="text-align:center">The way forward is clear. Rewards are saved to your profile.</p>${rewardLine(pd.reward)}
+      sfx.play('coin');
+      UI.modal(`<h2>${pix(pd.nodeType === 'elite' ? 'ELITE DEFEATED' : 'VICTORY', '#86c95b', 4)}</h2>
+${rewardLine(pd.reward)}
         <div class="actions"><button class="btn gold big" data-act="ok">Continue</button></div>`, {
         ok: () => { r.pending = null; UI.save(); UI.closeModal(); UI.show('map'); },
       }, { width: 520 });
+      celebrateLevel();
+      if (pd.reward.pack) setTimeout(() => { sfx.play('rare'); const l = $('#modal-root .loot'); if (l) { const rr = UI.rectInStage(l); UI.burst(rr.x + rr.w / 2, rr.y + rr.h / 2, ['#f5c447', '#fff3b0'], 30, { speed: 4 }); } }, 400);
     } else if (pd.kind === 'treasure') {
-      sfx.play('coin'); celebrateLevel(pd.reward);
+      sfx.play('coin');
       UI.burst(640, 260, ['#f5c447', '#fff3b0'], 40, { speed: 5 });
       const choices = pd.choices.map((b) => `<div class="choice panel" data-act="pick" data-arg="${b}">${UI.icon(BPD.BLESSINGS[b].icon, 3)}<h4>${esc(BPD.BLESSINGS[b].name)}</h4><p>${esc(BPD.BLESSINGS[b].text)}</p></div>`).join('');
       UI.modal(`<h2>${pix('TREASURE!', '#f5c447', 4)}</h2>
         <div style="text-align:center"><img src="${art.spriteURL('chest_open', 6)}" alt=""></div>${rewardLine(pd.reward)}
-        ${choices ? `<p style="text-align:center">Choose a <b>blessing</b> for the rest of this run:</p><div class="choice-grid">${choices}</div>` : '<p style="text-align:center">You already carry every blessing.</p>'}
+        ${choices ? `<p style="text-align:center">Pick a <b>blessing</b> (this run only):</p><div class="choice-grid">${choices}</div>` : '<p style="text-align:center">No blessings left.</p>'}
         <div class="actions">${choices ? '<button class="btn small" data-act="skip">Skip</button>' : '<button class="btn gold" data-act="skip">Continue</button>'}</div>`, {
         pick: (b) => { BPD.treasureChoose(p, r, b); UI.save(); sfx.play('buff'); UI.toast('Blessing gained: ' + esc(BPD.BLESSINGS[b].name), 'good'); UI.closeModal(); UI.show('map'); },
         skip: () => { BPD.treasureChoose(p, r, null); UI.save(); UI.closeModal(); UI.show('map'); },
       }, { width: 640 });
+      celebrateLevel();
     } else if (pd.kind === 'camp') {
       const h = r.hero;
       const heal = Math.min(h.maxHp - h.hp, Math.round(h.maxHp * 0.35));
       UI.modal(`<h2>${pix('CAMPFIRE', '#e87d3e', 4)}</h2>
         <div style="text-align:center"><img id="campfire" src="${art.spriteURL('fire', 7)}" alt=""></div>
-        <p style="text-align:center">The fire crackles. HP <b class="hp-t">${h.hp}/${h.maxHp}</b>. Choose one:</p>
+        <p style="text-align:center">HP <b class="hp-t">${h.hp}/${h.maxHp}</b></p>
         <div class="choice-grid">
           <div class="choice panel" data-act="rest">${UI.icon('heart', 3)}<h4>Rest</h4><p>Heal 35% of Max HP (<b>+${heal}</b>).</p></div>
           <div class="choice panel" data-act="train">${UI.icon('sword', 3)}<h4>Train</h4><p>+8 Max HP and +8 HP for this run.</p></div>
@@ -330,15 +328,17 @@
       }, { width: 600 });
       const campDone = (a) => {
         const res = BPD.campAction(p, r, a);
-        UI.save(); sfx.play('heal'); celebrateLevel(res.reward);
-        UI.closeModal(); UI.toast(res.msg, 'good', 2800); UI.show('map');
+        UI.save(); sfx.play('heal');
+        UI.closeModal(); UI.show('map');
+        UI.modal(`<h2>${pix('CAMPFIRE', '#e87d3e', 4)}</h2><p style="text-align:center">${esc(res.msg)}</p>${rewardLine(res.reward)}
+          <div class="actions"><button class="btn gold" data-act="ok">Continue</button></div>`, { ok: () => UI.closeModal() }, { width: 520 });
+        celebrateLevel();
       };
     } else if (pd.kind === 'event') {
       const ev = BPD.EVENTS[pd.event];
       const spr = { well: 'well', shrine: 'shrine', satchel: 'satchel', mushrooms: 'mushrooms' }[pd.event];
       UI.modal(`<h2>${pix(ev.name.toUpperCase(), '#f5c447', 4)}</h2>
         <div style="text-align:center"><img src="${art.spriteURL(spr, 6)}" alt=""></div>
-        <p style="text-align:center;max-width:520px;margin:10px auto">${esc(ev.text)}</p>
         <div class="col" style="align-items:center;margin-top:14px">${ev.options.map((o) => {
           const lacking = o.need && o.need.gold && p.gold < o.need.gold;
           return `<button class="btn ${lacking ? '' : 'blue'}" style="width:460px" data-act="opt" data-arg="${o.id}" ${lacking ? `disabled data-why="You need ${o.need.gold} gold."` : ''}>${esc(o.label)}</button>`;
@@ -346,9 +346,10 @@
         opt: (id) => {
           const res = BPD.eventAction(p, r, id);
           if (res.fail) { UI.toast(res.msg, 'bad'); return; }
-          UI.save(); celebrateLevel(res.reward);
-          UI.modal(`<h2>${pix(ev.name.toUpperCase(), '#f5c447', 4)}</h2><p style="text-align:center;max-width:520px;margin:10px auto">${esc(res.msg)}</p>${rewardLine(res.reward)}
+          UI.save();
+          UI.modal(`<h2>${pix(ev.name.toUpperCase(), '#f5c447', 4)}</h2>${res.msg ? `<p style="text-align:center;max-width:520px;margin:10px auto">${esc(res.msg)}</p>` : ''}${rewardLine(res.reward)}
             <div class="actions"><button class="btn gold" data-act="ok">Continue</button></div>`, { ok: () => { UI.closeModal(); UI.show('map'); } }, { width: 600 });
+          celebrateLevel();
         },
       }, { width: 640 });
     }
@@ -437,12 +438,12 @@
             if (pt.kind === 'summon') return `Summons <b>${pt.n}</b> minions.`;
             return '';
           }).join(' ');
-          intent = `<div class="intent ${info.parts.some((x) => x.kind === 'attack') ? 'atk' : ''}" data-tip="<b>Intent: ${esc(info.name)}</b><br>${desc}${info.text ? '<br><i>' + esc(info.text) + '</i>' : ''}<span class='kw'>Damage shown includes Strength, Weak and your Vulnerable.</span>">${parts}</div>`;
+          intent = `<div class="intent ${info.parts.some((x) => x.kind === 'attack') ? 'atk' : ''}" data-tip="<b>Intent: ${esc(info.name)}</b><br>${desc}${info.text ? '<br><i>' + esc(info.text) + '</i>' : ''}">${parts}</div>`;
         } else intent = '<div class="intent none"></div>';
       }
       const name = isHero ? 'Wren' : esc(u.name);
       const phase = !isHero && def.boss ? `<span class="phase-tag">Phase ${u.ai.phase}</span>` : '';
-      const tip = isHero ? '<b>Wren the Delver</b><br>That\'s you. Block absorbs attack damage and expires at the start of your turn.'
+      const tip = isHero ? '<b>Wren</b> (you)'
         : `<b>${esc(u.name)}</b><br>${esc(def.desc)}`;
       const blk = u.block > 0 ? `<div class="blk" data-tip="<b>Block ${u.block}</b><br>${esc(BPD.KEYWORDS.block.text)}">${UI.small('shield', 3)}${u.block}</div>` : '';
       return `<div class="unit ${isHero ? 'hero' : 'enemy'} ${dead ? 'dead' : ''} ${ui.summoned.has(u.uid) ? 'summoned' : ''}" data-uid="${u.uid}" style="left:${x}px;${isHero ? '' : '--dl:' + (x % 7) / 10 + 's'}">
@@ -516,8 +517,8 @@
       const hint = $('#chint');
       if (s.phase !== 'player') hint.textContent = 'Enemy turn...';
       else if (ui.sel) hint.textContent = 'Choose a target: click an enemy (or ←/→ then Enter) · Esc or right-click cancels';
-      else if (!playable) hint.textContent = 'No playable cards — press End Turn (E)';
-      else hint.textContent = 'Click or drag a card to play it · Hover anything for details';
+      else if (!playable) hint.textContent = 'No playable cards: press E to end turn';
+      else hint.textContent = 'Play cards, then press E to end turn';
       $('#clog').innerHTML = s.log.slice(-4).map((l) => `<div>${esc(l)}</div>`).join('');
       // Update HP in the top bar.
       const hpb = $('.topbar .hpbar');
@@ -835,8 +836,8 @@
     if (!p.seenTips.combat) {
       const box = document.createElement('div');
       box.className = 'tipbox panel';
-      box.innerHTML = `<b>First fight!</b> You have <b>3 energy</b> each turn (yellow orb). Click a card to play it; single-target cards then need a click on an enemy (or drag the card onto it).
-        The icon above each enemy is its <b>intent</b> — a sword means it will attack you for that much next turn, so raise <b>Block</b> to absorb it. Press <b>End Turn</b> when you're done.
+      box.innerHTML = `<b>3 energy</b> per turn (yellow orb). Click a card to play it. Targeted cards: click an enemy, or drag the card onto it.<br>
+        A sword above an enemy is the damage it will deal next turn. <b>Block</b> absorbs it. Press <b>E</b> to end your turn.
         <div style="text-align:right;margin-top:8px"><button class="btn small gold" id="tipok">Got it</button></div>`;
       $('#screen').appendChild(box);
       $('#tipok').onclick = (ev) => { ev.stopPropagation(); box.remove(); p.seenTips.combat = true; UI.save(); sfx.play('click'); };
@@ -850,23 +851,24 @@
     if (!r) { UI.show('hub'); return; }
     const pd = r.pending;
     const unlockedDiff = BPD.DIFFICULTIES[r.difficulty + 1];
-    const unlockMsg = unlockedDiff && p.bossWins[r.difficulty] === 1 ? `<div class="unlock-msg">★ ${unlockedDiff.name} difficulty unlocked!</div>` : '';
+    const unlockMsg = unlockedDiff && p.bossWins[r.difficulty] === 1 ? `<div class="unlock-msg">★ ${unlockedDiff.name} difficulty unlocked</div>` : '';
     const choices = BPD.PACK_ORDER.filter((id) => BPD.isPackUnlocked(p, id)).map((id) => `<div class="choice panel" data-act="pack" data-arg="${id}">
       <img src="${art.packURL(id)}" style="width:72px;height:108px" alt=""><h4>${esc(BPD.PACKS[id].name)}</h4><p>${esc(BPD.PACKS[id].tagline)}</p></div>`).join('');
     UI.render(`<div class="screen result-screen">
       ${UI.bgHTML(art.hasImg('bg_boss') ? 'bg_boss' : 'bg_combat', -150, art.dungeonBgURL(2), 'filter:brightness(0.6)')}
       <div class="center panel">
         <h2 style="margin:0">${pix('DUNGEON CLEARED!', '#f5c447', 5)}</h2>
-        <p>You defeated the boss on <b>${BPD.DIFFICULTIES[r.difficulty].name}</b>.</p>
-        ${pd.reward ? `<div class="hint">Boss reward:</div>${rewardLine(pd.reward)}` : ''}
+        <p><b>${BPD.DIFFICULTIES[r.difficulty].name}</b> cleared</p>
+        ${pd.reward ? rewardLine(pd.reward) : ''}
         <div class="hint">Whole run: <span class="gold-t">+${r.earned.gold} gold</span> · <span class="xp-t">+${r.earned.xp} XP</span> · ${r.cleared} room${r.cleared === 1 ? '' : 's'}</div>
         ${unlockMsg}
-        <p style="margin-top:16px"><b>Choose your bonus booster pack:</b></p>
+        <p style="margin-top:16px"><b>Pick ${(pd.packs || 1) > 1 ? (pd.packs || 1) + ' bonus packs (same type)' : 'a bonus pack'}:</b></p>
         <div class="choice-grid">${choices}</div>
       </div>
     </div>`, {
       pack: (id) => {
-        p.packs[id] = (p.packs[id] || 0) + 1;
+        p.packs[id] = (p.packs[id] || 0) + (pd.packs || 1);
+        r.earned.packs += pd.packs || 1;
         p.run = null;
         UI.save();
         sfx.play('coin');
@@ -878,7 +880,7 @@
       },
     });
     UI.burst(640, 200, ['#f5c447', '#fff3b0', '#e87d3e'], 120, { speed: 8 });
-    celebrateLevel(pd.reward);
+    celebrateLevel();
   };
 
   UI.screens.runDefeat = () => {
@@ -894,11 +896,9 @@
       <div class="center panel">
         <h2 style="margin:0">${pix('YOU FELL...', '#ff8a80', 5)}</h2>
         <div style="margin:16px 0"><img src="${art.spriteURL('bones', 6)}" alt=""></div>
-        <p>Wren was defeated on floor <b>${floor}</b> of ${BPD.MAP_LAYERS}.</p>
-        <p><b>Everything you earned is kept:</b></p>
+        <p>Defeated on floor <b>${floor}</b> of ${BPD.MAP_LAYERS}. Kept:</p>
         <div class="reward-line"><span class="gold-t">${UI.icon('coin', 3)} +${earned.gold}</span><span class="xp-t">${UI.icon('xp', 3)} +${earned.xp} XP</span></div>
         <div class="hint">Level ${L.level} · ${L.into}/${L.need} XP to next level · You have ${p.gold} gold (${Math.floor(p.gold / BPD.CONFIG.packCost)} packs' worth)</div>
-        <p class="hint" style="margin-top:12px">Tip: open packs and tune your deck in the Collection — Block-heavy turns before big enemy attacks save a lot of HP.</p>
         <div class="actions"><button class="btn gold big" data-act="camp">Return to camp</button></div>
       </div>
     </div>`, { camp: () => UI.show('hub') });

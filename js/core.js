@@ -114,18 +114,24 @@
   // Grant gold/xp; returns level-ups and unlock messages.
   BPD.grant = function (p, gold, xp) {
     const before = BPD.level(p);
+    const xpBefore = p.xp;
     p.gold += Math.max(0, Math.round(gold));
     p.xp += Math.max(0, Math.round(xp));
     const after = BPD.level(p);
-    const unlocks = [];
+    const unlocks = [], rewards = [];
     let bonusGold = 0;
     for (let L = before + 1; L <= after; L++) {
       bonusGold += CFG.levelUpGold;
-      for (const id of BPD.PACK_ORDER) if (BPD.PACKS[id].unlockLevel === L) unlocks.push(BPD.PACKS[id].name + ' unlocked in the shop!');
-      for (const d of BPD.DIFFICULTIES) if (d.id > 0 && d.unlockLevel === L && !(p.bossWins[d.id - 1] > 0)) unlocks.push(d.name + ' difficulty unlocked!');
+      for (const id of BPD.PACK_ORDER) if (BPD.PACKS[id].unlockLevel === L) unlocks.push(BPD.PACKS[id].name + ' unlocked');
+      for (const d of BPD.DIFFICULTIES) if (d.id > 0 && d.unlockLevel === L && !(p.bossWins[d.id - 1] > 0)) unlocks.push(d.name + ' difficulty unlocked');
+      const rw = BPD.levelReward ? BPD.levelReward(L) : null;
+      if (rw) {
+        if (rw.pack) { p.packs[rw.pack] = (p.packs[rw.pack] || 0) + 1; rewards.push({ pack: rw.pack }); }
+        if (rw.shards) { p.shards += rw.shards; rewards.push({ shards: rw.shards }); }
+      }
     }
     p.gold += bonusGold;
-    return { levelBefore: before, levelAfter: after, unlocks, bonusGold };
+    return { levelBefore: before, levelAfter: after, unlocks, rewards, bonusGold, xpBefore, xpAfter: p.xp };
   };
 
   // ---- Packs -----------------------------------------------------------------
