@@ -115,8 +115,8 @@
   // Picks the track for a screen.
   M.forScreen = (screen) => {
     let t = null;
-    if (screen === 'title') t = 'title';
-    else if (['hub', 'shop', 'opening', 'collection', 'runVictory'].includes(screen)) t = 'hub';
+    if (screen === 'title' || screen === 'hub' || screen === 'difficulty') t = 'title';
+    else if (['shop', 'opening', 'collection', 'runVictory'].includes(screen)) t = 'hub';
     else if (screen === 'map') t = 'dungeon';
     else if (screen === 'combat') {
       const r = BPD.UI.state.P.run;

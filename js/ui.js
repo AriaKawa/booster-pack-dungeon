@@ -338,114 +338,136 @@
     if (!P.settings.muted) { sfx.play('click'); if (BPD.music.wanted && P.settings.music !== false) BPD.music.setEnabled(true); }
   };
 
-  // ---- Title -----------------------------------------------------------------
-  UI.screens.title = () => {
-    const P = UI.state.P;
-    const hasRun = !!P.run;
-    const fresh = !P.guideSeen && P.stats.packsOpened === 0;
-    const floats = [[250, 390, 'bulwark', 0], [970, 380, 'blight', 1.2], [150, 540, 'ember', 2.1], [1070, 545, 'bulwark', 0.6]]
-      .map(([x, y, pk, dl]) => `<img class="float-card" style="left:${x}px;top:${y}px;animation-delay:${dl}s" src="${art.packURL(pk)}" alt="">`).join('');
-    UI.render(`<div class="screen title-screen">
-      ${UI.bgHTML('bg_combat', -150, art.dungeonBgURL(0))}
-      ${floats}
-      <div class="logo">${pix('BOOSTER PACK', '#fff3b0', 9)}${pix('DUNGEON', '#f5c447', 12)}
-</div>
-      <div class="title-hero"><img src="${art.spriteURL('hero', 7)}" alt=""></div>
-      <div id="titleamb"></div>
-      <div class="menu">
-        <button class="btn gold big" data-act="play">${hasRun ? 'Continue Run' : fresh ? 'New Game' : 'Continue'}</button>
-        ${hasRun ? '<button class="btn" data-act="hub">Go to Camp</button>' : ''}
-        <div class="row" style="justify-content:center">
-          <button class="btn small" data-act="mute">${P.settings.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
-          <button class="btn small red" data-act="reset">Reset save</button>
-        </div>
-      </div>
-      <div class="foot">Saves automatically</div>
-    </div>`, {
-      play: () => { sfx.unlock(); if (P.run) BPD.Play.resume(); else UI.show('hub'); },
-      hub: () => UI.show('hub'),
-      mute: () => { UI.toggleMute(); UI.show('title'); },
-      reset: () => UI.confirm('RESET SAVE?', 'Deletes your collection, gold, level and current run. Cannot be undone.', 'Erase everything', () => {
-        BPD.deleteSave(); UI.state.P = BPD.newProfile(); UI.save(); UI.toast('Save erased', 'good'); UI.show('title');
-      }),
-    });
-    const amb = UI.ambient($('.title-screen'), art.hasImg('bg_combat') ? [[204, 135], [1084, 135]] : [[160, 200], [1120, 200]], 18);
-    $('.title-screen .bg').after(amb);
+  // ---- Title scene ---------------------------------------------------------------
+  // The scene was painted with its characters; tools/scene_actors.py cut each character back out
+  // (grid position x, y on the 192x128 scene) so it can idle in place over the clean base.
+  const SCENE_ACTORS = [
+    { key: 'title_hero', x: 2, y: 70, anim: 'idle-breathe' },
+    { key: 'title_fire', x: 34, y: 70, anim: 'idle-flame' },
+    { key: 'title_imp', x: 130, y: 48, anim: 'idle-hover' },
+    { key: 'title_skel', x: 129, y: 67, anim: 'idle-breathe', delay: 0.5 },
+    { key: 'title_rat', x: 124, y: 104, anim: 'idle-sniff', delay: 0.9 },
+  ];
+  const SCENE_TOP = -176, SCENE_LEFT = -32, SCENE_S = 7;
+  UI.sceneHTML = (style) => {
+    if (!art.hasImg('title_base')) return UI.bgHTML('bg_title', SCENE_TOP, art.hubBgURL(), style);
+    const layers = SCENE_ACTORS.filter((a) => art.hasImg(a.key)).map((a) => {
+      const im = art.img(a.key);
+      return `<img class="scene-actor ${a.anim}" style="left:${SCENE_LEFT + a.x * SCENE_S}px;top:${SCENE_TOP + a.y * SCENE_S}px;width:${im.width * SCENE_S}px;height:${im.height * SCENE_S}px;animation-delay:${a.delay || 0}s" src="${art.assetURL(a.key, 1)}" alt="">`;
+    }).join('');
+    return `<div class="scene" style="${style || ''}">
+      <img class="bg scene" src="${art.assetURL('title_base', 1)}" style="left:${SCENE_LEFT}px;top:${SCENE_TOP}px;width:1344px;height:896px" alt="">
+      ${layers}
+      <div class="fire-glow" style="left:${SCENE_LEFT + 50 * SCENE_S}px;top:${SCENE_TOP + 96 * SCENE_S}px"></div>
+      ${Array.from({ length: 12 }, (_, i) => `<i class="ember" style="left:${SCENE_LEFT + (42 + (i * 5) % 16) * SCENE_S}px;top:${SCENE_TOP + 84 * SCENE_S}px;animation-delay:${-(i * 0.41) % 3}s;animation-duration:${2.4 + (i % 4) * 0.5}s"></i>`).join('')}
+      <div class="vignette"></div>
+    </div>`;
   };
 
-  // ---- Hub -------------------------------------------------------------------
+  // ---- Main screen (title + hub in one) ----------------------------------------
+  // One illustrated scene with animated characters, a centre menu and a bottom icon row.
+  const menuIcon = (k, s) => (art.hasImg(k) ? `<img src="${art.assetURL(k, s || 2)}" alt="">` : '');
+  UI.screens.title = () => UI.show('hub');
   UI.screens.hub = () => {
     const P = UI.state.P;
-    const L = BPD.level(P);
+    const L = BPD.levelInfo(P.xp);
     const unopened = BPD.PACK_ORDER.reduce((n, id) => n + (P.packs[id] || 0), 0);
-    const dv = BPD.validateDeck(P);
-    if (P.lastDifficulty && !BPD.isDifficultyUnlocked(P, P.lastDifficulty)) P.lastDifficulty = 0;
-    const sel = P.lastDifficulty || 0;
-    const diffs = BPD.DIFFICULTIES.map((d) => {
-      const ok = BPD.isDifficultyUnlocked(P, d.id);
-      return `<div class="diff ${ok ? '' : 'locked'} ${d.id === sel ? 'sel' : ''}" data-act="${ok ? 'diff' : 'difflock'}" data-arg="${d.id}" data-tip="<b>${d.name}</b><br>Enemy HP ×${d.hp}, damage ×${d.dmg}<br>Rewards ×${d.reward}${ok ? '' : '<br><i>' + d.unlock + '</i>'}">
-        <b>${ok ? '' : '🔒 '}${d.name}</b><span class="muted">×${d.reward} rewards</span>${P.bossWins[d.id] ? '<span class="pill ok">✓ cleared</span>' : ''}</div>`;
-    }).join('');
-    const run = P.run;
-    UI.render(`<div class="screen hub">
-      ${UI.bgHTML('bg_hub', -176, art.hubBgURL())}
-      ${UI.topBar('CAMP')}
-      <div class="hub-hero"><img src="${art.spriteURL('hero', 5)}" alt=""></div>
-      <div class="hub-fire"><img id="hubfire" src="${art.spriteURL('fire', 4)}" alt=""></div>
-      <div class="signs">
-        <div class="sign panel" data-act="shop">
-          ${unopened ? `<span class="pill new">${unopened} to open!</span>` : ''}
-          <h3>${pix('PACK SHOP', '#f5c447', 3)}</h3>
-          <p>5 cards per pack, at least 1 Rare or better.</p>
-          <div class="row" style="margin-top:12px">${BPD.PACK_ORDER.map((id) => `<img src="${art.packURL(id, { locked: !BPD.isPackUnlocked(P, id) })}" style="width:48px;height:72px" alt="">`).join('')}</div>
-        </div>
-        <div class="sign panel" data-act="collection">
-          <span class="pill ${dv.ok ? 'ok' : 'bad'}">${dv.ok ? 'Deck ready ✓' : 'Deck invalid!'}</span>
-          ${Object.keys(P.newCards || {}).length ? `<span class="pill new" style="bottom:44px">${Object.keys(P.newCards).length} new cards</span>` : ''}
-          <h3>${pix('COLLECTION', '#a2d8ec', 3)}</h3>
-          <p>Edit your deck. Craft cards with shards.</p>
-          <p style="margin-top:12px;color:#f2ecdf"><b>${BPD.ownedDistinct(P)}</b> / ${BPD.CARD_ORDER.length} cards discovered · <b class="shard-t">${P.shards}</b> shards</p>
-        </div>
-        <div class="sign panel wide" style="cursor:default">
-          <h3>${pix('THE DUNGEON', '#ff8a80', 3)}</h3>
-          ${run ? `<p>A run is in progress (floor ${Math.min(BPD.MAP_LAYERS, run.cleared + 1)} of ${BPD.MAP_LAYERS}, ${BPD.DIFFICULTIES[run.difficulty].name}). HP ${run.hero.hp}/${run.hero.maxHp}.</p>
-            <div class="row" style="margin-top:12px"><button class="btn gold big" data-act="resume">Continue Run</button><button class="btn red small" data-act="abandon">Abandon run</button></div>`
-          : `<p>8 floors. Gold, XP and packs are kept if you lose.</p>
-            <div class="row" style="align-items:flex-start;gap:20px">
-              <div class="diff-list" style="width:310px;flex:none">${diffs}</div>
-              <div class="col" style="margin-top:10px">
-                <button class="btn gold big" data-act="descend" ${dv.ok ? '' : 'disabled data-why="Fix your deck first (Collection)."'}>⚔ Descend</button>
-                ${dv.ok ? '' : `<div class="errors">${esc(dv.errors[0])}</div>`}
-              </div>
-            </div>`}
-        </div>
+    const newCards = Object.keys(P.newCards || {}).length;
+    UI.render(`<div class="screen main-screen">
+      ${UI.sceneHTML("filter:brightness(0.84) saturate(0.95)")}
+      <div class="logo">${pix('BOOSTER PACK', '#f3dfe8', 6)}${pix('DUNGEON', '#f3dfe8', 10)}</div>
+      <div class="stats-strip">
+        <span class="lvl" data-tip="${L.into} / ${L.need} XP to level ${L.level + 1}<br>Next reward: ${esc(UI.levelRewardText(L.level + 1))}">Lv ${L.level}</span><div class="xpbar"><i style="width:${Math.round((100 * L.into) / L.need)}%"></i></div>
+        <span class="gold-t" data-tip="Gold: buys packs">${UI.icon('coin', 2)} ${P.gold}</span>
+        <span class="shard-t" data-tip="Shards: craft cards">${UI.icon('gem', 2)} ${P.shards}</span>
       </div>
-      <div class="side panel">
-        <h4>Progress</h4>
-        <div class="line"><span>Level</span><b class="xp-t">${L}</b></div>
-        <div class="line"><span>Level ${L + 1} reward</span></div>
-        <div class="hint" style="text-align:right;color:#fff3b0">${esc(UI.levelRewardText(L + 1))}</div>
-        <div class="line"><span>Runs / boss wins</span><b>${P.stats.runs} / ${P.stats.wins}</b></div>
-        <div class="line"><span>Packs opened</span><b>${P.stats.packsOpened}</b></div>
-        <div class="line"><span>Legendaries pulled</span><b class="c-legendary">${P.stats.legendaries}</b></div>
-        <div class="line"><span>Epic pity</span><b class="c-epic">${P.pity} / ${CFG.pityThreshold - 1}</b></div>
-        <button class="btn small" style="margin-top:12px" data-act="title">Title screen</button>
+      <div class="main-menu">
+        <button class="mm-item" data-act="play">${menuIcon('mi_play', 2)}<span>${P.run ? 'CONTINUE' : 'PLAY'}</span></button>
+        <button class="mm-item" data-act="options">${menuIcon('mi_gear', 2)}<span>OPTIONS</span></button>
+        <button class="mm-item" data-act="help">${menuIcon('mi_help', 2)}<span>HOW TO PLAY</span></button>
       </div>
-    </div>`, UI.topHandlers({
+      <div class="bottom-nav">
+        <button class="bn-item" data-act="shop">${menuIcon('mi_pack', 3)}<span>PACKS</span>${unopened ? `<b class="bn-badge">${unopened}</b>` : ''}</button>
+        <button class="bn-item" data-act="collection">${menuIcon('mi_book', 3)}<span>COLLECTION</span>${newCards ? `<b class="bn-badge">${newCards}</b>` : ''}</button>
+        <button class="bn-item" data-act="rewards">${menuIcon('mi_chest', 3)}<span>REWARDS</span></button>
+      </div>
+      <div class="version">v1.4</div>
+    </div>`, {
+      play: () => { sfx.unlock(); if (P.run) BPD.Play.resume(); else UI.show('difficulty'); },
+      options: () => UI.showOptions(),
+      help: () => UI.showGuide(0),
       shop: () => UI.show('shop'),
       collection: () => UI.show('collection'),
-      diff: (d) => { P.lastDifficulty = Number(d); UI.save(); UI.show('hub'); },
-      difflock: (d) => UI.toast(BPD.DIFFICULTIES[d].unlock, 'bad'),
-      descend: () => BPD.Play.startRun(P.lastDifficulty || 0),
-      resume: () => BPD.Play.resume(),
-      abandon: () => UI.confirm('ABANDON RUN?', 'Gold, XP and packs earned so far are kept.', 'Abandon', () => { P.run = null; UI.save(); UI.show('hub'); }),
-      title: () => UI.show('title'),
-    }), '');
-    // Animate the campfire.
-    let f = 0;
-    const iv = setInterval(() => { const im = $('#hubfire'); if (!im) return; f++; im.src = art.spriteURL('fire', 4, f % 2); }, 220);
-    UI.state.cleanup = () => clearInterval(iv);
-    if (!P.guideSeen) setTimeout(() => UI.showGuide(0, true), 300);
+      rewards: () => UI.showRewards(),
+    });
+    if (!P.guideSeen) setTimeout(() => UI.showGuide(0, true), 400);
+  };
+
+  UI.showOptions = () => {
+    const P = UI.state.P;
+    const row = (act, label, on) => `<button class="opt-row" data-act="${act}"><span>${label}</span><b class="${on ? 'on' : ''}">${on ? 'ON' : 'OFF'}</b></button>`;
+    UI.modal(`<h2>${pix('OPTIONS', '#f3dfe8', 4)}</h2>
+      <div class="col" style="width:420px;margin:0 auto">
+        ${row('music', 'Music', P.settings.music !== false && !P.settings.muted)}
+        ${row('mute', 'Sound', !P.settings.muted)}
+        ${row('quick', 'Quick pack reveal', !!P.settings.quickReveal)}
+        <button class="btn red" data-act="reset" style="margin-top:10px">Reset save</button>
+      </div>
+      <div class="actions"><button class="btn" data-act="close">Close</button></div>`, {
+      music: () => { if (P.settings.muted) UI.toggleMute(); UI.toggleMusic(); UI.showOptions(); },
+      mute: () => { UI.toggleMute(); UI.showOptions(); },
+      quick: () => { P.settings.quickReveal = !P.settings.quickReveal; UI.save(); UI.showOptions(); },
+      reset: () => UI.confirm('RESET SAVE?', 'Deletes your collection, gold, level and current run. Cannot be undone.', 'Erase everything', () => {
+        BPD.deleteSave(); UI.state.P = BPD.newProfile(); UI.save(); UI.toast('Save erased', 'good'); UI.show('hub');
+      }),
+      close: () => { UI.closeModal(); UI.show('hub'); },
+    }, { dismiss: true });
+  };
+
+  // Level reward track.
+  UI.showRewards = () => {
+    const P = UI.state.P;
+    const L = BPD.level(P);
+    const rows = [];
+    for (let lv = 2; lv <= Math.max(12, L + 3); lv++) {
+      const got = lv <= L;
+      rows.push(`<div class="track-row ${got ? 'got' : ''} ${lv === L + 1 ? 'next' : ''}"><b>Lv ${lv}</b><span>${esc(UI.levelRewardText(lv))}</span><i>${got ? '✓' : ''}</i></div>`);
+    }
+    UI.modal(`<h2>${pix('LEVEL REWARDS', '#f3dfe8', 4)}</h2>
+      <div class="track">${rows.join('')}</div>
+      <div class="actions"><button class="btn" data-act="close">Close</button></div>`, { close: () => UI.closeModal() }, { dismiss: true, width: 560 });
+    const nx = $('.track-row.next');
+    if (nx) nx.scrollIntoView({ block: 'center' });
+  };
+
+  // ---- Difficulty select ----------------------------------------------------------
+  UI.screens.difficulty = () => {
+    const P = UI.state.P;
+    const dv = BPD.validateDeck(P);
+    const face = ['skeleton', 'knight', 'king'], faceScale = [11, 11, 8];
+    const opts = BPD.DIFFICULTIES.map((d) => {
+      const ok = BPD.isDifficultyUnlocked(P, d.id);
+      return `<button class="diff-pick ${ok ? '' : 'locked'}" data-act="${ok ? 'go' : 'locked'}" data-arg="${d.id}" data-tip="${esc(ok ? (d.id ? '×' + d.reward + ' gold and XP' : 'Standard rewards') : d.unlock)}">
+        <div class="portrait"><img class="who" src="${art.spriteURL(face[d.id], faceScale[d.id], 0, { gray: !ok })}" alt="">${ok ? '' : `<img class="lock" src="${art.assetURL('mi_lock', 3)}" alt="">`}${P.bossWins[d.id] ? '<b class="tick">✓</b>' : ''}</div>
+        <div class="dname">${pix(d.name.toUpperCase(), ok ? '#f3dfe8' : '#7d6d88', 5)}</div>
+      </button>`;
+    }).join('');
+    UI.render(`<div class="screen main-screen dim">
+      ${UI.sceneHTML('filter:brightness(0.32) saturate(0.6)')}
+      <button class="back-btn" data-act="back" data-tip="Back">${menuIcon('mi_back', 2) || '◀'}</button>
+      <div class="diff-title">${pix('DIFFICULTY', '#f3dfe8', 6)}</div>
+      <div class="diff-row">${opts}</div>
+      ${dv.ok ? '' : `<div class="diff-warn">${esc(dv.errors[0])} <button class="btn small" data-act="collection">Fix deck</button></div>`}
+    </div>`, {
+      back: () => UI.show('hub'),
+      collection: () => UI.show('collection'),
+      locked: (d) => UI.toast(BPD.DIFFICULTIES[d].unlock, 'bad'),
+      go: (d) => {
+        if (!dv.ok) { sfx.play('deny'); UI.toast(dv.errors[0], 'bad'); return; }
+        P.lastDifficulty = Number(d); UI.save();
+        BPD.Play.startRun(Number(d));
+      },
+    });
   };
 
   // ---- First-run guide / help ---------------------------------------------------
@@ -507,8 +529,9 @@
       </div>`;
     }).join('');
     const pityBar = Array.from({ length: CFG.pityThreshold }, (_, i) => `<i class="${i < P.pity ? 'on' : ''} ${i === CFG.pityThreshold - 1 ? 'last' : ''}"></i>`).join('');
-    UI.render(`<div class="screen shop" style="background:radial-gradient(ellipse at 50% 30%, #2e2440, #120d1b 70%)">
-      ${UI.topBar('PACK SHOP', { back: 'Camp' })}
+    UI.render(`<div class="screen shop">
+      ${UI.sceneHTML('filter:brightness(0.3) saturate(0.6)')}
+      ${UI.topBar('PACK SHOP', { back: 'Back' })}
       <div class="packs">${cols}</div>
       <div class="pity panel">
         <b class="c-epic">Epic pity counter: ${P.pity} / ${CFG.pityThreshold - 1}</b>
@@ -721,8 +744,9 @@
     const types = { attack: 0, skill: 0, power: 0 };
     let costSum = 0;
     for (const id of deck) { types[BPD.CARDS[id].type]++; costSum += BPD.CARDS[id].cost; }
-    UI.render(`<div class="screen collection" style="background:linear-gradient(#1a1326, #0c0912)">
-      ${UI.topBar('COLLECTION', { back: 'Camp' })}
+    UI.render(`<div class="screen collection">
+      ${UI.sceneHTML('filter:brightness(0.24) saturate(0.5)')}
+      ${UI.topBar('COLLECTION', { back: 'Back' })}
       <div class="filters">
         ${tab('set', 'all', 'All sets')}${BPD.PACK_ORDER.map((id) => tab('set', id, BPD.PACKS[id].name.replace(' Pack', ''))).join('')}
         <span style="width:6px"></span>

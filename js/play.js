@@ -372,7 +372,7 @@ ${rewardLine(pd.reward)}
     UI.state.combatUI = ui;
 
     UI.render(`<div class="screen combat">
-      ${UI.bgHTML(variant === 2 && art.hasImg('bg_boss') ? 'bg_boss' : 'bg_combat', -235, art.dungeonBgURL(variant), variant === 1 && !art.hasImg('bg_boss') ? '' : '')}
+      ${UI.bgHTML(variant === 2 && art.hasImg('bg_boss') ? 'bg_boss' : 'bg_combat', -300, art.dungeonBgURL(variant), variant === 1 && !art.hasImg('bg_boss') ? '' : '')}
       ${variant === 1 ? '<div class="bg" style="background:#1e3b2c;mix-blend-mode:color;opacity:0.35;pointer-events:none"></div>' : ''}
       ${runBar(node.type === 'boss' ? 'BOSS' : node.type === 'elite' ? 'ELITE' : 'BATTLE')}
       <div class="combat-log" id="clog"></div>
@@ -393,7 +393,7 @@ ${rewardLine(pd.reward)}
     }), '');
 
     {
-      const amb = UI.ambient($('.screen.combat'), art.hasImg('bg_combat') ? (variant === 2 ? [] : [[204, 62], [1084, 62]]) : [[400, 150], [880, 150]], 14);
+      const amb = UI.ambient($('.screen.combat'), art.hasImg('bg_combat') ? [] : [[400, 150], [880, 150]], 14);
       amb.style.zIndex = '0';
       $('.screen.combat .bg').after(amb);
     }
@@ -830,6 +830,10 @@ ${rewardLine(pd.reward)}
 
     renderAll();
     if (s.turn === 1 && s.played === 0) {
+      // Everyone walks onto the floor at the start of a fight.
+      $$('.unit.hero').forEach((el) => el.classList.add('walk-in-l'));
+      $$('.unit.enemy').forEach((el, i) => { el.classList.add('walk-in-r'); el.style.animationDelay = (i * 0.12) + 's'; });
+      setTimeout(() => $$('.unit').forEach((el) => { el.classList.toggle('walk-in-l', false); el.classList.toggle('walk-in-r', false); }), 1500);
       if (node.type === 'boss') setTimeout(() => { UI.banner(BPD.ENEMIES[s.enemies[0].id].name.toUpperCase(), '#f5c447', 'BOSS'); sfx.play('phase'); }, 200);
       else if (node.type === 'elite') setTimeout(() => UI.banner('ELITE', '#ff8a80'), 200);
     }
@@ -874,7 +878,7 @@ ${rewardLine(pd.reward)}
         sfx.play('coin');
         UI.modal(`<h2>${pix('BONUS PACK!', '#f5c447', 4)}</h2><div style="text-align:center"><img src="${art.packURL(id)}" style="width:120px;height:180px" alt=""></div>
           <p style="text-align:center">A ${esc(BPD.PACKS[id].name)} was added to your shop.</p>
-          <div class="actions"><button class="btn gold big" data-act="open">Open it now</button><button class="btn" data-act="camp">Back to camp</button></div>`, {
+          <div class="actions"><button class="btn gold big" data-act="open">Open it now</button><button class="btn" data-act="camp">Main menu</button></div>`, {
           open: () => UI.show('opening', id), camp: () => UI.show('hub'),
         });
       },
@@ -899,7 +903,7 @@ ${rewardLine(pd.reward)}
         <p>Defeated on floor <b>${floor}</b> of ${BPD.MAP_LAYERS}. Kept:</p>
         <div class="reward-line"><span class="gold-t">${UI.icon('coin', 3)} +${earned.gold}</span><span class="xp-t">${UI.icon('xp', 3)} +${earned.xp} XP</span></div>
         <div class="hint">Level ${L.level} · ${L.into}/${L.need} XP to next level · You have ${p.gold} gold (${Math.floor(p.gold / BPD.CONFIG.packCost)} packs' worth)</div>
-        <div class="actions"><button class="btn gold big" data-act="camp">Return to camp</button></div>
+        <div class="actions"><button class="btn gold big" data-act="camp">Main menu</button></div>
       </div>
     </div>`, { camp: () => UI.show('hub') });
   };

@@ -33,7 +33,8 @@ saves. Use **Reset save** on the title screen to start over.
 
 ## What's in it
 
-- **Loop:** camp → pack shop → collection & deck editor → dungeon → rewards → camp.
+- **Loop:** main menu → pack shop → collection & deck editor → difficulty → dungeon → rewards → main menu.
+- **Main menu:** one animated scene (hero by the fire, monsters at the cave) with Play / Options / How to play, and Packs / Collection / Rewards along the bottom.
 - **24 cards** in three packs (8 each: 3 Common, 2 Rare, 2 Epic, 1 Legendary):
   - **Bulwark** (level 1): Block, Thorns, and attacks that scale with your Block.
   - **Blight** (unlocks at level 3): stacking Poison, Weak, poison payoff cards.
@@ -58,7 +59,7 @@ saves. Use **Reset save** on the title screen to start over.
   mystery events, treasure (gold plus a run-only blessing), an elite floor, a campfire floor
   (rest or train), and a boss.
 - **Progression:** gold, XP and packs are banked after every room, so you keep them if you lose.
-  Every level grants a free pack or shards, and the camp shows the next one. Elites drop a pack.
+  Every level grants a free pack or shards, and the Rewards screen lists the whole track. Elites drop a pack.
   The boss gives a big reward plus 1, 2 or 3 bonus packs on Normal, Hard or Nightmare. Hard
   unlocks at level 4 or after beating Normal, Nightmare at level 6 or after beating Hard, with
   ×1.5 and ×2 gold and XP.
@@ -73,7 +74,7 @@ saves. Use **Reset save** on the title screen to start over.
 - Played cards fly to their target. Hits show slash streaks, shake and floating numbers. Block
   shows rings, and Poison shows rising bubbles.
 - Flickering wall torches, drifting dust and fades between screens.
-- A procedural chiptune soundtrack (title, camp, dungeon, battle, boss). Use **♪** to toggle
+- A procedural chiptune soundtrack (menu, shop, dungeon, battle, boss). Use **♪** to toggle
   music and **🔊** / **M** to toggle all sound.
 - Packs never repeat a card within one pack when they can avoid it. Cards you own fewer than 2
   of are 3× as likely within their rarity.
@@ -113,5 +114,6 @@ node scripts/qa-shots.mjs <outDir> <path-to-playwright>  # full-size screenshot 
 - `js/artdata.js`: generated pixel art embedded as data URIs (built by `tools/build_artdata.py`).
 - `js/audio.js`: synthesized sound effects.
 - `js/music.js`: procedural chiptune soundtrack.
-- `js/ui.js`: title, camp, shop, pack opening, collection and deck editor.
+- `js/ui.js`: main menu, options, rewards track, difficulty select, shop, pack opening, collection and deck editor.
+- `js/pack-tear.js`, `foil.css`: foil-seal pack opening.
 - `js/play.js`: dungeon map, combat screen, room modals, victory and defeat screens.

@@ -29,5 +29,5 @@
       if (BPD.art.hasImg(k)) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${BPD.art.assetURL(k, 1)})`);
     }
     return document.fonts && document.fonts.load ? Promise.all(['20px Jersey10', '20px Jersey15', '10px Silkscreen'].map((f) => document.fonts.load(f).catch(() => null))) : null;
-  }).then(() => UI.show('title'));
+  }).then(() => UI.show('hub'));
 })(typeof window !== 'undefined' ? window : globalThis);
