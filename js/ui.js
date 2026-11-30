@@ -50,6 +50,15 @@
     return { x: (r.left - s.left) / UI.scale, y: (r.top - s.top) / UI.scale, w: r.width / UI.scale, h: r.height / UI.scale };
   };
 
+  const ACTION_CUES = {
+    options: 'menuOpen', help: 'menuOpen', rewards: 'menuOpen', shop: 'menuOpen',
+    deck: 'menuOpen', viewdraw: 'menuOpen', viewdisc: 'menuOpen', odds: 'menuOpen', dupes: 'menuOpen',
+    collection: 'menuOpen', col: 'menuOpen', play: 'menuOpen', reset: 'menuOpen', abandon: 'menuOpen',
+    back: 'back', close: 'back', toshop: 'back', prev: 'back', no: 'back',
+    open: 'packPick', again: 'packPick', locked: 'deny',
+    mute: null, music: null, buy: null, craft: null, end: null,
+  };
+
   // Delegated click actions: elements with data-act call handlers[act](arg, el, event).
   UI.bind = (root, handlers) => {
     $$('[data-act]', root).forEach((el) => {
@@ -58,7 +67,8 @@
         if (!fn) return;
         if (el.disabled || el.classList.contains('disabled')) { sfx.play('deny'); if (el.dataset.why) UI.toast(el.dataset.why, 'bad'); return; }
         e.stopPropagation();
-        if (!el.dataset.silent) sfx.play('click');
+        const cue = Object.hasOwn(ACTION_CUES, el.dataset.act) ? ACTION_CUES[el.dataset.act] : 'click';
+        if (cue && !el.dataset.silent) sfx.play(cue);
         fn(el.dataset.arg, el, e);
       });
     });
@@ -107,7 +117,9 @@
     back.innerHTML = `<div class="modal panel ${opts.cls || ''}" style="${opts.width ? 'width:' + opts.width + 'px' : ''}">${html}</div>`;
     $('#modal-root').appendChild(back);
     UI.bind(back, handlers || {});
-    if (opts.dismiss) back.addEventListener('click', (e) => { if (e.target === back) UI.closeModal(); });
+    if (opts.dismiss) back.addEventListener('click', (e) => {
+      if (e.target === back) { sfx.play('back'); UI.closeModal(); }
+    });
     UI.state.modalOpen = true;
     return back;
   };
@@ -324,6 +336,7 @@
   UI.toggleMusic = () => {
     const P = UI.state.P;
     P.settings.music = P.settings.music === false;
+    sfx.play(P.settings.music ? 'toggleOn' : 'toggleOff');
     BPD.music.setEnabled(P.settings.music);
     UI.save();
     $$('[data-act="music"]').forEach((b) => b.classList.toggle('off', !P.settings.music));
@@ -340,7 +353,11 @@
     sfx.muted = P.settings.muted;
     UI.save();
     $$('[data-act="mute"]').forEach((b) => (b.textContent = P.settings.muted ? '🔇' : '🔊'));
-    if (!P.settings.muted) { sfx.play('click'); if (BPD.music.wanted && P.settings.music !== false) BPD.music.setEnabled(true); }
+    if (!P.settings.muted) {
+      sfx.unlock();
+      sfx.play('toggleOn');
+    }
+    BPD.music.forScreen(UI.state.screen);
   };
 
   // The clearing includes the character, brazier and sealed packs from the Open Trail art.
@@ -393,13 +410,13 @@
     const row = (act, label, on) => `<button class="opt-row" data-act="${act}"><span>${label}</span><b class="${on ? 'on' : ''}">${on ? 'ON' : 'OFF'}</b></button>`;
     UI.modal(`<h2>${heading('Options')}</h2>
       <div class="col" style="width:420px;margin:0 auto">
-        ${row('music', 'Music', P.settings.music !== false && !P.settings.muted)}
+        ${row('music', 'Music', P.settings.music !== false)}
         ${row('mute', 'Sound', !P.settings.muted)}
         ${row('quick', 'Quick pack reveal', !!P.settings.quickReveal)}
         <button class="btn red" data-act="reset" style="margin-top:10px">Reset save</button>
       </div>
       <div class="actions"><button class="btn" data-act="close">Close</button></div>`, {
-      music: () => { if (P.settings.muted) UI.toggleMute(); UI.toggleMusic(); UI.showOptions(); },
+      music: () => { UI.toggleMusic(); UI.showOptions(); },
       mute: () => { UI.toggleMute(); UI.showOptions(); },
       quick: () => { P.settings.quickReveal = !P.settings.quickReveal; UI.save(); UI.showOptions(); },
       reset: () => UI.confirm('RESET SAVE?', 'Deletes your collection, gold, level and current run. Cannot be undone.', 'Erase everything', () => {
@@ -499,7 +516,7 @@
       const owned = BPD.packPool(id).filter((c) => P.collection[c] > 0).length;
       return `<div class="pack-col panel ${ok ? '' : 'locked'}">
         <div class="pack-wrap">
-          <img class="pack-img" src="${art.packURL(id, { locked: !ok })}" ${ok && n ? `data-act="open" data-arg="${id}" data-silent="1"` : ''} alt="${esc(pk.name)}">
+          <img class="pack-img" src="${art.packURL(id, { locked: !ok })}" ${ok && n ? `data-act="open" data-arg="${id}"` : ''} alt="${esc(pk.name)}">
           <div class="pack-label">${pix(pk.name.replace(' Pack', ''), ok ? pk.light : '#9a9aa6', 2)}</div>
           ${ok ? '' : `<div class="lock-badge">${pix('LOCKED', '#f2ecdf', 3)}<div class="pill">Reach level ${pk.unlockLevel} (you: ${L})</div></div>`}
         </div>
@@ -526,10 +543,10 @@
     </div>`, UI.topHandlers({
       buy: (id) => {
         const r = BPD.buyPack(P, id);
-        if (!r.ok) { UI.toast(r.reason, 'bad'); return; }
+        if (!r.ok) { sfx.play('deny'); UI.toast(r.reason, 'bad'); return; }
         sfx.play('coin'); UI.save(); UI.toast('Bought a ' + BPD.PACKS[id].name + '!', 'gold'); UI.show('shop');
       },
-      open: (id) => { sfx.play('click'); UI.show('opening', id); },
+      open: (id) => UI.show('opening', id),
       odds: (id) => UI.showOdds(id),
     }));
   };
@@ -610,7 +627,7 @@
       if (!area.isConnected || dealt) return;
       dealt = true;
       area.innerHTML = `<div class="reveal-row">${result.pulls.map((pl, i) => `
-        <div class="flip h-${pl.rarity}" data-i="${i}" style="--launch-x:${(2 - i) * 175}px;--launch-roll:${(i - 2) * 12}deg;animation-delay:${i * 0.065}s">
+        <div class="flip h-${pl.rarity}" data-i="${i}" role="button" tabindex="0" aria-label="Reveal card ${i + 1}" style="--launch-x:${(2 - i) * 175}px;--launch-roll:${(i - 2) * 12}deg;animation-delay:${i * 0.065}s">
           <div class="flip-inner">
             <div class="face back"><img src="${art.iconURL(pk.emblem, 6)}" alt=""></div>
             <div class="face front">${UI.cardHTML(pl.id)}</div>
@@ -618,8 +635,16 @@
           <div class="pull-label">${pullLabel(pl)}</div>
         </div>`).join('')}</div>
         <div class="open-hint" style="top:600px">Click cards to reveal</div>`;
-      $$('.flip', area).forEach((el) => el.addEventListener('click', () => reveal(Number(el.dataset.i))));
-      for (let i = 0; i < 5; i++) setTimeout(() => sfx.play('flip'), i * 90);
+      $$('.flip', area).forEach((el, i) => {
+        const flip = () => reveal(i);
+        el.addEventListener('click', flip);
+        el.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          flip();
+        });
+        setTimeout(() => { if (area.isConnected) sfx.play('deal'); }, 80 + i * 65);
+      });
       controls();
       if (P.settings.quickReveal) setTimeout(() => revealAll(true), 400);
     }
@@ -631,17 +656,20 @@
       return `${rn}<br><span class="muted">Copy ${pl.copy}/2</span>`;
     }
 
-    function reveal(i, quiet) {
+    function reveal(i, quiet = false, featured = false) {
       if (!area.isConnected || !dealt || revealed[i]) return;
       revealed[i] = true;
       const pl = result.pulls[i];
       const el = $(`.flip[data-i="${i}"]`, area);
       el.classList.add('flipped');
+      el.tabIndex = -1;
+      el.setAttribute('aria-label', BPD.CARDS[pl.id].name);
+      el.setAttribute('aria-disabled', 'true');
+      if (!quiet || featured) { sfx.play('flip'); sfx.play(pl.rarity); }
       const r = UI.rectInStage(el);
       const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
       const col = BPD.RARITY_INFO[pl.rarity].color;
       if (!quiet || pl.rarity === 'epic' || pl.rarity === 'legendary') {
-        sfx.play(pl.rarity);
         if (pl.rarity === 'common') UI.burst(cx, cy, ['#b3abbb', '#f2ecdf'], 10, { speed: 3 });
         if (pl.rarity === 'rare') UI.burst(cx, cy, [col, '#a2d8ec', '#f2ecdf'], 26, { speed: 4 });
       }
@@ -672,16 +700,25 @@
       if (revealed.every(Boolean)) {
         const hint = $('.open-hint', area);
         if (hint) hint.remove();
-        setTimeout(controls, 350);
+        setTimeout(() => {
+          if (!area.isConnected) return;
+          controls();
+          if (result.shardsGained) sfx.play('shards');
+        }, 350);
       }
     }
 
     function revealAll(quiet) {
-      result.pulls.forEach((_, i) => setTimeout(() => reveal(i, quiet), quiet ? i * 40 : i * 260));
+      const remaining = result.pulls.map((_, i) => i).filter((i) => !revealed[i]);
+      // Quick reveal plays one rarity flourish. The pulls are already sorted from lowest to highest.
+      const featured = quiet ? remaining[remaining.length - 1] : -1;
+      remaining.forEach((i, step) => setTimeout(() => reveal(i, quiet, i === featured), step * (quiet ? 40 : 260)));
     }
 
     controls();
-    if (quick) { if (open()) dealCards(); } else sealed();
+    if (quick) {
+      if (open()) { sfx.play('packOpen'); dealCards(); }
+    } else sealed();
   };
 
   // ---- Collection & deck editor --------------------------------------------------
@@ -762,8 +799,8 @@
       remove: (id) => { const i = P.deck.indexOf(id); if (i >= 0) P.deck.splice(i, 1); UI.save(); keepScroll(() => UI.show('collection', filters)); },
       craft: (id) => {
         const r = BPD.craft(P, id);
-        if (!r.ok) { UI.toast(r.reason, 'bad'); return; }
-        UI.save(); sfx.play(BPD.CARDS[id].rarity);
+        if (!r.ok) { sfx.play('deny'); UI.toast(r.reason, 'bad'); return; }
+        UI.save(); sfx.play('shards'); sfx.play(BPD.CARDS[id].rarity);
         UI.toast(`Crafted <b>${esc(BPD.CARDS[id].name)}</b> for ${r.cost} shards!`, 'good');
         keepScroll(() => UI.show('collection', filters));
         const el = $(`.card[data-card="${id}"]`);
@@ -830,7 +867,7 @@
       const step = (now) => {
         const k = Math.min(1, (now - t0) / 700);
         el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3)));
-        if (++ticks % 5 === 0 && k < 1) sfx.play('hover');
+        if (++ticks % 5 === 0 && k < 1) sfx.play('xpTick');
         if (k < 1 && el.isConnected) requestAnimationFrame(step);
       };
       requestAnimationFrame(step);

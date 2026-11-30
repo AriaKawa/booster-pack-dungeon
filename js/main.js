@@ -11,12 +11,16 @@
   document.addEventListener('keydown', (e) => {
     if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey) UI.toggleMute();
   });
-  // Browsers only allow audio after a user gesture; start the current screen's music then.
-  document.addEventListener('pointerdown', () => {
-    BPD.sfx.unlock();
-    BPD.music.track = null;
-    setTimeout(() => BPD.music.forScreen(UI.state.screen), 50);
-  }, { once: true });
+  // Capture the gesture before the button or card handler queues its first cue.
+  const activateAudio = (event) => {
+    if (event.isTrusted && BPD.sfx.unlock()) BPD.music.forScreen(UI.state.screen);
+  };
+  document.addEventListener('pointerdown', activateAudio, true);
+  document.addEventListener('click', activateAudio, true);
+  document.addEventListener('keydown', (event) => {
+    if (!event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      (event.key.length === 1 || event.key === 'Enter')) activateAudio(event);
+  }, true);
   // Save when the tab is hidden or closed.
   G.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') UI.save(); });
   G.addEventListener('beforeunload', () => UI.save());

@@ -315,6 +315,7 @@ ${rewardLine(pd.reward)}
       }, { width: 640 });
       celebrateLevel();
     } else if (pd.kind === 'camp') {
+      sfx.play('camp');
       const h = r.hero;
       const heal = Math.min(h.maxHp - h.hp, Math.round(h.maxHp * 0.35));
       UI.modal(`<h2>${heading('Campfire')}</h2>
@@ -335,6 +336,7 @@ ${rewardLine(pd.reward)}
         celebrateLevel();
       };
     } else if (pd.kind === 'event') {
+      sfx.play('mystery');
       const ev = BPD.EVENTS[pd.event];
       const spr = { well: 'well', shrine: 'shrine', satchel: 'satchel', mushrooms: 'mushrooms' }[pd.event];
       UI.modal(`<h2>${heading(ev.name)}</h2>
@@ -347,6 +349,7 @@ ${rewardLine(pd.reward)}
           const res = BPD.eventAction(p, r, id);
           if (res.fail) { UI.toast(res.msg, 'bad'); return; }
           UI.save();
+          sfx.play(res.reward && res.reward.gold ? 'coin' : 'buff');
           UI.modal(`<h2>${heading(ev.name)}</h2>${res.msg ? `<p style="text-align:center;max-width:520px;margin:10px auto">${esc(res.msg)}</p>` : ''}${rewardLine(res.reward)}
             <div class="actions"><button class="btn gold" data-act="ok">Continue</button></div>`, { ok: () => { UI.closeModal(); UI.show('map'); } }, { width: 600 });
           celebrateLevel();
@@ -370,6 +373,8 @@ ${rewardLine(pd.reward)}
     const p = P();
     const ui = { busy: false, sel: null, justDied: new Set(), summoned: new Set(), drag: null, targetIdx: 0, lastHand: new Set(s.hand.map((c) => c.uid)) };
     UI.state.combatUI = ui;
+    const active = () => UI.state.screen === 'combat' && UI.state.combatUI === ui;
+    const later = (fn, delay) => setTimeout(() => { if (active()) fn(); }, delay);
 
     UI.render(`<div class="screen combat">
       ${UI.bgHTML(variant === 2 && art.hasImg('bg_boss') ? 'bg_boss' : 'bg_combat', -300, art.dungeonBgURL(variant), variant === 1 && !art.hasImg('bg_boss') ? '' : '')}
@@ -379,8 +384,8 @@ ${rewardLine(pd.reward)}
       <div class="field" id="field"></div>
       <div class="hand-zone">
         <div class="energy" id="energy"></div>
-        <div class="pile draw" id="pdraw" data-act="viewdraw" data-silent="1"></div>
-        <div class="pile discard" id="pdisc" data-act="viewdisc" data-silent="1"></div>
+        <div class="pile draw" id="pdraw" data-act="viewdraw"></div>
+        <div class="pile discard" id="pdisc" data-act="viewdisc"></div>
         <button class="btn gold big end-turn" id="endbtn" data-act="end" data-tip="End your turn (E). Unplayed cards are discarded.">End Turn</button>
         <div class="hand" id="hand"></div>
       </div>
@@ -542,28 +547,33 @@ ${rewardLine(pd.reward)}
       const rr = UI.rectInStage(el);
       return { x: rr.x + rr.w / 2, y: rr.y + rr.h * (dy == null ? 0.4 : dy) };
     }
-    function animate(evs) {
-      let lag = 0;
+    function animate(evs, delayBefore = 0) {
+      let lag = delayBefore;
       for (const ev of evs) {
         const delay = lag;
-        const fire = (fn) => setTimeout(fn, delay);
+        const fire = (fn) => later(fn, delay);
         switch (ev.type) {
           case 'hit': {
             lag += 90;
             fire(() => {
               const c = unitCenter(ev.target);
               const el = $(`.unit[data-uid="${ev.target}"]`);
-              if (ev.blocked) UI.floater(c.x + 30, c.y - 20, 'BLOCK ' + ev.blocked, '#a2d8ec', 2);
+              if (ev.blocked) {
+                sfx.play('blocked');
+                UI.floater(c.x + 30, c.y - 20, 'BLOCK ' + ev.blocked, '#a2d8ec', 2);
+              }
               if (ev.amount > 0) {
                 const col = ev.kind === 'poison' ? '#c4e86a' : ev.kind === 'thorns' ? '#86c95b' : ev.target === 'player' ? '#ff6b5b' : '#ffffff';
                 UI.floater(c.x, c.y, '-' + ev.amount, col, ev.amount >= 15 ? 6 : 5);
                 if (ev.kind === 'attack') UI.slash(c.x, c.y + 10, ev.target === 'player' ? '#ff8a80' : '#fff3b0', ev.amount >= 12);
                 UI.burst(c.x, c.y, ev.kind === 'poison' ? ['#c4e86a', '#86c95b'] : ['#d64541', '#ff8a80', '#ffffff'], Math.min(30, 6 + ev.amount), { speed: 4 });
                 if (el) { const sp = el.querySelector('.spr'); sp.classList.add('flash'); setTimeout(() => sp.classList.remove('flash'), 110); el.classList.remove('jolt'); void el.offsetWidth; el.classList.add('jolt'); }
-                if (ev.kind !== 'poison') sfx.play(ev.target === 'player' ? 'hurt' : ev.amount >= 15 ? 'bighit' : 'hit');
+                if (ev.kind !== 'poison' && ev.kind !== 'thorns') {
+                  sfx.play(ev.target === 'player' ? 'hurt' : ev.amount >= 15 ? 'bighit' : 'hit');
+                }
                 if (ev.target === 'player' && ev.amount >= 8) UI.shake(false);
                 if (ev.amount >= 20) UI.shake(true);
-              } else if (ev.blocked) { sfx.play('blocked'); UI.ring(c.x, c.y, '#a2d8ec'); }
+              } else if (ev.blocked) UI.ring(c.x, c.y, '#a2d8ec');
             });
             break;
           }
@@ -582,8 +592,8 @@ ${rewardLine(pd.reward)}
             break;
           }
           case 'poison': fire(() => { sfx.play('poison'); const c = unitCenter(ev.target, 0.6); UI.burst(c.x, c.y, ['#c4e86a', '#86c95b', '#3c8048'], 16, { speed: 1.5, up: 2.5, grav: -0.05 }); }); lag += 120; break;
-          case 'thorns': fire(() => { const c = unitCenter(ev.target, 0.1); UI.floater(c.x, c.y - 20, 'THORNS', '#86c95b', 2); }); break;
-          case 'death': fire(() => { sfx.play('bighit'); const c = unitCenter(ev.target, 0.5); UI.burst(c.x, c.y, ['#f2ecdf', '#b3abbb', '#786f82'], 30, { speed: 5 }); }); break;
+          case 'thorns': fire(() => { sfx.play('thorns'); const c = unitCenter(ev.target, 0.1); UI.floater(c.x, c.y - 20, 'THORNS', '#86c95b', 2); }); break;
+          case 'death': fire(() => { sfx.play('death'); const c = unitCenter(ev.target, 0.5); UI.burst(c.x, c.y, ['#f2ecdf', '#b3abbb', '#786f82'], 30, { speed: 5 }); }); break;
           case 'phase': fire(() => { sfx.play('phase'); UI.shake(true); UI.flash('#d6454188', 600); UI.banner(ev.text, '#ff8a80', 'Phase 2'); }); lag += 400; break;
           case 'summon': fire(() => sfx.play('summon')); break;
           case 'shuffle': fire(() => { sfx.play('shuffle'); const rr = UI.rectInStage($('#pdraw')); UI.floater(rr.x + 40, rr.y - 10, 'SHUFFLE', '#e07ad6', 2); }); break;
@@ -591,7 +601,9 @@ ${rewardLine(pd.reward)}
           case 'play': {
             const def = BPD.CARDS[ev.card];
             fire(() => {
-              sfx.play('card');
+              const attack = { bulwark: 'strike', blight: 'venomCast', ember: 'fireCast' };
+              if (def.type === 'attack') sfx.play(attack[def.set]);
+              else if (def.type === 'power') sfx.play('power');
               const hero = $('.unit.hero');
               if (hero && def.type === 'attack') { hero.classList.remove('lunge-r'); void hero.offsetWidth; hero.classList.add('lunge-r'); }
               const c = unitCenter('player');
@@ -601,7 +613,7 @@ ${rewardLine(pd.reward)}
             lag += 120;
             break;
           }
-          case 'act': fire(() => { const el = $(`.unit[data-uid="${ev.target}"]`); if (el) { el.classList.remove('lunge-l'); void el.offsetWidth; el.classList.add('lunge-l'); } }); lag += 150; break;
+          case 'act': fire(() => { sfx.play(ev.attacking ? 'enemyStrike' : 'enemyCast'); const el = $(`.unit[data-uid="${ev.target}"]`); if (el) { el.classList.remove('lunge-l'); void el.offsetWidth; el.classList.add('lunge-l'); } }); lag += 150; break;
           default: break;
         }
       }
@@ -615,14 +627,17 @@ ${rewardLine(pd.reward)}
         if (ev.type === 'summon') ui.summoned.add(ev.target);
       }
       renderAll();
-      let lag;
-      if (delay) { setTimeout(() => animate(evs), delay); lag = delay + evs.length * 60; } else lag = animate(evs);
-      if (ui.justDied.size || ui.summoned.size) setTimeout(() => { ui.justDied.clear(); ui.summoned.clear(); if (UI.state.screen === 'combat' && !ui.busy) renderField(); }, 800);
+      const lag = animate(evs, delay);
+      if (ui.justDied.size || ui.summoned.size) later(() => {
+        ui.justDied.clear(); ui.summoned.clear();
+        if (!ui.busy) renderField();
+      }, 800);
       return lag;
     }
 
     // ---- Input -----------------------------------------------------------------
-    function cancelSel() {
+    function cancelSel(quiet = false) {
+      if (ui.sel && !quiet) sfx.play('back');
       ui.sel = null;
       markTargets(false);
       $('#arrow').innerHTML = '';
@@ -641,7 +656,10 @@ ${rewardLine(pd.reward)}
       const res = BPD.playCard(s, uid, targetUid);
       ui.sel = null; ui.hoverTarget = null; markTargets(false); $('#arrow').innerHTML = '';
       if (!res.ok) { sfx.play('deny'); UI.toast(res.reason, 'bad', 1400); renderAll(); return; }
-      if (from) flyCard(chk.def.id, from, dest);
+      if (from) {
+        sfx.play('card');
+        flyCard(chk.def.id, from, dest);
+      }
       const lag = flush(from ? 200 : 0);
       checkEnd(lag);
       if (!s.result) UI.save();
@@ -668,7 +686,7 @@ ${rewardLine(pd.reward)}
       if (BPD.needsTarget(chk.def) && alive.length > 1) {
         if (ui.sel === uid) { cancelSel(); return; }
         ui.sel = uid; ui.targetIdx = 0;
-        sfx.play('click');
+        sfx.play('aim');
         renderHand(); markTargets(true); renderHud();
       } else tryPlay(uid, alive[0] && alive[0].uid);
     }
@@ -700,7 +718,8 @@ ${rewardLine(pd.reward)}
           if (!chk.ok) return;
           ui.drag.moved = true;
           UI.state.dragging = true; UI.hideTip();
-          if (ui.sel) cancelSel();
+          if (ui.sel) cancelSel(true);
+          sfx.play('aim');
           const g = document.createElement('div');
           g.className = 'drag-ghost';
           g.innerHTML = UI.cardHTML(s.hand.find((c) => c.uid === uid).id, { noTip: true });
@@ -728,9 +747,10 @@ ${rewardLine(pd.reward)}
         if (BPD.needsTarget(def)) {
           const t = enemyAt(pt) || (BPD.aliveEnemies(s).length === 1 && pt.y < 470 ? BPD.aliveEnemies(s)[0].uid : null);
           markTargets(false);
-          if (t) tryPlay(uid, t); else renderHand();
+          if (t) tryPlay(uid, t);
+          else { sfx.play('back'); renderHand(); }
         } else if (pt.y < 470) tryPlay(uid, null);
-        else renderHand();
+        else { sfx.play('back'); renderHand(); }
       };
       document.addEventListener('pointermove', move);
       document.addEventListener('pointerup', up);
@@ -750,12 +770,14 @@ ${rewardLine(pd.reward)}
     };
     const onKey = (e) => {
       if (UI.state.screen !== 'combat' || UI.state.modalOpen) return;
+      if ((e.key === ' ' || e.key === 'Enter') && e.target.closest?.('button, [role=button]')) return;
       if (e.key === 'Escape') { if (ui.sel) cancelSel(); return; }
       if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && !ui.sel) { e.preventDefault(); endTurn(); return; }
       const alive = BPD.aliveEnemies(s);
       if (ui.sel && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Tab')) {
         e.preventDefault();
         ui.targetIdx = (ui.targetIdx + (e.key === 'ArrowLeft' ? -1 : 1) + alive.length) % alive.length;
+        if (!e.repeat) sfx.play('aim');
         $$('.unit.enemy').forEach((el) => el.classList.toggle('hovered', el.dataset.uid === alive[ui.targetIdx].uid));
         return;
       }
@@ -780,27 +802,27 @@ ${rewardLine(pd.reward)}
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('contextmenu', onCtx);
+      $('#screen').removeEventListener('click', onBgClick);
       UI.state.dragging = false;
     };
 
     // ---- Turn flow -------------------------------------------------------------
     function endTurn() {
       if (ui.busy || s.phase !== 'player') return;
-      if (ui.sel) cancelSel();
+      if (ui.sel) cancelSel(true);
       ui.busy = true;
       BPD.endPlayerTurn(s);
       flush();
       sfx.play('enemyturn');
       UI.banner('ENEMY TURN', '#ff8a80');
-      setTimeout(stepEnemy, 900);
+      later(stepEnemy, 900);
     }
     function stepEnemy() {
-      if (UI.state.screen !== 'combat') return;
       const more = BPD.enemyStep(s);
       const lag = flush();
       if (s.result) { checkEnd(lag); return; }
-      if (more) setTimeout(stepEnemy, Math.max(650, lag + 350));
-      else setTimeout(() => {
+      if (more) later(stepEnemy, Math.max(650, lag + 350));
+      else later(() => {
         BPD.finishEnemyTurn(s);
         ui.busy = false;
         const lag2 = flush();
@@ -815,15 +837,13 @@ ${rewardLine(pd.reward)}
       ui.busy = true;
       renderHud();
       const won = s.result === 'won';
-      setTimeout(() => {
-        if (UI.state.screen !== 'combat') return;
+      later(() => {
         const res = BPD.finishCombat(p, r);
         UI.save();
         if (won) {
-          sfx.play('victory');
           if (r.pending.kind === 'victory') UI.show('runVictory');
           else UI.show('map');
-        } else { sfx.play('defeat'); UI.show('runDefeat'); }
+        } else UI.show('runDefeat');
         return res;
       }, (lag || 0) + (won ? 900 : 1300));
     }
@@ -834,8 +854,15 @@ ${rewardLine(pd.reward)}
       $$('.unit.hero').forEach((el) => el.classList.add('walk-in-l'));
       $$('.unit.enemy').forEach((el, i) => { el.classList.add('walk-in-r'); el.style.animationDelay = (i * 0.12) + 's'; });
       setTimeout(() => $$('.unit').forEach((el) => { el.classList.toggle('walk-in-l', false); el.classList.toggle('walk-in-r', false); }), 1500);
-      if (node.type === 'boss') setTimeout(() => { UI.banner(BPD.ENEMIES[s.enemies[0].id].name.toUpperCase(), '#f5c447', 'BOSS'); sfx.play('phase'); }, 200);
-      else if (node.type === 'elite') setTimeout(() => UI.banner('ELITE', '#ff8a80'), 200);
+      if (node.type === 'boss') later(() => {
+        UI.banner(BPD.ENEMIES[s.enemies[0].id].name.toUpperCase(), '#f5c447', 'BOSS');
+        sfx.play('bossIntro');
+      }, 200);
+      else if (node.type === 'elite') later(() => {
+        UI.banner('ELITE', '#ff8a80');
+        sfx.play('eliteIntro');
+      }, 200);
+      else later(() => sfx.play('battleStart'), 200);
     }
     if (!p.seenTips.combat) {
       const box = document.createElement('div');
@@ -853,6 +880,7 @@ ${rewardLine(pd.reward)}
   UI.screens.runVictory = () => {
     const p = P(), r = run();
     if (!r) { UI.show('hub'); return; }
+    sfx.play('victory');
     const pd = r.pending;
     const unlockedDiff = BPD.DIFFICULTIES[r.difficulty + 1];
     const unlockMsg = unlockedDiff && p.bossWins[r.difficulty] === 1 ? `<div class="unlock-msg">★ ${unlockedDiff.name} difficulty unlocked</div>` : '';
@@ -890,6 +918,7 @@ ${rewardLine(pd.reward)}
   UI.screens.runDefeat = () => {
     const p = P(), r = run();
     if (!r) { UI.show('hub'); return; }
+    sfx.play('defeat');
     const L = BPD.levelInfo(p.xp);
     const floor = r.path.length;
     const earned = Object.assign({}, r.earned);

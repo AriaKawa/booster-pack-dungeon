@@ -124,6 +124,7 @@
       running = true;
       button.classList.add('working');
       sfx.unlock();
+      sfx.play('foilPull');
       animate(275, (t) => render(t * t * (3 - 2 * t), 0), snap);
     }
     function point(e) {
@@ -154,7 +155,7 @@
       if (amount - g.spark > .15) {
         g.spark = amount;
         const r = UI.rectInStage(button);
-        sfx.play('draw');
+        if (amount < .985) sfx.play('foilPull');
         UI.burst(r.x + r.w * (PAD_X + (direction > 0 ? amount : 1 - amount) * width) / canvas.width,
           r.y + r.h * .24, [pack.light, '#fff5cb'], 4, { speed: 2, size: 3 });
       }
@@ -171,6 +172,7 @@
       gesture = null;
       ignoreClick = g.moved || e.type !== 'pointerup';
       const amount = progress;
+      if (amount > .03 && e.type === 'pointerup') sfx.play('foilReset');
       animate(135, (t) => render(amount * (1 - t), 0), () => button.classList.remove('working'));
     }
     button.addEventListener('pointerup', release);

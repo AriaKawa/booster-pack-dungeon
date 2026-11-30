@@ -303,7 +303,7 @@
     const m = def.moves[e.intent.key];
     const p = s.player;
     const c = enemyCtx(s, e);
-    ev(s, 'act', { target: e.uid, name: m.name });
+    ev(s, 'act', { target: e.uid, name: m.name, attacking: Boolean(m.attack) });
     s.log.push(e.name + ' uses ' + m.name + '.');
     if (m.attack) {
       const base = Math.round(m.attack[0] * s.mods.dmg);

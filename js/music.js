@@ -91,16 +91,16 @@
 
   M.play = (name) => {
     if (name === M.track) return;
-    M.track = name;
     const a = BPD.sfx.ctx();
     if (!a) return;
+    M.track = name;
     // Fade out whatever is queued on the old bus, then start a fresh bus.
     if (out) { const old = out; old.gain.setTargetAtTime(0.0001, a.currentTime, 0.15); setTimeout(() => old.disconnect(), 900); }
     out = null; cur = null;
-    if (!name || !TRACKS[name]) return;
+    if (!name || !TRACKS[name]) { clearInterval(timer); timer = null; return; }
     out = a.createGain();
     out.gain.setValueAtTime(0.0001, a.currentTime);
-    out.gain.setTargetAtTime(0.55, a.currentTime, 0.4);
+    out.gain.setTargetAtTime(0.33, a.currentTime, 0.4);
     out.connect(BPD.sfx.out());
     cur = TRACKS[name];
     melody = genMelody(cur);
@@ -109,8 +109,7 @@
   };
   M.setEnabled = (on) => {
     M.enabled = on;
-    if (!on) { const t = M.track; M.play(null); M.wanted = t; }
-    else if (M.wanted) { const t = M.wanted; M.wanted = null; M.play(t); }
+    M.forScreen(BPD.UI.state.screen);
   };
   // Picks the track for a screen.
   M.forScreen = (screen) => {
@@ -123,7 +122,6 @@
       const node = r && r.pos ? BPD.mapNode(r, r.pos) : null;
       t = node && node.type === 'boss' ? 'boss' : 'battle';
     }
-    if (!M.enabled || BPD.sfx.muted) { M.wanted = t; return; }
-    M.play(t);
+    M.play(M.enabled && !BPD.sfx.muted ? t : null);
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,96 +1,227 @@
-// Booster Pack Dungeon — tiny WebAudio synth for sound effects (no audio files).
+// Booster Pack Dungeon — procedural Web Audio effects and shared audio output.
 (function (G) {
   const BPD = (G.BPD = G.BPD || {});
-  let ctx = null, master = null;
-  const sfx = (BPD.sfx = { muted: false });
+  let ctx = null, output = null, effects = null, whiteNoise = null, resuming = false;
+  let muted = false;
+  const voices = new Set();
 
-  function ac() {
-    if (!ctx) {
-      const AC = G.AudioContext || G.webkitAudioContext;
-      if (!AC) return null;
-      ctx = new AC();
-      master = ctx.createGain();
-      master.gain.value = 0.35;
-      master.connect(ctx.destination);
+  const sfx = (BPD.sfx = {
+    get muted() { return muted; },
+    set muted(value) {
+      muted = !!value;
+      if (output) output.gain.setValueAtTime(muted ? 0 : 0.5, ctx.currentTime);
+      if (muted) voices.forEach((source) => source.stop());
+    },
+    ctx: () => ctx,
+    out: () => output,
+  });
+
+  sfx.unlock = () => {
+    if (muted) return false;
+    const Audio = G.AudioContext || G.webkitAudioContext;
+    if (!Audio) return false;
+    try {
+      if (!ctx) {
+        ctx = new Audio();
+        output = ctx.createGain();
+        output.gain.value = 0.5;
+        output.connect(ctx.destination);
+        effects = ctx.createDynamicsCompressor();
+        effects.threshold.value = -13;
+        effects.ratio.value = 4;
+        effects.attack.value = 0.003;
+        effects.release.value = 0.12;
+        effects.connect(output);
+      }
+      if (ctx.state !== 'running' && !resuming) {
+        resuming = true;
+        ctx.resume().catch(() => {}).finally(() => { resuming = false; });
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
-    if (ctx.state === 'suspended') ctx.resume();
-    return ctx;
-  }
-
-  function tone(freq, dur, opts) {
-    if (sfx.muted) return;
-    const a = ac(); if (!a) return;
-    opts = opts || {};
-    const t0 = a.currentTime + (opts.delay || 0);
-    const o = a.createOscillator();
-    const g = a.createGain();
-    o.type = opts.type || 'square';
-    o.frequency.setValueAtTime(freq, t0);
-    if (opts.slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * opts.slide), t0 + dur);
-    const vol = opts.vol == null ? 0.25 : opts.vol;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(master);
-    o.start(t0); o.stop(t0 + dur + 0.02);
-  }
-  function noise(dur, opts) {
-    if (sfx.muted) return;
-    const a = ac(); if (!a) return;
-    opts = opts || {};
-    const t0 = a.currentTime + (opts.delay || 0);
-    const len = Math.floor(a.sampleRate * dur);
-    const buf = a.createBuffer(1, len, a.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    const src = a.createBufferSource();
-    src.buffer = buf;
-    const f = a.createBiquadFilter();
-    f.type = opts.filter || 'lowpass';
-    f.frequency.value = opts.freq || 1200;
-    const g = a.createGain();
-    g.gain.value = opts.vol == null ? 0.3 : opts.vol;
-    src.connect(f); f.connect(g); g.connect(master);
-    src.start(t0);
-  }
-  const arp = (notes, step, opts) => notes.forEach((n, i) => tone(n, (opts && opts.dur) || 0.12, Object.assign({}, opts, { delay: i * step })));
-
-  const SOUNDS = {
-    click: () => tone(660, 0.05, { vol: 0.12 }),
-    hover: () => tone(880, 0.025, { vol: 0.04 }),
-    deny: () => { tone(160, 0.12, { vol: 0.15, type: 'sawtooth' }); tone(120, 0.14, { vol: 0.12, type: 'sawtooth', delay: 0.06 }); },
-    card: () => { noise(0.08, { freq: 3000, filter: 'highpass', vol: 0.18 }); tone(520, 0.06, { vol: 0.08, slide: 1.5 }); },
-    draw: () => noise(0.05, { freq: 4000, filter: 'highpass', vol: 0.08 }),
-    hit: () => { noise(0.12, { freq: 900, vol: 0.4 }); tone(140, 0.12, { vol: 0.2, slide: 0.5 }); },
-    bighit: () => { noise(0.25, { freq: 600, vol: 0.5 }); tone(90, 0.3, { vol: 0.3, slide: 0.4, type: 'sawtooth' }); },
-    hurt: () => { noise(0.15, { freq: 700, vol: 0.4 }); tone(220, 0.18, { vol: 0.18, slide: 0.4, type: 'sawtooth' }); },
-    block: () => { tone(300, 0.08, { vol: 0.15, type: 'triangle' }); tone(600, 0.1, { vol: 0.1, type: 'triangle', delay: 0.03 }); },
-    blocked: () => { noise(0.06, { freq: 5000, filter: 'highpass', vol: 0.25 }); tone(1200, 0.08, { vol: 0.08, type: 'triangle' }); },
-    poison: () => { tone(300, 0.15, { vol: 0.12, type: 'sine', slide: 0.6 }); tone(240, 0.15, { vol: 0.1, type: 'sine', slide: 0.6, delay: 0.07 }); },
-    buff: () => arp([392, 523, 659], 0.05, { vol: 0.1, type: 'triangle', dur: 0.1 }),
-    debuff: () => arp([400, 300, 220], 0.06, { vol: 0.1, type: 'sawtooth', dur: 0.1 }),
-    heal: () => arp([523, 659, 784, 1046], 0.05, { vol: 0.08, type: 'sine', dur: 0.15 }),
-    coin: () => { tone(988, 0.06, { vol: 0.1 }); tone(1319, 0.15, { vol: 0.1, delay: 0.06 }); },
-    step: () => noise(0.03, { freq: 500, vol: 0.12 }),
-    door: () => { noise(0.3, { freq: 300, vol: 0.25 }); tone(70, 0.3, { vol: 0.15, type: 'sawtooth' }); },
-    tear: () => { noise(0.35, { freq: 2500, filter: 'bandpass', vol: 0.5 }); },
-    flip: () => { noise(0.05, { freq: 3500, filter: 'highpass', vol: 0.15 }); tone(700, 0.05, { vol: 0.06 }); },
-    common: () => tone(523, 0.12, { vol: 0.1, type: 'triangle' }),
-    rare: () => arp([523, 784], 0.07, { vol: 0.12, type: 'triangle', dur: 0.18 }),
-    epic: () => { arp([523, 659, 784, 1046], 0.06, { vol: 0.13, type: 'square', dur: 0.2 }); noise(0.4, { freq: 6000, filter: 'highpass', vol: 0.12, delay: 0.2 }); },
-    legendary: () => { arp([392, 523, 659, 784, 1046, 1319], 0.07, { vol: 0.14, type: 'square', dur: 0.3 }); arp([196, 262, 330], 0.14, { vol: 0.12, type: 'triangle', dur: 0.5 }); noise(0.8, { freq: 7000, filter: 'highpass', vol: 0.15, delay: 0.4 }); },
-    levelup: () => arp([523, 659, 784, 1046, 784, 1046], 0.08, { vol: 0.12, type: 'square', dur: 0.14 }),
-    victory: () => arp([523, 523, 784, 659, 1046], 0.12, { vol: 0.14, type: 'square', dur: 0.2 }),
-    defeat: () => arp([392, 349, 311, 262], 0.2, { vol: 0.14, type: 'triangle', dur: 0.35 }),
-    turn: () => tone(440, 0.08, { vol: 0.08, type: 'triangle' }),
-    enemyturn: () => tone(220, 0.1, { vol: 0.08, type: 'triangle' }),
-    phase: () => { tone(110, 0.6, { vol: 0.2, type: 'sawtooth', slide: 0.5 }); noise(0.6, { freq: 400, vol: 0.3 }); },
-    shuffle: () => { for (let i = 0; i < 5; i++) noise(0.03, { freq: 3000, filter: 'highpass', vol: 0.1, delay: i * 0.03 }); },
-    summon: () => arp([200, 150, 260], 0.07, { vol: 0.12, type: 'sawtooth', dur: 0.12 }),
   };
 
-  sfx.play = (name) => { try { if (!sfx.muted && SOUNDS[name]) SOUNDS[name](); } catch (e) { /* audio is optional */ } };
-  sfx.unlock = () => { if (!sfx.muted) ac(); };
-  sfx.ctx = () => ac();
-  sfx.out = () => { ac(); return master; };
+  function start(source, at, until) {
+    voices.add(source);
+    source.onended = () => {
+      voices.delete(source);
+      source.disconnect();
+    };
+    source.start(at);
+    source.stop(until);
+  }
+
+  function envelope(at, duration, volume) {
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(volume, at + Math.min(0.006, duration / 4));
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+    gain.connect(effects);
+    return gain;
+  }
+
+  function tone(freq, duration, { delay = 0, type = 'triangle', end = freq, vol = 0.17 } = {}) {
+    const at = ctx.currentTime + delay;
+    const oscillator = ctx.createOscillator();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(freq, at);
+    if (end !== freq) oscillator.frequency.exponentialRampToValueAtTime(end, at + duration);
+    oscillator.connect(envelope(at, duration, vol));
+    start(oscillator, at, at + duration + 0.01);
+  }
+
+  function noise(duration, { delay = 0, filter = 'lowpass', freq = 1200, end = freq, vol = 0.2 } = {}) {
+    const at = ctx.currentTime + delay;
+    if (!whiteNoise) {
+      whiteNoise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = whiteNoise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = whiteNoise;
+    const band = ctx.createBiquadFilter();
+    band.type = filter;
+    band.frequency.setValueAtTime(freq, at);
+    if (end !== freq) band.frequency.exponentialRampToValueAtTime(end, at + duration);
+    source.connect(band);
+    band.connect(envelope(at, duration, vol));
+    start(source, at, at + duration);
+  }
+
+  function arp(notes, step, { dur = 0.12, delay = 0, ...voice } = {}) {
+    notes.forEach((n, i) => tone(n, dur, { ...voice, delay: delay + i * step }));
+  }
+
+  const SOUNDS = {
+    click() {
+      tone(570, 0.042, { end: 390, vol: 0.12 });
+      noise(0.026, { freq: 2700, filter: 'bandpass', vol: 0.14 });
+    },
+    menuOpen: () => arp([440, 660], 0.036, { vol: 0.105, dur: 0.085 }),
+    back: () => arp([590, 370], 0.029, { vol: 0.10, dur: 0.08 }),
+    toggleOn: () => arp([490, 735], 0.04, { vol: 0.13, dur: 0.11 }),
+    toggleOff: () => arp([640, 425], 0.036, { vol: 0.105, dur: 0.09 }),
+    deny: () => arp([152, 113], 0.068, { vol: 0.15, dur: 0.12, type: 'square' }),
+    aim: () => tone(390, 0.075, { end: 590, vol: 0.11 }),
+    card() {
+      noise(0.087, { freq: 2900, filter: 'bandpass', vol: 0.27 });
+      tone(440, 0.081, { end: 625, vol: 0.09 });
+    },
+    draw: () => noise(0.062, { freq: 3700, filter: 'bandpass', vol: 0.20 }),
+    shuffle() {
+      for (let i = 0; i < 5; i++) noise(0.053, { delay: i * 0.035, freq: 1650 + i * 300, filter: 'bandpass', vol: 0.23 });
+    },
+    packPick() {
+      noise(0.085, { filter: 'bandpass', freq: 2500, vol: 0.34 });
+      tone(534, 0.10, { end: 685, vol: 0.12 });
+    },
+    foilPull: () => noise(0.057, { filter: 'bandpass', freq: 4800, end: 2900, vol: 0.37 }),
+    foilReset: () => noise(0.085, { filter: 'bandpass', freq: 3400, end: 1650, vol: 0.28 }),
+    tear() {
+      noise(0.125, { filter: 'highpass', freq: 2600, end: 3900, vol: 0.53 });
+      noise(0.15, { filter: 'bandpass', freq: 3100, end: 1300, delay: 0.062, vol: 0.6 });
+      tone(285, 0.088, { end: 148, delay: 0.086, vol: 0.23 });
+      noise(0.12, { filter: 'highpass', freq: 4700, delay: 0.144, vol: 0.18 });
+    },
+    packOpen: () => arp([392, 523, 784], 0.045, { vol: 0.13, dur: 0.1 }),
+    deal() {
+      noise(0.045, { filter: 'bandpass', freq: 1900, vol: 0.29 });
+      tone(255, 0.037, { end: 171, vol: 0.09 });
+    },
+    flip() {
+      noise(0.072, { filter: 'highpass', freq: 2850, vol: 0.19 });
+      tone(780, 0.043, { end: 490, vol: 0.12 });
+    },
+    common: () => tone(523, 0.11, { vol: 0.12, delay: 0.035 }),
+    rare: () => arp([523, 784, 1046], 0.052, { vol: 0.12, dur: 0.15, delay: 0.035 }),
+    epic() {
+      arp([440, 523, 659, 880, 1319], 0.066, { vol: 0.145, dur: 0.19, delay: 0.035 });
+      tone(220, 0.28, { type: 'sine', vol: 0.17, delay: 0.09 });
+    },
+    legendary() {
+      arp([392, 523, 659, 784, 1046, 1568], 0.073, { vol: 0.157, dur: 0.26, delay: 0.04 });
+      arp([196, 262, 392], 0.14, { type: 'sine', vol: 0.17, dur: 0.4 });
+      noise(0.32, { filter: 'highpass', freq: 6900, delay: 0.3, vol: 0.13 });
+    },
+    strike() {
+      noise(0.1, { filter: 'bandpass', freq: 1700, end: 3900, vol: 0.37 });
+      tone(330, 0.085, { end: 155, vol: 0.12 });
+    },
+    fireCast() {
+      noise(0.13, { filter: 'bandpass', freq: 540, end: 2500, vol: 0.40 });
+      tone(149, 0.14, { end: 330, vol: 0.18, type: 'sawtooth' });
+    },
+    venomCast() {
+      noise(0.11, { filter: 'bandpass', freq: 1350, end: 800, vol: 0.29 });
+      arp([208, 263, 196], 0.036, { type: 'sine', dur: 0.09, vol: 0.18 });
+    },
+    enemyStrike() {
+      noise(0.135, { filter: 'bandpass', freq: 760, end: 1900, vol: 0.32 });
+      tone(105, 0.13, { end: 175, vol: 0.13, type: 'sawtooth' });
+    },
+    enemyCast: () => arp([195, 156, 224], 0.04, { vol: 0.13, dur: 0.1 }),
+    hit() {
+      noise(0.09, { freq: 1650, vol: 0.49 });
+      tone(182, 0.109, { end: 72, vol: 0.31 });
+    },
+    bighit() {
+      noise(0.215, { freq: 980, end: 350, vol: 0.59 });
+      tone(118, 0.21, { end: 38, vol: 0.36 });
+    },
+    hurt() {
+      noise(0.12, { freq: 910, vol: 0.43 });
+      tone(242, 0.18, { end: 74, vol: 0.28, type: 'sawtooth' });
+    },
+    death() {
+      noise(0.21, { freq: 1600, end: 260, vol: 0.31 });
+      arp([246, 185, 123], 0.055, { dur: 0.145, vol: 0.15 });
+    },
+    block: () => arp([370, 740], 0.032, { vol: 0.13, dur: 0.115 }),
+    blocked() {
+      noise(0.065, { freq: 4500, filter: 'highpass', vol: 0.30 });
+      tone(980, 0.09, { end: 490, vol: 0.16 });
+    },
+    thorns() {
+      noise(0.052, { freq: 3300, filter: 'bandpass', vol: 0.29 });
+      tone(295, 0.095, { end: 171, type: 'square', vol: 0.12 });
+    },
+    poison: () => arp([260, 307, 187], 0.042, { vol: 0.16, type: 'sine', dur: 0.12 }),
+    power: () => arp([196, 294, 440, 587], 0.055, { vol: 0.145, dur: 0.20 }),
+    buff: () => arp([392, 523, 659], 0.05, { vol: 0.12, dur: 0.13 }),
+    debuff: () => arp([400, 300, 220], 0.051, { vol: 0.12, type: 'sawtooth', dur: 0.1 }),
+    heal: () => arp([523, 659, 784, 1046], 0.058, { vol: 0.13, type: 'sine', dur: 0.19 }),
+    coin: () => arp([784, 1175, 1568], 0.04, { vol: 0.115, dur: 0.13 }),
+    shards: () => arp([880, 1140, 1460], 0.042, { vol: 0.105, dur: 0.10, type: 'sine' }),
+    xpTick: () => tone(650, 0.024, { vol: 0.075 }),
+    step: () => noise(0.038, { freq: 480 + Math.random() * 230, vol: 0.245 }),
+    door() {
+      noise(0.23, { freq: 580, end: 180, vol: 0.32 });
+      tone(91, 0.245, { end: 52, vol: 0.20 });
+    },
+    battleStart: () => arp([294, 392, 587], 0.049, { vol: 0.123, dur: 0.14 }),
+    eliteIntro: () => arp([220, 261, 294, 440], 0.069, { vol: 0.16, dur: 0.17 }),
+    bossIntro() {
+      tone(73, 0.45, { type: 'sawtooth', end: 62, vol: 0.20 });
+      arp([146, 196, 293], 0.13, { vol: 0.19, dur: 0.22 });
+    },
+    camp: () => arp([330, 392, 495], 0.075, { vol: 0.135, dur: 0.19 }),
+    mystery: () => arp([294, 415, 369], 0.074, { vol: 0.14, dur: 0.16, type: 'sine' }),
+    levelup: () => arp([523, 659, 784, 1046, 1319], 0.086, { vol: 0.16, dur: 0.22 }),
+    victory: () => arp([392, 523, 523, 784, 1046], 0.11, { vol: 0.175, dur: 0.24 }),
+    defeat: () => arp([392, 349, 311, 196], 0.175, { vol: 0.16, dur: 0.34 }),
+    turn: () => arp([392, 587], 0.055, { vol: 0.125, dur: 0.115 }),
+    enemyturn: () => arp([277, 185], 0.071, { vol: 0.145, dur: 0.14 }),
+    phase() {
+      tone(133, 0.45, { end: 51, vol: 0.22, type: 'sawtooth' });
+      noise(0.47, { freq: 530, end: 190, vol: 0.26 });
+    },
+    summon: () => arp([200, 150, 260], 0.066, { vol: 0.15, type: 'sawtooth', dur: 0.12 }),
+  };
+
+  sfx.play = (name) => {
+    if (!effects || muted || !Object.hasOwn(SOUNDS, name)) return;
+    SOUNDS[name]();
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
