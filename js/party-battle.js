@@ -1,7 +1,7 @@
 // Deterministic, fixed-time simulation for the top-down arena.
 (function (A) {
   const W=17,H=11,TICK=.1,TIME_LIMIT=560;
-  const motion=A.movement;
+  const motion=A.movement, locomotion=A.locomotion;
   const traits={
     stun:'Stun',slow:'Slow',weak:'Weak',mark:'Mark',burn:'Burn',bleed:'Bleed',poison:'Poison',
     haste:'Haste',fury:'Fury',thorns:'Thorns',taunt:'Taunt',
@@ -78,7 +78,7 @@
       x:meta.spot[0],y:meta.spot[1],max,hp:meta.hp??max,power:int(stats.power*scale)+(meta.trained||0)*5,
       range:stats.range,period:stats.period,move:stats.move,guard:stats.guard,heal:stats.heal,skill:stats.skill,scale,
       triggers:stats.triggers,status:{},shield:stats.triggers.filter(g=>g==='oath').length*36+(meta.ward||0),
-      attackAt:0,path:null,castAt:Math.round(def.charge*.68),attacks:0,phased:false,
+      attackAt:0,path:null,gait:'idle',stride:0,heading:meta.side==='enemy'?4:0,castAt:Math.round(def.charge*.68),attacks:0,phased:false,
     };
   }
 
@@ -91,7 +91,7 @@
   function snapshot(units) {
     return units.map(u=>({
       id:u.id,uid:u.uid,x:u.x,y:u.y,hp:u.hp,max:u.max,side:u.side,role:u.role,shield:u.shield,boss:!!u.def.boss,
-      echo:!!u.echo,status:Object.keys(u.status),castAt:u.castAt,charge:u.def.charge,
+      echo:!!u.echo,heading:u.heading,gait:u.gait,stride:u.stride,status:Object.keys(u.status),castAt:u.castAt,charge:u.def.charge,
     }));
   }
   A.preview=(run)=>snapshot(lineup(run));
@@ -130,7 +130,16 @@
     const emit=(type,extra)=>events.push({type,...extra});
     const allies=(u)=>living(units,u.side);
     const foes=(u)=>living(units,u.side==='party'?'enemy':'party');
-    const place=(u,p)=>{if(p){u.x=p.x;u.y=p.y;}};
+    function place(u,p,gait='idle') {
+      if(!p) return;
+      const distance=dist(u,p);
+      if(distance<1e-6) return;
+      if(gait!=='idle') u.heading=locomotion.heading(p.x-u.x,p.y-u.y,u.heading);
+      u.stride+=locomotion.advance(distance,gait);
+      u.gait=gait;
+      u.x=p.x;u.y=p.y;
+    }
+    const face=(u,target)=>{u.heading=locomotion.heading(target.x-u.x,target.y-u.y,u.heading);};
     const blockers=u=>living(units).filter(v=>v!==u);
     function shield(u,n) {
       u.shield+=n;
@@ -163,9 +172,9 @@
       if(!b.hp) emit('death',{from:a?.uid,to:b.uid,kind});
       return loss;
     }
-    function relocate(u,other,distance,toward) {
+    function relocate(u,other,distance,toward,gait='idle') {
       if(u.hp<=0) return;
-      place(u,motion.displace(u,other,distance,toward,board,blockers(u)));
+      place(u,motion.displace(u,other,distance,toward,board,blockers(u)),gait);
       u.path=null;
     }
     function summon(u,n) {
@@ -175,7 +184,7 @@
       const meta={id:u.id,uid:u.uid+'s'+t,side:u.side,spot:[spot.x,spot.y],plan:'hunt'};
       const proxy={...u.def,role:'Fighter',hp:n,power:Math.ceil(u.power*.52),steps:[],charge:9999,boss:null};
       const unit=pawn(meta,proxy);
-      unit.owner=u.uid;unit.echo=true;units.push(unit);
+      unit.owner=u.uid;unit.echo=true;unit.heading=u.heading;units.push(unit);
       emit('summon',{to:unit.uid});
     }
     function cast(u,initial,steps) {
@@ -232,7 +241,7 @@
             emit('heal',{to:dead.uid,n:dead.hp});
             break;
           }
-          case 'dash': if(sight(u,target,board)) relocate(u,target,4,true); break;
+          case 'dash': if(sight(u,target,board)) relocate(u,target,4,true,'dash'); break;
           case 'pull': relocate(target,u,r,true); break;
           case 'push': relocate(target,u,r,false); break;
           case 'summon': summon(u,amount(n)); break;
@@ -275,6 +284,7 @@
       const interval=has(u,'slow',t)?1.3:has(u,'haste',t)?.72:1;
       if(u.def.boss && !u.phased && u.hp<=u.max*.5) {
         u.phased=true;
+        face(u,target);
         emit('phase',{from:u.uid,name:u.def.name});
         cast(u,target,u.def.boss);
         return;
@@ -282,6 +292,7 @@
       if(t>=u.castAt && u.def.steps.length && wantsSkill(u,target,units.filter(a=>a.side===u.side),board)) {
         u.castAt=t+int(u.def.charge*interval);
         u.attackAt=Math.max(t+3,u.attackAt);
+        face(u,target);
         emit('skill',{from:u.uid,to:target.uid,name:u.def.skill});
         cast(u,target,u.def.steps);
         return;
@@ -289,6 +300,7 @@
       const canHit=inReach(u,target,board);
       if(canHit && t>=u.attackAt) {
         u.attackAt=t+int(u.period*interval);
+        face(u,target);
         basic(u,target);
         return;
       }
@@ -297,13 +309,14 @@
         u.path=null;
         if(front.includes(u.role) || u.plan!=='hold') return;
         const threat=targets.reduce((best,e)=>dist(u,e)<dist(u,best)?e:best);
-        if(dist(u,threat)<1.8) place(u,motion.retreat(u,threat,target,speed,board,bodies));
+        if(dist(u,threat)<1.8) place(u,motion.retreat(u,threat,target,speed,board,bodies),'walk');
         return;
       }
-      place(u,motion.approach(u,target,speed,board,bodies));
+      place(u,motion.approach(u,target,speed,board,bodies),locomotion.gait(speed));
     }
     for(t=1;t<=TIME_LIMIT;t++) {
       events=[];
+      for(const unit of units) unit.gait='idle';
       const alive=living(units);
       // Alternate action order to avoid a permanent side advantage on tied ticks.
       for(const unit of t%2?alive:alive.reverse()) if(unit.hp>0) act(unit);

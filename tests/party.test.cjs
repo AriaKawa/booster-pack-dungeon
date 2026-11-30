@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'core', 'movement', 'battle']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'core', 'movement', 'locomotion', 'battle']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -126,6 +126,33 @@ test('navigation travels off-axis, avoids obstacles and remains deterministic', 
   }
   assert.equal(layouts.size,6);
   assert(diagonals>100);
+});
+
+test('walking and running use separate distance-driven poses and eight headings', () => {
+  const L=A.locomotion;
+  const directions=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+  const results=new Set();
+  for(const [i,[dx,dy]] of directions.entries()) {
+    assert.equal(L.heading(dx,dy,0),i);
+    const now={heading:0,stride:0,gait:'idle'};
+    const next={heading:i,stride:1,gait:'walk'};
+    const walk=L.sample(now,next,.2), run=L.sample(now,{...next,gait:'run'},.2);
+    results.add(walk.view+':'+walk.mirror);
+    assert(walk.column>=1 && walk.column<=8);
+    assert.equal(run.column,walk.column+8);
+    assert.equal(L.sample(now,now,0).column,0);
+  }
+  assert.equal(results.size,8);
+  const {frames}=A.simulate(startBattle(1).run);
+  const found=new Set();
+  for(const [i,frame] of frames.entries()) for(const u of frame.units) {
+    if(!['walk','run'].includes(u.gait)) continue;
+    const previous=frames[i-1].units.find(v=>v.uid===u.uid);
+    assert(u.stride>previous.stride);
+    assert.equal(u.heading,L.heading(u.x-previous.x,u.y-previous.y,previous.heading));
+    found.add(u.gait);
+  }
+  assert.deepEqual([...found].sort(),['run','walk']);
 });
 
 test('free deployment is saved and existing integer positions stay valid', () => {

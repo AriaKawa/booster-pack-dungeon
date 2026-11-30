@@ -6,6 +6,7 @@
     enemies:[3,58,58], gear:[10,36,36], packs:[2,48,72], tiles:[4,30,30],
     ui:[4,26,26], hud:[4,26,26], effects:[4,48,48],
   };
+  const motionSheets=['Tank','Fighter','Ranger','Mage','Support','enemies'];
   const images={},urls=new Map();
   const indices=(names)=>Object.fromEntries(names.split(' ').map((name,i)=>[name,i]));
   const icons=indices('shield blade bow spell cross hammer mail coat mantle ring lantern idol compass chest crown flame');
@@ -15,14 +16,28 @@
   const enemies=Object.keys(A.ENEMIES);
   const packs=Object.keys(A.PACKS);
 
+  let animationLoad=null, animationsReady=false;
+  const loadSheet=([name,file])=>new Promise((resolve,reject)=>{
+    const image=new Image();
+    image.onload=()=>{images[name]=image;resolve();};
+    image.onerror=()=>reject(new Error('Could not load '+name+' art.'));
+    image.src=url+file;
+  });
+
   A.media={
     load() {
-      return Promise.all(Object.keys(sheets).map(name=>new Promise((resolve,reject)=>{
-        const image=new Image();
-        image.onload=()=>{images[name]=image;resolve();};
-        image.onerror=()=>reject(new Error('Could not load '+name+' art.'));
-        image.src=url+name.toLowerCase()+'.png';
-      })));
+      return Promise.all(Object.keys(sheets).map(name=>loadSheet([name,name.toLowerCase()+'.png'])));
+    },
+    animationsReady:()=>animationsReady,
+    loadAnimations() {
+      if(!animationLoad) {
+        const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp']);
+        animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{animationsReady=true;}).catch(error=>{
+          animationLoad=null;
+          throw error;
+        });
+      }
+      return animationLoad;
     },
     draw(context,sheet,index,x,y,width,height) {
       const [cols,w,h]=sheets[sheet];
@@ -31,10 +46,12 @@
     tile(context,name,x,y,width,height) { this.draw(context,'tiles',tiles[name],x,y,width,height); },
     effect(context,name,x,y,width,height) { this.draw(context,'effects',effects[name]??effects.impact,x,y,width,height); },
     hasEffect(name) { return Object.hasOwn(effects,name); },
-    unit(context,id,enemy,x,y,width,height) {
+    locomote(context,id,enemy,motion,x,y,width,height) {
       const def=enemy?A.ENEMIES[id]:A.HEROES[id];
       if(!def) return;
-      this.draw(context,enemy?'enemies':def.role,enemy?enemies.indexOf(id):def.index,x,y,width,height);
+      const name=enemy?'enemies':def.role,index=enemy?enemies.indexOf(id):def.index;
+      const cell=A.locomotion.cell;
+      context.drawImage(images[name+'Motion'],motion.column*cell,(index*5+motion.view)*cell,cell,cell,x,y,width,height);
     },
     url(sheet,index) {
       const key=sheet+':'+index;

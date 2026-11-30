@@ -157,14 +157,14 @@
     active(record) { return record.age<(life[record.event.type]||0); },
     profile:getProfile, impactDelay,
     pose(unit,fx,reduced) {
-      const result={x:0,y:0,lit:0,face:null};
+      const result={x:0,y:0,lit:0};
       for(const item of fx){
         const e=item.event,a=item.age;
         if(e.from===unit.uid && item.to && (e.type==='attack'||e.type==='skill') && a<4) {
           const target=item.to, dx=target.cx-unit.cx,dy=target.cy-unit.cy;
           const d=Math.max(1,Math.hypot(dx,dy));
           const kick=reduced?0:(a<.6?-1.8:Math.sin(limit((a-.6)/3.4)*Math.PI)*(mode(unit)==='melee'?8:2.7));
-          result.x+=dx/d*kick;result.y+=dy/d*kick;result.face=dx<0?'left':dx>0?'right':result.face;
+          result.x+=dx/d*kick;result.y+=dy/d*kick;
         }
         if(e.to===unit.uid&&e.type==='hit'&&e.n>0) {
           const moment=a-impactDelay(e,item.from);

@@ -4,6 +4,7 @@
   const state={screen:'hub',role:'All',owned:true,slot:0,gearHero:p.party[0],gearSlot:'All',gearOwned:true,
     pack:null,selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
+  let screenVersion=0;
   const html=(value)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=(shape,cls='icon')=>`<img class="${cls}" src="${A.iconURL(shape)}" alt="">`;
   const roleIcon=(role)=>icon(A.ROLES[role].mark);
@@ -72,8 +73,21 @@
     state.battle=null;
     state.screen=name;
     B.UI.state.screen=name;
-    screens[name]();
-    music();
+    const version=++screenVersion;
+    const render=()=>{screens[name]();music();};
+    if((name==='prepare'||name==='battle') && !A.media.animationsReady()) {
+      set('<div class="asset-error"><p>Preparing arena sprites…</p></div>');
+      A.media.loadAnimations().then(()=>{
+        if(version===screenVersion) render();
+      }).catch(error=>{
+        if(version!==screenVersion) return;
+        console.error(error);
+        set('<div class="asset-error"><h1>Arena sprites could not load</h1>'+
+          button('go','Return to Camp','primary','data-to="hub"')+'</div>');
+      });
+      return;
+    }
+    render();
   }
   function modal(title,body) {
     dialog.innerHTML=`<div class="dialog-head"><h2>${title}</h2>${button('close','×','small close','aria-label="Close"')}</div>${body}`;
@@ -620,7 +634,10 @@
   });
   dialog.addEventListener('cancel',()=>cue('back'));
   A.app={profile:p,state,show,save,runScreen};
-  A.media.load().then(()=>show(p.reveal?'opening':'hub')).catch(error=>{
+  A.media.load().then(()=>{
+    show(p.reveal?'opening':'hub');
+    A.media.loadAnimations().catch(()=>{ /* An arena visit can retry a failed preload. */ });
+  }).catch(error=>{
     console.error(error);
     root.innerHTML='<div class="asset-error"><h1>Art could not load</h1><p>Reload the game to try again.</p></div>';
   });
