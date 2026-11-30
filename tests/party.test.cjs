@@ -149,10 +149,45 @@ test('walking and running use separate distance-driven poses and eight headings'
     if(!['walk','run'].includes(u.gait)) continue;
     const previous=frames[i-1].units.find(v=>v.uid===u.uid);
     assert(u.stride>previous.stride);
-    assert.equal(u.heading,L.heading(u.x-previous.x,u.y-previous.y,previous.heading));
+    assert.equal(u.travelHeading,L.heading(u.x-previous.x,u.y-previous.y,previous.heading));
     found.add(u.gait);
   }
   assert.deepEqual([...found].sort(),['run','walk']);
+});
+
+test('ranged units shoot at the resolved target while backing away', () => {
+  const L=A.locomotion;
+  const profile=A.newProfile();
+  profile.party=['reed','glass','mink','moss'];
+  const {frames}=A.simulate(startBattle(1,0,profile).run);
+  let backingShots=0, directedSkills=0;
+  for(const [i,frame] of frames.entries()) for(const event of frame.events) {
+    if(!['attack','skill'].includes(event.type) || event.facing==null) continue;
+    const [x,y]=event.origin,[tx,ty]=event.aim;
+    assert.equal(event.facing,L.heading(tx-x,ty-y,event.facing));
+    const shooter=frame.units.find(u=>u.uid===event.from);
+    const gap=shooter.travelHeading==null?0:Math.abs(event.facing-shooter.travelHeading);
+    if(event.type==='attack' && shooter.side==='party' && shooter.role==='Ranger' &&
+        shooter.gait==='walk' && Math.min(gap,8-gap)>=3) {
+      const before=frames[i-1].units.find(u=>u.uid===shooter.uid);
+      const retreatDistance=Math.hypot(shooter.x-tx,shooter.y-ty);
+      assert(retreatDistance>Math.hypot(before.x-tx,before.y-ty));
+      const pose=L.sample(before,shooter,.6,event.facing);
+      const front=L.sample(before,before,.6,event.facing);
+      assert.equal(pose.view,front.view);
+      assert.equal(pose.mirror,front.mirror);
+      assert(pose.column>=1 && pose.column<=8);
+      backingShots++;
+    }
+    if(event.type==='skill' && shooter.id==='mink') {
+      assert(frame.events.some(e=>e.type==='hit' && e.kind==='skill' && e.from===event.from && e.to===event.to));
+      directedSkills++;
+    }
+  }
+  assert(backingShots>0);
+  assert(directedSkills>0);
+  assert.equal(A.board(0).walls.size,0);
+  assert(Array.from({length:6},(_,i)=>A.board(i)).every(board=>board.walls.size<=2 && board.hazards.size<=1));
 });
 
 test('free deployment is saved and existing integer positions stay valid', () => {

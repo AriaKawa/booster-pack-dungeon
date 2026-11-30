@@ -17,15 +17,19 @@
     return 0;
   }
 
-  function sample(now,next,fraction) {
+  function sample(now,next,fraction,aimFacing) {
     const moving=next!==now && next.gait!=='idle';
-    const direction=moving || (next!==now && fraction>=.3)?next.heading:now.heading;
-    const [view,mirror]=ROWS[direction];
+    const heading=aimFacing??((moving||(next!==now && fraction>=.3))?next.heading:now.heading);
+    const [view,mirror]=ROWS[heading];
     let column=0;
     if(moving) {
+      const travel=next.travelHeading??heading;
+      const gap=Math.abs(heading-travel);
+      const backstep=Math.min(gap,CYCLE-gap)>=3;
       const stride=now.stride+(next.stride-now.stride)*fraction;
       const phase=Math.floor(stride*CYCLE)%CYCLE;
-      column=next.gait==='dash'?10:1+phase+(next.gait==='run'?CYCLE:0);
+      const step=backstep?CYCLE-1-phase:phase;
+      column=next.gait==='dash'?10:1+step+(next.gait==='run'&&!backstep?CYCLE:0);
     }
     return {view,mirror,column};
   }

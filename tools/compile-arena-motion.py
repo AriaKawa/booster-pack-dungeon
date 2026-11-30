@@ -19,8 +19,8 @@ VECTOR = ((1, 0), (.707, .707), (0, 1), (0, -1), (.707, -.707))
 # phase of the walk and airborne recovery of the run use different spacing.
 WALK = ((8, 0), (4, 0), (0, 0), (-4, 0), (-8, 0), (-5, -3), (0, -5), (5, -3))
 RUN = ((11, 0), (6, 0), (1, 0), (-5, -1), (-11, -5), (-6, -8), (3, -8), (10, -4))
-WALK_BODY = (0, 0, -1, -1, 0, 0, -1, -1)
-RUN_BODY = (0, -1, -3, -3, 0, -1, -3, -3)
+WALK_BODY = (0, 0, -1, 0, 0, 0, -1, 0)
+RUN_BODY = (0, -1, -2, -2, 0, -1, -2, -2)
 
 
 def base_frame(image, height):
@@ -125,7 +125,7 @@ def pose(pixels, data, facing, i, running):
         move_x = dx*distance
         if not dx:
             move_x = (1 if limb_no % 2 else -1)*(1 if lift else .2)
-        move_y = dy*distance+lift
+        move_y = dy*distance+lift*.76
         source_len = max(1,base-hip)
         length = max(4,round(source_len+move_y-bob))
         for row in range(length+1):
@@ -135,8 +135,8 @@ def pose(pixels, data, facing, i, running):
     for y in range(top, base+1):
         # Counter-swing the shoulders and keep the hips attached to the legs.
         anchor = max(0, (hip-y)/max(1,hip-top))
-        sway = turn*(1.35 if running else .9)*(1-anchor)*math.sin((i%4+.5)*math.pi/4)
-        lean = dx*anchor*(2.7 if running else .95)
+        sway = turn*(1.06 if running else .75)*(1-anchor)*math.sin((i%4+.5)*math.pi/4)
+        lean = dx*anchor*(1.8 if running else .78)
         shifted_row(out,body,y,y+bob,round(lean+sway))
     return out
 

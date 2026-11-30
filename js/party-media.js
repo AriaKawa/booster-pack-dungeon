@@ -3,7 +3,7 @@
   const url='assets/arena/';
   const sheets={
     Tank:[5,56,58], Fighter:[5,56,58], Ranger:[5,56,58], Mage:[5,56,58], Support:[5,56,58],
-    enemies:[3,58,58], gear:[10,36,36], packs:[2,48,72], tiles:[4,30,30],
+    enemies:[3,58,58], gear:[10,36,36], packs:[2,48,72],
     ui:[4,26,26], hud:[4,26,26], effects:[4,48,48],
   };
   const motionSheets=['Tank','Fighter','Ranger','Mage','Support','enemies'];
@@ -11,7 +11,6 @@
   const indices=(names)=>Object.fromEntries(names.split(' ').map((name,i)=>[name,i]));
   const icons=indices('shield blade bow spell cross hammer mail coat mantle ring lantern idol compass chest crown flame');
   const hud=indices('gold shard sound muted pack cards cache skirmish elite camp shrine boss tonic barrier speed heart');
-  const tiles=indices('stone moss cracked wall pillar grate torch door');
   const effects=indices('slash arrow fire lightning guard heal poison impact frost summon burst rune');
   const enemies=Object.keys(A.ENEMIES);
   const packs=Object.keys(A.PACKS);
@@ -31,7 +30,8 @@
     animationsReady:()=>animationsReady,
     loadAnimations() {
       if(!animationLoad) {
-        const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp']);
+        const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v=open-arena1']);
+        requests.push(['court','painted-court.webp'],['pillar','painted-pillar.webp'],['fissure','painted-fissure.webp']);
         animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{animationsReady=true;}).catch(error=>{
           animationLoad=null;
           throw error;
@@ -43,7 +43,7 @@
       const [cols,w,h]=sheets[sheet];
       context.drawImage(images[sheet],(index%cols)*w,Math.floor(index/cols)*h,w,h,x,y,width,height);
     },
-    tile(context,name,x,y,width,height) { this.draw(context,'tiles',tiles[name],x,y,width,height); },
+    terrain(context,name,x,y,width,height) { context.drawImage(images[name],x,y,width,height); },
     effect(context,name,x,y,width,height) { this.draw(context,'effects',effects[name]??effects.impact,x,y,width,height); },
     hasEffect(name) { return Object.hasOwn(effects,name); },
     locomote(context,id,enemy,motion,x,y,width,height) {

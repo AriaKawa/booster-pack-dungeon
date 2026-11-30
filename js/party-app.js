@@ -76,13 +76,13 @@
     const version=++screenVersion;
     const render=()=>{screens[name]();music();};
     if((name==='prepare'||name==='battle') && !A.media.animationsReady()) {
-      set('<div class="asset-error"><p>Preparing arena sprites…</p></div>');
+      set('<div class="asset-error"><p>Preparing the arena…</p></div>');
       A.media.loadAnimations().then(()=>{
         if(version===screenVersion) render();
       }).catch(error=>{
         if(version!==screenVersion) return;
         console.error(error);
-        set('<div class="asset-error"><h1>Arena sprites could not load</h1>'+
+        set('<div class="asset-error"><h1>The arena could not load</h1>'+
           button('go','Return to Camp','primary','data-to="hub"')+'</div>');
       });
       return;
@@ -115,7 +115,7 @@
     modal('How to play',`<div class="guide">
       <p><b>Recruit.</b> Open Vanguard, Arcana and Wilds packs to unlock heroes. Armory packs hold gear. A pack gives five finds with at least one Rare.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Equip one weapon, armor, and charm per hero.</p>
-      <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the teal area. They move and fight automatically in any direction. Ranged attacks need a clear line around pillars. Glowing grates deal damage.</p>
+      <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the teal area. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Pick a campfire to recover. The boss drops bonus packs. Duplicates become shards you can trade for a specific hero or item.</p>
       <p class="quiet">Controls · click a hero then a spot in the teal area · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
     </div>`);
@@ -270,7 +270,7 @@
     const choose=button('assign','Assign to slot '+(state.slot+1),'primary',`data-id="${id}" ${p.run?'disabled':''}`);
     modal(html(h.name),`<div class="inspect" ${rarity(h.rarity)}>
       ${sprite(id)}<div><div class="row">${badge(h.role)}${badge(A.RARITIES[h.rarity].name,'rarity')}</div>
-      <p><b>${stats.hp}</b> HP · <b>${stats.power}</b> attack · <b>${stats.range}</b> tile range</p></div></div>
+      <p><b>${stats.hp}</b> HP · <b>${stats.power}</b> attack · <b>${stats.range}</b> range</p></div></div>
       <h3>${html(h.skill)} <small>${(h.charge/10).toFixed(1)}s cooldown</small></h3><p>${A.skillText(h.steps)}</p>
       ${owned?`<div class="gear-strip">${gear.map(([slot,g])=>badge(slot+' · '+(g?.name||'Empty'))).join('')}</div>
         <label class="stance-label">Tactics <select data-plan="${id}" ${p.run?'disabled':''}>${Object.entries(A.PLANS).map(([k,plan])=>`<option value="${k}" ${(p.plans[id]||'hold')===k?'selected':''}>${plan.name}</option>`).join('')}</select></label>
@@ -361,18 +361,18 @@
     save();
   }
   function prepare() {
-    const r=p.run, room=r.selected, names=A.encounter(r), chosen=r.party.find(a=>a.id===state.selected);
+    const r=p.run, room=r.selected, board=A.board(room.layout), names=A.encounter(r), chosen=r.party.find(a=>a.id===state.selected);
     if(!chosen) state.selected=r.party[0].id;
     set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name)}
       <div class="battle-layout"><section class="arena-section">
-        <header class="arena-caption"><h1>Deploy your party</h1><span>Select a hero, then click a spot in the teal area. Arrow keys make small adjustments.</span></header>
+        <header class="arena-caption"><h1>Deploy your party</h1><span>Select a hero, then click a spot in the teal zone. Use arrow keys to fine-tune.</span></header>
         <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena deployment area" width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
-        <footer class="arena-legend"><span><i class="legend-deploy"></i> Deployment</span><span><i class="legend-wall"></i> Pillar</span><span><i class="legend-grate"></i> Hazard</span></footer>
+        <footer class="arena-legend"><span><i class="legend-deploy"></i> Deployment</span>${board.walls.size?'<span><i class="legend-wall"></i> Cover</span>':''}${board.hazards.size?'<span><i class="legend-fissure"></i> Fissure</span>':''}</footer>
       </section><aside class="panel battle-side"><h2>Formation</h2><div class="battle-party">${vitals(r.party,state.selected,true)}</div>
         <h3>Enemy lineup</h3><div class="foes">${names.map(e=>`<span title="${attr(A.ENEMIES[e.id].name)}">${sprite(e.id,true)}</span>`).join('')}</div>
         <div class="row">${button('spread','Spread out','small')}${button('fight','Start battle','primary')}</div></aside></div>`,'dungeon-page battle-page');
     const canvas=document.getElementById('arena');
-    const draw=()=>A.drawArena(canvas,A.board(room.layout),{units:A.preview(r)},null,0,[],true,state.selected);
+    const draw=()=>A.drawArena(canvas,board,{units:A.preview(r)},null,0,[],true,state.selected);
     draw();
     canvas.addEventListener('click',e=>{
       const box=canvas.getBoundingClientRect();
@@ -392,7 +392,7 @@
   const lookup=(u)=>(u?.side==='enemy'?A.ENEMIES:A.HEROES)[u?.id];
   function fightView() {
     const r=p.run, room=r.selected, record=A.simulate(r), frames=record.frames;
-    const replay={record,position:0,tick:0,last:0,paint:0,paused:false,finished:false,effects:[],audio:[],log:[]};
+    const replay={record,position:0,tick:0,last:0,painted:null,paused:false,finished:false,effects:[],audio:[],log:[]};
     state.battle=replay;
     set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name)}
       <div class="battle-layout"><section class="arena-section">
@@ -467,12 +467,12 @@
         replay.tick=tick;
       }
       if(replay.audio.length && !replay.paused && !document.hidden) soundDue();
-      if(now-replay.paint>=32 || !replay.paint) {
+      if(replay.position!==replay.painted) {
         replay.effects=replay.effects.filter(f=>replay.position-f.start<15).slice(-72);
         A.drawArena(canvas,board,frames[tick],frames[tick+1],replay.position-tick,
           replay.effects.map(f=>({...f,age:replay.position-f.start})));
         if(replay.hudTick!==tick){hud(frames[tick]);replay.hudTick=tick;}
-        replay.paint=now;
+        replay.painted=replay.position;
       }
       if(replay.position>=lastTick+tailTicks) {end();return;}
       requestAnimationFrame(replay.draw);

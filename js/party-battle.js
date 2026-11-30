@@ -7,18 +7,12 @@
     haste:'Haste',fury:'Fury',thorns:'Thorns',taunt:'Taunt',
   };
   const hindrances=['stun','slow','weak','mark','burn','bleed','poison'];
-  const layouts=[
-    [[7,3],[8,3],[9,3],[7,7],[8,7],[9,7]],
-    [[6,4],[7,4],[9,6],[10,6],[8,2],[8,8]],
-    [[7,2],[8,2],[6,5],[10,5],[8,8],[9,8]],
-    [[8,3],[8,4],[8,6],[8,7],[6,2],[10,8]],
-    [[6,3],[6,7],[8,5],[10,3],[10,7]],
-    [[5,4],[5,5],[7,7],[9,3],[11,5],[11,6]],
-  ];
-  const hazards=[[[8,5]],[[7,6],[9,4]],[[8,5]],[[7,5],[9,5]],[[7,4],[9,6]],[[8,5],[8,6]]];
+  const layouts=[[],[[8,4]],[[7,6],[10,3]],[[9,5]],[[6,3],[10,7]],[[8,7]]];
+  const hazards=[[],[[8,7]],[],[[7,4]],[[8,5]],[]];
   const key=(x,y)=>y*W+x;
   const dist=motion.distance;
   const int=(n)=>Math.max(1,Math.round(n));
+  const paces=n=>n+' pace'+(n===1?'':'s');
   const seconds=(ticks)=>(ticks/10).toFixed(ticks%10?1:0)+'s';
 
   A.W=W;
@@ -41,21 +35,21 @@
     Thorns:'Returns damage to attackers within melee range.',Taunt:'Nearby enemies prioritize this unit.',
   };
   const describe={
-    hit:n=>'Deal '+n+' damage to one enemy',blast:(n,r)=>'Deal '+n+' damage within '+r+' tile'+(r===1?'':'s')+' of the target',
+    hit:n=>'Deal '+n+' damage to one enemy',blast:(n,r)=>'Deal '+n+' damage within '+paces(r)+' of the target',
     line:n=>'Pierce enemies along the sightline for '+n+' damage',chain:(n,r)=>'Chain '+n+' damage through up to '+r+' enemies with diminishing power',
     execute:(n,r)=>'Deal '+n+' damage, doubled below '+r+'% HP',
     heal:n=>'Heal the most wounded ally for '+n+' HP',healSelf:n=>'Recover '+n+' HP',
-    healTeam:(n,r)=>'Heal allies within '+r+' tiles for '+n+' HP',
-    shield:n=>'Gain '+n+' Shield',shieldTeam:(n,r)=>'Give allies within '+r+' tiles '+n+' Shield',
-    guardWeak:n=>'Give the most wounded ally '+n+' Shield',cleanse:(_,r)=>'Cleanse allies within '+r+' tile'+(r===1?'':'s'),
+    healTeam:(n,r)=>'Heal allies within '+paces(r)+' for '+n+' HP',
+    shield:n=>'Gain '+n+' Shield',shieldTeam:(n,r)=>'Give allies within '+paces(r)+' '+n+' Shield',
+    guardWeak:n=>'Give the most wounded ally '+n+' Shield',cleanse:(_,r)=>'Cleanse allies within '+paces(r),
     summon:n=>'Summon an echo with '+n+' HP',revive:n=>'Revive one fallen ally with '+n+' HP',
-    dash:()=>'Dash next to the target',pull:(_,r)=>'Pull the target up to '+r+' tiles',push:(_,r)=>'Push the target up to '+r+' tiles',
+    dash:()=>'Dash next to the target',pull:(_,r)=>'Pull the target up to '+paces(r),push:(_,r)=>'Push the target up to '+paces(r),
     weakTarget:()=>'Seek the most wounded target',farTarget:()=>'Seek the farthest visible enemy',
-    poisonCloud:(n,t)=>'Poison enemies within 2 tiles of the target for '+n+' HP/s for '+seconds(t),
-    burnCloud:(n,t)=>'Burn enemies within 2 tiles of the target for '+n+' HP/s for '+seconds(t),
+    poisonCloud:(n,t)=>'Poison enemies within 2 paces of the target for '+n+' HP/s for '+seconds(t),
+    burnCloud:(n,t)=>'Burn enemies within 2 paces of the target for '+n+' HP/s for '+seconds(t),
     hasteTeam:(_,t)=>'Haste all allies for '+seconds(t),furyTeam:(n,t)=>'Give all allies +'+n+' damage for '+seconds(t),
     fury:(n,t)=>'Gain +'+n+' damage for '+seconds(t),thorns:(n,t)=>'Reflect '+n+' damage within melee range for '+seconds(t),
-    taunt:(_,t)=>'Taunt enemies within 5 tiles for '+seconds(t),
+    taunt:(_,t)=>'Taunt enemies within 5 paces for '+seconds(t),
   };
   for (const effect of ['slow','weak','mark','stun','haste','burn','bleed','poison']) {
     describe[effect]=(n,t)=>(effect==='haste'?'Gain ':'Apply ')+traits[effect]+(n?' ('+n+' HP/s)':'')+' for '+seconds(t);
@@ -78,7 +72,7 @@
       x:meta.spot[0],y:meta.spot[1],max,hp:meta.hp??max,power:int(stats.power*scale)+(meta.trained||0)*5,
       range:stats.range,period:stats.period,move:stats.move,guard:stats.guard,heal:stats.heal,skill:stats.skill,scale,
       triggers:stats.triggers,status:{},shield:stats.triggers.filter(g=>g==='oath').length*36+(meta.ward||0),
-      attackAt:0,path:null,gait:'idle',stride:0,heading:meta.side==='enemy'?4:0,castAt:Math.round(def.charge*.68),attacks:0,phased:false,
+      attackAt:0,path:null,gait:'idle',stride:0,travelHeading:null,heading:meta.side==='enemy'?4:0,castAt:Math.round(def.charge*.68),attacks:0,phased:false,
     };
   }
 
@@ -91,7 +85,7 @@
   function snapshot(units) {
     return units.map(u=>({
       id:u.id,uid:u.uid,x:u.x,y:u.y,hp:u.hp,max:u.max,side:u.side,role:u.role,shield:u.shield,boss:!!u.def.boss,
-      echo:!!u.echo,heading:u.heading,gait:u.gait,stride:u.stride,status:Object.keys(u.status),castAt:u.castAt,charge:u.def.charge,
+      echo:!!u.echo,heading:u.heading,travelHeading:u.travelHeading,gait:u.gait,stride:u.stride,status:Object.keys(u.status),castAt:u.castAt,charge:u.def.charge,
     }));
   }
   A.preview=(run)=>snapshot(lineup(run));
@@ -134,12 +128,33 @@
       if(!p) return;
       const distance=dist(u,p);
       if(distance<1e-6) return;
-      if(gait!=='idle') u.heading=locomotion.heading(p.x-u.x,p.y-u.y,u.heading);
+      if(gait!=='idle') {
+        u.travelHeading=locomotion.heading(p.x-u.x,p.y-u.y,u.heading);
+        u.heading=u.travelHeading;
+      }
       u.stride+=locomotion.advance(distance,gait);
       u.gait=gait;
       u.x=p.x;u.y=p.y;
     }
     const face=(u,target)=>{u.heading=locomotion.heading(target.x-u.x,target.y-u.y,u.heading);};
+    const weakest=u=>allies(u).reduce((a,b)=>byWounds(b,a)<0?b:a);
+    function aim(u,target) {
+      if(u!==target) face(u,target);
+      return {from:u.uid,to:target.uid,facing:u===target?null:u.heading,
+        origin:[u.x,u.y],aim:[target.x,target.y]};
+    }
+    function skillTarget(u,target,steps) {
+      switch(steps[0]?.[0]) {
+        case 'weakTarget': return foes(u).filter(e=>inReach(u,e,board,u.range+3)).sort(byWounds)[0]||target;
+        case 'farTarget': return foes(u).filter(e=>inReach(u,e,board,u.range+2)).sort((a,b)=>dist(u,b)-dist(u,a))[0]||target;
+        default: return target;
+      }
+    }
+    function skillFocus(u,target,steps) {
+      if(steps.some(([op])=>!friendly.has(op))) return target;
+      if(steps.some(([op])=>op==='heal'||op==='guardWeak')) return weakest(u);
+      return u;
+    }
     const blockers=u=>living(units).filter(v=>v!==u);
     function shield(u,n) {
       u.shield+=n;
@@ -187,22 +202,13 @@
       unit.owner=u.uid;unit.echo=true;unit.heading=u.heading;units.push(unit);
       emit('summon',{to:unit.uid});
     }
-    function cast(u,initial,steps) {
-      let target=initial;
+    function cast(u,target,steps) {
       const amount=(n)=>int((n+u.skill)*u.scale);
-      const weakest=()=>allies(u).reduce((a,b)=>byWounds(b,a)<0?b:a);
       const around=(a,r,side)=>living(units,side).filter(v=>dist(v,a)<=r);
       for(const [op,n,r] of steps) {
         const side=target.side;
         switch(op) {
-          case 'weakTarget': {
-            target=foes(u).filter(e=>inReach(u,e,board,u.range+3)).sort(byWounds)[0]||target;
-            break;
-          }
-          case 'farTarget': {
-            target=foes(u).filter(e=>inReach(u,e,board,u.range+2)).sort((a,b)=>dist(u,b)-dist(u,a))[0]||target;
-            break;
-          }
+          case 'weakTarget': case 'farTarget': break;
           case 'hit': hit(u,target,amount(n),'skill'); break;
           case 'blast': around(target,r,side).forEach(e=>hit(u,e,amount(n),'skill')); break;
           case 'execute': hit(u,target,amount(n)*(target.hp/target.max<r/100?2:1),'skill'); break;
@@ -225,12 +231,12 @@
             queue.forEach((e,i)=>hit(u,e,int(amount(n)*.77**i),'skill'));
             break;
           }
-          case 'heal': heal(weakest(),amount(n)+u.heal); break;
+          case 'heal': heal(weakest(u),amount(n)+u.heal); break;
           case 'healSelf': heal(u,amount(n)+u.heal); break;
           case 'healTeam': around(u,r,u.side).forEach(a=>heal(a,amount(n)+u.heal)); break;
           case 'shield': shield(u,amount(n)); break;
           case 'shieldTeam': around(u,r,u.side).forEach(a=>shield(a,amount(n))); break;
-          case 'guardWeak': shield(weakest(),amount(n)); break;
+          case 'guardWeak': shield(weakest(u),amount(n)); break;
           case 'cleanse': around(u,r,u.side).forEach(a=>hindrances.forEach(x=>delete a.status[x])); break;
           case 'revive': {
             const dead=units.find(a=>!a.echo && a.side===u.side && !a.hp);
@@ -256,7 +262,7 @@
     }
     function basic(u,target) {
       u.attacks++;
-      emit('attack',{from:u.uid,to:target.uid,kind:A.ROLES[u.role].mark});
+      emit('attack',{...aim(u,target),kind:A.ROLES[u.role].mark});
       const damage=hit(u,target,int((u.power+bonus(u,'fury',t))*(.94+.12*random())),'strike');
       const trigger=(g)=>u.triggers.filter(x=>x===g).length;
       if(u.attacks%3===0) {
@@ -268,6 +274,15 @@
       if(trigger('leech') && damage) heal(u,int(damage*.2*trigger('leech')));
       const thorn=bonus(target,'thorns',t)+4*target.triggers.filter(x=>x==='thorn').length;
       if(thorn && dist(u,target)<=1) hit(target,u,thorn,'thorns');
+    }
+    function keepDistance(u,target,targets,speed) {
+      if(front.includes(u.role)) return;
+      if(u.plan==='hold') {
+        const threat=targets.reduce((best,e)=>dist(u,e)<dist(u,best)?e:best);
+        const spacing=Math.max(1.8,Math.min(2.35,u.range*.47));
+        if(dist(u,threat)<spacing) place(u,motion.retreat(u,threat,target,speed*.83,board,blockers(u)),'walk');
+      }
+      face(u,target);
     }
     function act(u) {
       for(const id of Object.keys(u.status)) if(!has(u,id,t)) delete u.status[id];
@@ -282,6 +297,8 @@
       if(!targets.length) return;
       const target=targetFor(u,targets,board,t);
       const interval=has(u,'slow',t)?1.3:has(u,'haste',t)?.72:1;
+      const speed=1/(u.move*interval);
+      const canHit=inReach(u,target,board);
       if(u.def.boss && !u.phased && u.hp<=u.max*.5) {
         u.phased=true;
         face(u,target);
@@ -292,31 +309,26 @@
       if(t>=u.castAt && u.def.steps.length && wantsSkill(u,target,units.filter(a=>a.side===u.side),board)) {
         u.castAt=t+int(u.def.charge*interval);
         u.attackAt=Math.max(t+3,u.attackAt);
-        face(u,target);
-        emit('skill',{from:u.uid,to:target.uid,name:u.def.skill});
-        cast(u,target,u.def.steps);
+        const chosen=skillTarget(u,target,u.def.steps);
+        if(inReach(u,chosen,board)) keepDistance(u,chosen,targets,speed);
+        emit('skill',{...aim(u,skillFocus(u,chosen,u.def.steps)),name:u.def.skill});
+        cast(u,chosen,u.def.steps);
         return;
       }
-      const canHit=inReach(u,target,board);
-      if(canHit && t>=u.attackAt) {
-        u.attackAt=t+int(u.period*interval);
-        face(u,target);
-        basic(u,target);
-        return;
-      }
-      const bodies=blockers(u),speed=1/(u.move*interval);
       if(canHit) {
         u.path=null;
-        if(front.includes(u.role) || u.plan!=='hold') return;
-        const threat=targets.reduce((best,e)=>dist(u,e)<dist(u,best)?e:best);
-        if(dist(u,threat)<1.8) place(u,motion.retreat(u,threat,target,speed,board,bodies),'walk');
+        keepDistance(u,target,targets,speed);
+        if(t>=u.attackAt) {
+          u.attackAt=t+int(u.period*interval);
+          basic(u,target);
+        }
         return;
       }
-      place(u,motion.approach(u,target,speed,board,bodies),locomotion.gait(speed));
+      place(u,motion.approach(u,target,speed,board,blockers(u)),locomotion.gait(speed));
     }
     for(t=1;t<=TIME_LIMIT;t++) {
       events=[];
-      for(const unit of units) unit.gait='idle';
+      for(const unit of units) {unit.gait='idle';unit.travelHeading=null;}
       const alive=living(units);
       // Alternate action order to avoid a permanent side advantage on tied ticks.
       for(const unit of t%2?alive:alive.reverse()) if(unit.hp>0) act(unit);

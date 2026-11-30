@@ -215,13 +215,13 @@ kbd{border:1px solid var(--rim);background:var(--ink);padding:1px 4px}
 .arena-caption{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 9px}
 .arena-caption h1{font-size:25px}
 .arena-caption span{color:var(--quiet);font-size:13px;text-align:right}
-.arena{width:min(100%,calc((100dvh - 164px) * 1.545));height:auto;display:block;margin:0 auto;border:1px solid #76918a;image-rendering:pixelated;background:var(--ink)}
+.arena{width:min(100%,calc((100dvh - 164px) * 1.545));height:auto;display:block;margin:0 auto;border:1px solid #6a8580;border-radius:8px;box-shadow:0 12px 35px #09192175;image-rendering:auto;background:var(--ink)}
 .arena.deployment{cursor:crosshair}
 .arena-legend,.replay-controls{margin-top:10px;display:flex;justify-content:center;align-items:center;gap:13px;flex-wrap:wrap}
 .arena-legend span{display:flex;gap:6px;align-items:center;font-size:12px}
 .arena-legend i{display:inline-block;width:13px;height:13px;border:1px solid var(--light);background:#546b74}
 .arena-legend .legend-deploy{background:#527479;border-color:#acc5b6}
-.arena-legend .legend-grate{background:#95634c;border-color:#ddb28e}
+.arena-legend .legend-fissure{background:#a96d51;border-color:#ddb28e;border-radius:50%}
 .battle-side{padding:11px;align-self:start}
 .battle-side h2{font-size:23px;margin:2px 0 9px}
 .battle-side h3{font-size:17px;margin:13px 0 6px}
