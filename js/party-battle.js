@@ -195,7 +195,7 @@
       const loss=Math.min(b.hp,n-blocked);
       b.hp-=loss;
       emit('hit',{from:a?.uid,to:b.uid,n:loss,blocked,kind});
-      if(!b.hp) emit('death',{to:b.uid});
+      if(!b.hp) emit('death',{from:a?.uid,to:b.uid,kind});
       return loss;
     }
     const adj=(u,side)=>living(units,side).filter(v=>dist(u,v)<=2);

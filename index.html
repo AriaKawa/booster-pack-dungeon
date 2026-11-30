@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Recruit heroes, equip a party and explore an automatic dungeon arena.">
   <title>Booster Pack Dungeon</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="party.css?v=arena1">
+  <link rel="icon" type="image/png" href="assets/arena/favicon.png">
+  <link rel="stylesheet" href="party.css?v=arena-art2">
   <link rel="preload" href="assets/open-trail/clearing.webp" as="image">
 </head>
 <body>
-  <main id="game"></main>
+  <main id="game"><div class="asset-error"><p>Loading the dungeon…</p></div></main>
   <dialog id="dialog" aria-label="Game details"></dialog>
   <div id="particles" aria-hidden="true"></div>
   <div id="notices" aria-live="polite"></div>
@@ -20,8 +20,10 @@
   <script src="js/pack-tear.js?v=trail-audio"></script>
   <script src="js/party-data.js?v=arena1"></script>
   <script src="js/party-core.js?v=arena1"></script>
-  <script src="js/party-battle.js?v=arena1"></script>
-  <script src="js/party-art.js?v=arena1"></script>
-  <script src="js/party-app.js?v=arena1"></script>
+  <script src="js/party-battle.js?v=arena-art2"></script>
+  <script src="js/party-media.js?v=arena-art2"></script>
+  <script src="js/party-vfx.js?v=arena-art2"></script>
+  <script src="js/party-art.js?v=arena-art2"></script>
+  <script src="js/party-app.js?v=arena-art2"></script>
 </body>
 </html>

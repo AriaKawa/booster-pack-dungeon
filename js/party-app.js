@@ -5,19 +5,20 @@
     pack:null,selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
   const html=(value)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const icon=(shape,color,cls='icon')=>`<img class="${cls}" src="${A.iconURL(shape,color)}" alt="">`;
-  const roleIcon=(role)=>icon(A.ROLES[role].mark,A.ROLES[role].color);
+  const icon=(shape,cls='icon')=>`<img class="${cls}" src="${A.iconURL(shape)}" alt="">`;
+  const roleIcon=(role)=>icon(A.ROLES[role].mark);
   const sprite=(id,enemy=false,cls='sprite')=>`<img class="${cls}" src="${A.heroURL(id,enemy)}" alt="">`;
   const attr=(value)=>html(value);
   const totals=(item)=>Object.keys(item).length;
   const rarity=(n)=>`style="--rarity:${A.RARITIES[n].color}"`;
+  const currency=(name,value,cls)=>`<span class="${cls}" title="${name}">${icon(name==='Gold'?'gold':'shard','icon inline-icon')} <b>${value}</b></span>`;
   const countPacks=()=>Object.values(p.packs).reduce((a,b)=>a+b,0);
   const cue=(name)=>sfx.play(name);
   const save=()=>A.save(p);
   const button=(action,label,extra='',opts='')=>`<button type="button" class="button ${extra}" data-act="${action}" ${opts}>${label}</button>`;
   const heading=(title,sub)=>`<header class="page-heading"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</header>`;
   const badge=(text,cls='')=>`<span class="tag ${cls}">${text}</span>`;
-  const med=(name)=>`<img class="medallion" src="assets/open-trail/${name}.png" alt="">`;
+  const med=(name)=>`<span class="medallion">${icon({packs:'pack',collection:'cards',rewards:'cache'}[name])}</span>`;
   const flash=(msg,bad=false)=>{
     const host=document.getElementById('notices'), node=document.createElement('div');
     node.className='notice'+(bad?' bad':'');node.textContent=msg;host.replaceChildren(node);
@@ -57,8 +58,8 @@
     const level=A.level(p);
     return `<header class="top">
       ${button('go','‹ Camp','small',`data-to="${back}"`)}<strong>${title}</strong>
-      <div class="currencies"><span title="Player level">Lv <b>${level}</b></span><span class="gold" title="Gold">◆ <b>${p.gold}</b></span><span class="shards" title="Shards">✦ <b>${p.shards}</b></span></div>
-      ${button('sound',p.settings.muted?'🔇':'♪','small audio',`aria-label="${p.settings.muted?'Enable sound':'Mute sound'}" title="Mute (M)"`)}
+      <div class="currencies"><span title="Player level">Lv <b>${level}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
+      ${button('sound',icon(p.settings.muted?'muted':'sound','icon inline-icon'),'small audio',`aria-label="${p.settings.muted?'Enable sound':'Mute sound'}" title="Mute (M)"`)}
     </header>`;
   }
   function set(htmlText,cls='') {
@@ -84,7 +85,7 @@
     if(!sfx.muted){sfx.unlock();cue('toggleOn');}
     save();music();
     document.querySelectorAll('[data-act=sound]').forEach(el=>{
-      el.textContent=p.settings.muted?'🔇':'♪';
+      el.innerHTML=icon(p.settings.muted?'muted':'sound','icon inline-icon');
       el.setAttribute('aria-label',p.settings.muted?'Enable sound':'Mute sound');
     });
   }
@@ -107,7 +108,7 @@
   }
   function hub() {
     const item=(act,name,medal,count)=>`<button class="hub-shortcut" data-act="go" data-to="${act}">${med(medal)}<span>${name}</span>${count?`<b class="bubble">${count}</b>`:''}</button>`;
-    set(`<div class="clearing"></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span><span class="gold">◆ ${p.gold}</span><span class="shards">✦ ${p.shards}</span></div>
+    set(`<div class="clearing"></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
       <img class="wordmark" src="assets/open-trail/wordmark.png" alt="Booster Pack Dungeon">
       <div class="hub-actions">
         ${button('delve',p.run?'Continue expedition':'Enter dungeon','primary')}
@@ -131,7 +132,7 @@
       <img class="foil" src="${A.packURL(pack.id)}" alt=""><h2>${pack.name}</h2><p>${pack.caption}</p>
       <span class="tag">${p.packs[pack.id]} unopened</span>
       <div class="row">${button('open','Open','primary',`data-id="${pack.id}" ${!p.packs[pack.id]?'disabled':''}`)}
-        ${button('buy','◆ '+pack.price,'small',`data-id="${pack.id}" ${p.gold<pack.price?'disabled':''} aria-label="Buy ${pack.name} pack for ${pack.price} gold"`)}</div>
+        ${button('buy',icon('gold','icon inline-icon')+pack.price,'small',`data-id="${pack.id}" ${p.gold<pack.price?'disabled':''} aria-label="Buy ${pack.name} pack for ${pack.price} gold"`)}</div>
     </article>`).join('');
     set(`${top('Booster packs')}${heading('The pack counter','Recruit heroes or stock the armory. Every pack contains five finds.')}
       <div class="booster-grid">${packs}</div>
@@ -181,7 +182,7 @@
     const rendered=pending.pulls.map((pull,i)=>{
       const item=catalog[pull.id],flipped=pending.revealed?.includes(i);
       return `<button type="button" class="pull ${flipped?'shown':''}" ${rarity(pull.rarity)} data-act="reveal" data-i="${i}" ${flipped?'disabled':''} aria-label="${flipped?html(item.name):'Reveal card '+(i+1)}">
-        <span class="pull-back">${icon(pack.shape,pack.light,'reveal-art')}<span>Reveal</span></span>
+        <span class="pull-back">${icon(pack.shape,'reveal-art')}<span>Reveal</span></span>
         <span class="pull-front">${itemArt(pull.id,pending.kind)}<b>${html(item.name)}</b><span>${item.role||item.slot} · ${A.RARITIES[pull.rarity].name}</span><em>${pull.newItem?'New':'+'+pull.shards+' shards'}</em></span>
       </button>`;
     }).join('');
@@ -260,7 +261,7 @@
       ${owned?`<div class="gear-strip">${gear.map(([slot,g])=>badge(slot+' · '+(g?.name||'Empty'))).join('')}</div>
         <label class="stance-label">Tactics <select data-plan="${id}" ${p.run?'disabled':''}>${Object.entries(A.PLANS).map(([k,plan])=>`<option value="${k}" ${(p.plans[id]||'hold')===k?'selected':''}>${plan.name}</option>`).join('')}</select></label>
         <p class="quiet">${A.PLANS[p.plans[id]||'hold'].desc}</p><div class="row">${choose}${button('equipHero','Manage gear','',`data-id="${id}"`)}</div>`:
-        button('craftHero','Recruit · ✦ '+cost,'primary',`data-id="${id}" ${p.shards<cost?'disabled':''}`)}`);
+        button('craftHero','Recruit '+icon('shard','icon inline-icon')+cost,'primary',`data-id="${id}" ${p.shards<cost?'disabled':''}`)}`);
   }
 
   const statName={hp:'HP',power:'attack',range:'range',period:'attack speed',move:'move speed',guard:'Guard',heal:'healing',skill:'skill power'};
@@ -272,7 +273,7 @@
     const slots=A.SLOTS.map(slot=>{
       const item=A.GEAR[p.equips[hero.id]?.[slot]];
       return `<button class="gear-slot" data-act="gearFilter" data-id="${slot}">
-        ${icon(item?.icon||{Weapon:'blade',Armor:'shield',Charm:'ring'}[slot],item?A.RARITIES[item.rarity].color:'#9db2a9')}
+        ${item?`<img class="icon" src="${A.gearURL(item.id)}" alt="">`:icon({Weapon:'blade',Armor:'shield',Charm:'ring'}[slot])}
         <span><small>${slot}</small><b>${item?html(item.name):'Empty'}</b></span></button>`;
     }).join('');
     const list=Object.values(A.GEAR).filter(g=>(state.gearSlot==='All'||g.slot===state.gearSlot) && (!state.gearOwned||p.gear[g.id]));
@@ -303,7 +304,7 @@
       ${owner?`<p>Equipped by ${html(A.HEROES[owner].name)}.</p>`:''}
       ${blocked?'<p class="quiet">Longbows fit Rangers, Mages and Supports.</p>':''}
       ${p.gear[id]?button(owner===hero.id?'unequip':'equip',owner===hero.id?'Unequip':owner?'Move to '+html(hero.name):'Equip on '+html(hero.name),'primary',`data-id="${id}" ${p.run||blocked?'disabled':''}`):
-        button('craftGear','Forge · ✦ '+cost,'primary',`data-id="${id}" ${p.shards<cost?'disabled':''}`)}`);
+        button('craftGear','Forge '+icon('shard','icon inline-icon')+cost,'primary',`data-id="${id}" ${p.shards<cost?'disabled':''}`)}`);
   }
 
 
@@ -333,7 +334,7 @@
     const blocks=all.map(n=>{
       const item=A.ROOMS[n.type], [x,y]=roomAt(n), ok=reachable.includes(n.id), done=r.visits.includes(n.id);
       return `<button class="room-node ${n.type} ${ok?'reachable':''} ${done?'visited':''}" data-act="room" data-id="${n.id}" style="--room-x:${x/9.40}%;--room-y:${y}px" ${ok?'':'disabled'} aria-label="Room ${n.floor+1} · ${item.name}">
-          ${icon(item.icon)}<span>${item.name}</span></button>`;
+          ${icon({battle:'skirmish',elite:'elite',treasure:'cache',camp:'camp',event:'shrine',boss:'boss'}[n.type]||item.icon)}<span>${item.name}</span></button>`;
     }).join('');
     set(`${top('Dungeon route')}${heading('The Hollow Vault','Choose a lit room. The route changes with each expedition.')}
       <div class="map-panel panel"><div class="floors">${r.rooms.map((_,i)=>`<span class="${r.floor===i?'current':''}">${i===7?'Boss':i+1}</span>`).join('')}</div>
@@ -376,7 +377,7 @@
   const lookup=(u)=>(u?.side==='enemy'?A.ENEMIES:A.HEROES)[u?.id];
   function fightView() {
     const r=p.run, room=r.selected, record=A.simulate(r), frames=record.frames;
-    const replay={record,position:0,tick:0,last:0,paint:0,paused:false,finished:false,effects:[],log:[]};
+    const replay={record,position:0,tick:0,last:0,paint:0,paused:false,finished:false,effects:[],audio:[],log:[]};
     state.battle=replay;
     set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name)}
       <div class="battle-layout"><section class="arena-section">
@@ -389,40 +390,50 @@
       <aside class="panel battle-side"><h2>In the fight</h2><div class="battle-party" id="live-party"></div><h3>Battle log</h3>
         <ol class="battle-log" id="battle-log" aria-label="Recent battle events"></ol></aside></div>`,'dungeon-page battle-page');
     const canvas=document.getElementById('arena'), board=A.board(room.layout);
+    const lastTick=frames.length-1, tailTicks=12;
     const live=document.getElementById('live-party'), log=document.getElementById('battle-log');
     const clock=document.getElementById('battle-clock');
     function hud(frame) {
       live.innerHTML=vitals(frame.units.filter(u=>u.side==='party'&&!u.echo).map(u=>({id:u.id,hp:u.hp,gear:r.party.find(h=>h.id===u.id).gear})));
       log.innerHTML=replay.log.slice(0,5).map(text=>`<li>${html(text)}</li>`).join('');
-      clock.textContent=(replay.position*A.TICK).toFixed(1)+'s';
+      clock.textContent=(Math.min(lastTick,replay.position)*A.TICK).toFixed(1)+'s';
     }
     function notifications(start,end) {
-      const cues=new Set();
       for(let i=start;i<=end;i++) for(const e of frames[i].events) {
         const units=frames[i].units,u=units.find(v=>v.uid===e.from),v=units.find(a=>a.uid===e.to);
         replay.effects.push({event:e,start:i});
+        const at=i+(['hit','death'].includes(e.type)?A.vfx.impactDelay(e,u):0);
+        const sound=name=>replay.audio.push({name,at});
         if(e.type==='skill') {
           const role=u?.role;
-          cues.add(role==='Mage'?'fireCast':role==='Ranger'?'strike':role==='Support'?'power':'strike');
+          sound(role==='Mage'?'fireCast':role==='Ranger'?'strike':role==='Support'?'power':'strike');
           replay.log.unshift(lookup(u)?.name+' · '+e.name);
         } else if(e.type==='attack') {
-          cues.add(u?.side==='enemy'?'enemyStrike':u?.role==='Mage'?'fireCast':'strike');
+          sound(u?.side==='enemy'?'enemyStrike':u?.role==='Mage'?'fireCast':'strike');
         } else if(e.type==='hit') {
-          if(e.blocked) cues.add('blocked');
-          if(e.n) cues.add(['poison','burn','bleed'].includes(e.kind)?'poison':e.kind==='thorns'?'thorns':v?.side==='party'?'hurt':e.n>=55?'bighit':'hit');
+          if(e.blocked) sound('blocked');
+          if(e.n) sound(['poison','burn','bleed'].includes(e.kind)?'poison':e.kind==='thorns'?'thorns':v?.side==='party'?'hurt':e.n>=55?'bighit':'hit');
         } else if(e.type==='phase') {
-          cues.add('phase');replay.log.unshift(e.name+' enters its second phase');
+          sound('phase');replay.log.unshift(e.name+' enters its second phase');
         } else if(e.type==='summon') {
-          cues.add('summon');replay.log.unshift('An echo joins the arena');
+          sound('summon');replay.log.unshift('An echo joins the arena');
         } else if(e.type==='death') {
-          cues.add('death');replay.log.unshift(v?.echo?'An echo fades':lookup(v)?.name+' falls');
-        } else if(e.type==='heal') cues.add('heal');
-        else if(e.type==='block') cues.add('block');
-        else if(e.type==='status') cues.add(e.status==='poison'?'poison':['mark','stun','weak','slow'].includes(e.status)?'debuff':'buff');
+          sound('death');replay.log.unshift(v?.echo?'An echo fades':lookup(v)?.name+' falls');
+        } else if(e.type==='heal') sound('heal');
+        else if(e.type==='block') sound('block');
+        else if(e.type==='status') sound(e.status==='poison'?'poison':['mark','stun','weak','slow'].includes(e.status)?'debuff':'buff');
       }
+      replay.log.splice(10);
+    }
+    function soundDue() {
+      const cues=new Set();
+      replay.audio=replay.audio.filter(item=>{
+        if(item.at>replay.position) return true;
+        cues.add(item.name);
+        return false;
+      });
       const order=['phase','death','heal','bighit','hurt','hit','blocked','summon','block','poison','thorns','fireCast','power','strike','enemyStrike','debuff','buff'];
       order.filter(name=>cues.has(name)).slice(0,3).forEach(cue);
-      replay.log.splice(10);
     }
     function end() {
       if(replay.finished || state.battle!==replay) return;
@@ -434,22 +445,21 @@
       if(state.battle!==replay || replay.finished) return;
       const delta=replay.last?Math.min(70,now-replay.last):0;
       replay.last=now;
-      if(!replay.paused && !document.hidden) replay.position=Math.min(frames.length-1,replay.position+delta/1000/A.TICK*p.settings.speed);
-      const tick=Math.floor(replay.position);
+      if(!replay.paused && !document.hidden) replay.position=Math.min(lastTick+tailTicks,replay.position+delta/1000/A.TICK*p.settings.speed);
+      const tick=Math.min(lastTick,Math.floor(replay.position));
       if(tick!==replay.tick) {
         notifications(replay.tick+1,tick);
         replay.tick=tick;
       }
-      if(now-replay.paint>=45 || !replay.paint) {
-        replay.effects=replay.effects.filter(f=>tick-f.start<8);
-        A.drawArena(canvas,board,frames[tick],frames[tick+1],replay.position-tick,replay.effects.map(f=>({...f,age:tick-f.start})));
+      if(replay.audio.length && !replay.paused && !document.hidden) soundDue();
+      if(now-replay.paint>=32 || !replay.paint) {
+        replay.effects=replay.effects.filter(f=>replay.position-f.start<15).slice(-72);
+        A.drawArena(canvas,board,frames[tick],frames[tick+1],replay.position-tick,
+          replay.effects.map(f=>({...f,age:replay.position-f.start})));
         if(replay.hudTick!==tick){hud(frames[tick]);replay.hudTick=tick;}
         replay.paint=now;
       }
-      if(tick===frames.length-1) {
-        if(!replay.finishAt) replay.finishAt=now+420;
-        else if(now>=replay.finishAt) {end();return;}
-      }
+      if(replay.position>=lastTick+tailTicks) {end();return;}
       requestAnimationFrame(replay.draw);
     };
     replay.log.unshift('The battle begins');
@@ -461,33 +471,33 @@
   function supportRoom() {
     const room=p.run.selected, t=room.type;
     const messages={
-      camp:['Campfire','Breathe before going deeper. Fallen heroes recover with the party.','flame',
+      camp:['Campfire','Breathe before going deeper. Fallen heroes recover with the party.','camp',
         [['heal','Rest','Restore up to 72% max HP.'],['train','Train','Restore up to 24% max HP and gain +5 attack this run.']]],
-      treasure:['Supply cache','An intact crate lies behind a broken pillar.','chest',[['open','Open the cache','Take an Armory pack and gold.']]],
-      event:['Strange shrine','A stone compass turns as you approach.','spell',
+      treasure:['Supply cache','An intact crate lies behind a broken pillar.','cache',[['open','Open the cache','Take an Armory pack and gold.']]],
+      event:['Strange shrine','A stone compass turns as you approach.','shrine',
         [['offer','Accept the ward','Start every remaining battle with 25 Shield per hero.'],['leave','Gather herbs','Recover up to 22 HP per hero now.']]],
     };
     const [name,desc,picture,choices]=messages[t];
     set(`${top('Room '+(room.floor+1))}<div class="panel result">
-      ${icon(picture,'#e6bc8a','large-icon')}<h1>${name}</h1><p>${desc}</p>
+      ${icon(picture,'large-icon')}<h1>${name}</h1><p>${desc}</p>
       <div class="choice-list">${choices.map(([id,label,detail])=>`<button class="choice" data-act="utility" data-id="${id}"><b>${label}</b><span>${detail}</span></button>`).join('')}</div>
       </div>`,'dungeon-page result-page');
   }
   function reward() {
     const r=p.run, recent=r.recent;
     set(`${top('Cleared · '+r.floor+'/8')}<div class="panel result">
-      ${icon('chest','#eac593','large-icon')}<h1>Room cleared</h1><p>${html(recent.description)}</p>
-      <div class="row gains">${badge('◆ +'+recent.gold+' gold','gold')}${badge('+'+recent.xp+' XP')}${recent.level?badge('Level '+A.level(p),'gold'):''}</div>
+      ${icon('cache','large-icon')}<h1>Room cleared</h1><p>${html(recent.description)}</p>
+      <div class="row gains">${badge(icon('gold','icon inline-icon')+'+'+recent.gold+' gold','gold')}${badge('+'+recent.xp+' XP')}${recent.level?badge('Level '+A.level(p),'gold'):''}</div>
       ${recent.packs.length?`<p>${recent.packs.map(id=>A.PACKS[id].name+' pack').join(' · ')} added to your stash.</p>`:''}
       ${button('nextRoom','Back to route','primary')}</div>`,'dungeon-page result-page');
   }
   function endView() {
     const r=p.run;
     set(`${top('Expedition report')}<div class="panel result ${r.won?'victory':'defeat'}">
-      ${icon(r.won?'crown':'shield',r.won?'#efcc88':'#c59486','large-icon')}
+      ${icon(r.won?'boss':'elite','large-icon')}
       <h1>${r.won?'Dungeon cleared':'Party defeated'}</h1>
       <p>${r.won?'The vault has fallen. Bonus packs are in your stash.':'Your party regrouped at camp. You keep every reward you earned.'}</p>
-      <div class="row gains">${badge(r.floor+' / 8 rooms')}${badge('◆ +'+r.gold+' gold','gold')}${badge('+'+r.xp+' XP')}${badge(r.packs+' packs')}</div>
+      <div class="row gains">${badge(r.floor+' / 8 rooms')}${badge(icon('gold','icon inline-icon')+'+'+r.gold+' gold','gold')}${badge('+'+r.xp+' XP')}${badge(r.packs+' packs')}</div>
       <div class="row">${button('collect','Return to camp','primary')}${button('collectPacks','Open packs')}</div>
       </div>`,'dungeon-page result-page');
   }
@@ -609,5 +619,8 @@
   });
   dialog.addEventListener('cancel',()=>cue('back'));
   A.app={profile:p,state,show,save,runScreen};
-  show(p.reveal?'opening':'hub');
+  A.media.load().then(()=>show(p.reveal?'opening':'hub')).catch(error=>{
+    console.error(error);
+    root.innerHTML='<div class="asset-error"><h1>Art could not load</h1><p>Reload the game to try again.</p></div>';
+  });
 })(globalThis.ArenaParty,globalThis.BPD);

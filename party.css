@@ -51,6 +51,9 @@ img{image-rendering:pixelated;display:block}
 .tag{display:inline-flex;align-items:center;padding:4px 8px;background:#172e3a;border:1px solid #54736f;font-size:12px;font-weight:bold}
 .tag.rarity{color:var(--rarity)}
 .icon{width:23px;height:23px}
+.icon.inline-icon{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:4px}
+.audio .inline-icon{margin-right:0}
+.tag .inline-icon{vertical-align:middle}
 .large-icon{width:72px;height:72px;margin:auto}
 .sprite{width:65px;height:62px;object-fit:contain}
 .top{height:58px;display:flex;gap:12px;align-items:center;padding:0 20px;background:#1b343ff5;
@@ -62,7 +65,11 @@ img{image-rendering:pixelated;display:block}
 .camp-page,.dungeon-page,.opening{background:radial-gradient(ellipse at 50% 25%,#345360,#142832 73%)}
 .camp-page::before{content:'';position:absolute;inset:58px 0 0;background:linear-gradient(#102530d9,#142832ed),url('assets/open-trail/clearing.webp') center/cover;image-rendering:pixelated;pointer-events:none}
 .camp-page > :not(.top){position:relative}
-.dungeon-page{background:repeating-linear-gradient(0deg,#162c3880 0 35px,#253f4b80 35px 36px),radial-gradient(ellipse at 50% 25%,#3c5962,#122630 80%)}
+.dungeon-page{
+  background:#122630 linear-gradient(#142b3680,#122630d9);
+  background-image:linear-gradient(#142b3673,#122630c2),url('assets/arena/vault.webp');
+  background-position:center;background-size:cover;image-rendering:pixelated
+}
 .page-heading{max-width:1150px;margin:20px auto 17px;padding:0 24px;text-align:center}
 .page-heading h1{font-size:clamp(27px,4vw,43px);text-shadow:0 3px #142631}
 .page-heading p{margin:7px 0 0}
@@ -250,3 +257,21 @@ kbd{border:1px solid var(--rim);background:var(--ink);padding:1px 4px}
   .hub-shortcut{gap:1px;font-size:12px}.hub-shortcuts{bottom:5%}.hub-stats{font-size:10px;padding:2px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;transition:none!important}}
+/* Cut stone and embroidered surrounds use a generated pixel texture. */
+:root{--carving:url('assets/arena/slate.webp')}
+.panel,.top,#dialog,.catalog-item,.button,.party-unit,.battle-member,.gear-slot,.choice{
+  background-image:var(--carving);background-blend-mode:soft-light;background-size:160px 160px
+}
+.hub .medallion{
+  aspect-ratio:1;display:grid;place-items:center;border-radius:50%;
+  background:#2e4d55 var(--carving);background-blend-mode:soft-light;background-size:94px;
+  border:2px solid #95a6a1;box-shadow:inset 0 0 0 3px #243f49,inset 0 0 0 4px #66837f,0 4px #182b38
+}
+.medallion .icon{width:60%;height:60%;object-fit:contain}
+.foil{filter:drop-shadow(4px 6px #14252c)}
+.catalog-item .sprite{width:78px;height:75px}
+.pull-front .reveal-art{width:92px;height:90px}
+.asset-error{
+  min-height:80vh;display:grid;align-content:center;justify-items:center;
+  color:var(--paper);text-align:center;background:#203a46
+}
