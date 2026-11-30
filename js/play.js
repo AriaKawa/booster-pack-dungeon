@@ -2,7 +2,7 @@
 (function (G) {
   const BPD = G.BPD;
   const UI = BPD.UI, art = BPD.art, sfx = BPD.sfx;
-  const { $, $$, esc, pix } = UI;
+  const { $, $$, esc, pix, heading } = UI;
   const Play = (BPD.Play = {});
   const P = () => UI.state.P;
   const run = () => UI.state.P.run;
@@ -35,7 +35,7 @@
     const d = BPD.DIFFICULTIES[r.difficulty];
     const bl = h.blessings.map((b) => `<div class="blessing" data-tip="<b>${esc(BPD.BLESSINGS[b].name)}</b><br>${esc(BPD.BLESSINGS[b].text)}<br><i>Lasts this run only.</i>">${UI.icon(BPD.BLESSINGS[b].icon, 2)}</div>`).join('');
     return `<div class="topbar">
-      <div class="title">${pix(title, '#fff3b0', 3)}<span class="pill">${d.name}</span></div>
+      <div class="title">${heading(title, 'screen')}<span class="pill">${d.name}</span></div>
       <div class="stat hp-t" data-tip="<b>Run HP</b><br>Carries between rooms. Resets every run.">${UI.icon('heart', 2)}<div class="hpbar"><i style="width:${Math.round((100 * h.hp) / h.maxHp)}%"></i><span>${h.hp} / ${h.maxHp}</span></div></div>
       <div class="blessings">${bl}</div>
       <div class="stat gold-t" data-tip="<b>Earned this run</b><br>Already added to your saved gold and XP.">${UI.icon('coin', 3)} +${r.earned.gold}</div>
@@ -59,7 +59,7 @@
 
   function showDeck(ids, title) {
     const sorted = ids.slice().sort((a, b) => BPD.CARDS[a].cost - BPD.CARDS[b].cost || a.localeCompare(b));
-    UI.modal(`<h2>${pix(title + ' (' + ids.length + ')', '#fff3b0', 3)}</h2>
+    UI.modal(`<h2>${heading(title + ' (' + ids.length + ')')}</h2>
       <div style="display:flex;flex-wrap:wrap;gap:22px;justify-content:center;padding:14px;zoom:0.8">${sorted.map((id) => UI.cardHTML(id)).join('') || '<p class="hint">Empty</p>'}</div>
       <div class="actions"><button class="btn" data-act="close">Close</button></div>`, { close: () => UI.closeModal() }, { dismiss: true, width: 900 });
   }
@@ -126,24 +126,24 @@
       // Geometry is laid out on a 320x150 grid; the canvas is 2x so sprites can show at native detail.
       ctx.setTransform(2, 0, 0, 2, 0, 0);
       const avail = walking ? [] : BPD.availableNodes(r).map((n) => n.id);
-      ctx.fillStyle = '#0a0710'; ctx.fillRect(0, 0, 320, 150);
+      ctx.fillStyle = '#172b38'; ctx.fillRect(0, 0, 320, 150);
       // Rock texture
       const rr = BPD.makeRng(r.seed);
-      for (let i = 0; i < 260; i++) { ctx.fillStyle = rr() < 0.5 ? '#151020' : '#1b1428'; ctx.fillRect(Math.floor(rr() * 320), Math.floor(rr() * 150), 2 + Math.floor(rr() * 3), 2); }
+      for (let i = 0; i < 260; i++) { ctx.fillStyle = rr() < 0.5 ? '#203845' : '#294551'; ctx.fillRect(Math.floor(rr() * 320), Math.floor(rr() * 150), 2 + Math.floor(rr() * 3), 2); }
       // Corridors
       // Stepped pixel corridors between room doors.
       const drawCorr = (pts, lit) => {
         const [x1, y1] = pts[1], [x2, y2] = pts[2];
         const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
         for (let pass = 0; pass < 2; pass++) {
-          ctx.fillStyle = pass === 0 ? '#0a0710' : (lit ? '#8a6a2a' : '#3a3050');
+          ctx.fillStyle = pass === 0 ? '#172b38' : (lit ? '#9c815f' : '#3d5960');
           const wd = pass === 0 ? 7 : 4;
           for (let i = 0; i <= steps; i++) {
             const x = Math.round(x1 + ((x2 - x1) * i) / steps), y = Math.round(y1 + ((y2 - y1) * i) / steps);
             ctx.fillRect(x - Math.floor(wd / 2), y - Math.floor(wd / 2), wd, wd);
           }
         }
-        if (lit) { ctx.fillStyle = '#f5c447'; for (let i = 0; i <= steps; i += 4) ctx.fillRect(Math.round(x1 + ((x2 - x1) * i) / steps), Math.round(y1 + ((y2 - y1) * i) / steps), 1, 1); }
+        if (lit) { ctx.fillStyle = '#e3c18a'; for (let i = 0; i <= steps; i += 4) ctx.fillRect(Math.round(x1 + ((x2 - x1) * i) / steps), Math.round(y1 + ((y2 - y1) * i) / steps), 1, 1); }
       };
       const edges = [];
       for (const n of r.map.layers[0]) edges.push([corridorPts(ENTRANCE, nodeBox(n)), !r.pos && !walking]);
@@ -155,14 +155,14 @@
       edges.sort((x, y) => x[1] - y[1]);
       for (const [pts, lit] of edges) drawCorr(pts, lit);
       // Entrance stairs
-      ctx.fillStyle = '#3a3050'; ctx.fillRect(0, 66, 8, 18);
-      for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#2a2236' : '#4a3d57'; ctx.fillRect(0, 67 + i * 4, 6 - i, 3); }
+      ctx.fillStyle = '#3d5960'; ctx.fillRect(0, 66, 8, 18);
+      for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#324853' : '#557075'; ctx.fillRect(0, 67 + i * 4, 6 - i, 3); }
       // Rooms
       for (const layerNodes of r.map.layers) for (const n of layerNodes) {
         const b = nodeBox(n);
         const isAvail = avail.includes(n.id);
-        const wall = n.type === 'boss' ? '#8c6a1e' : n.type === 'elite' ? '#7a2a33' : n.type === 'camp' ? '#7a4a2a' : n.type === 'treasure' ? '#6a5a2a' : '#3a3050';
-        art.drawRoom(ctx, b.x, b.y, b.w, b.h, { wall, floor: n.type === 'boss' ? ['#3a2226', '#442a2e'] : ['#2a2236', '#30283d'] });
+        const wall = n.type === 'boss' ? '#8c6a1e' : n.type === 'elite' ? '#7a2a33' : n.type === 'camp' ? '#7a4a2a' : n.type === 'treasure' ? '#6a5a2a' : '#3d5960';
+        art.drawRoom(ctx, b.x, b.y, b.w, b.h, { wall, floor: n.type === 'boss' ? ['#3a2226', '#442a2e'] : ['#324853', '#30283d'] });
         // Contents
         const drawSpr = (name, f, flip) => {
           const im = getImg(name + ':' + (f || 0) + (flip ? 'f' : ''), () => art.spriteURL(name, 2, f, { flip }));
@@ -179,11 +179,11 @@
         } else if (n.type === 'treasure') drawSpr(n.visited ? 'chest_open' : 'chest');
         else if (n.type === 'camp') drawSpr('fire', Math.floor(frame / 3) % 2);
         else if (n.type === 'event') drawSpr(n.visited ? ({ well: 'well', shrine: 'shrine', satchel: 'satchel', mushrooms: 'mushrooms' }[n.event] || 'mystery') : 'mystery');
-        if (n.visited && n.id !== r.pos) { ctx.fillStyle = 'rgba(10,7,16,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h); }
-        else if (!n.visited && !reach.has(n.id)) { ctx.fillStyle = 'rgba(8,5,14,0.72)'; ctx.fillRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4); }
+        if (n.visited && n.id !== r.pos) { ctx.fillStyle = 'rgba(18,33,45,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h); }
+        else if (!n.visited && !reach.has(n.id)) { ctx.fillStyle = 'rgba(16,28,38,0.72)'; ctx.fillRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4); }
         if (isAvail) {
           const pulse = (Math.sin(frame / 3) + 1) / 2;
-          ctx.strokeStyle = hover === n.id ? '#ffffff' : `rgba(245,196,71,${0.55 + pulse * 0.45})`;
+          ctx.strokeStyle = hover === n.id ? '#ffffff' : `rgba(227,193,138,${0.55 + pulse * 0.45})`;
           ctx.lineWidth = hover === n.id ? 2 : 1;
           ctx.strokeRect(b.x - 3.5, b.y - 3.5, b.w + 7, b.h + 7);
         }
@@ -295,7 +295,7 @@
     if (pd.kind === 'defeat') { UI.show('runDefeat'); return; }
     if (pd.kind === 'reward') {
       sfx.play('coin');
-      UI.modal(`<h2>${pix(pd.nodeType === 'elite' ? 'ELITE DEFEATED' : 'VICTORY', '#86c95b', 4)}</h2>
+      UI.modal(`<h2>${heading(pd.nodeType === 'elite' ? 'Elite defeated' : 'Victory')}</h2>
 ${rewardLine(pd.reward)}
         <div class="actions"><button class="btn gold big" data-act="ok">Continue</button></div>`, {
         ok: () => { r.pending = null; UI.save(); UI.closeModal(); UI.show('map'); },
@@ -306,7 +306,7 @@ ${rewardLine(pd.reward)}
       sfx.play('coin');
       UI.burst(640, 260, ['#f5c447', '#fff3b0'], 40, { speed: 5 });
       const choices = pd.choices.map((b) => `<div class="choice panel" data-act="pick" data-arg="${b}">${UI.icon(BPD.BLESSINGS[b].icon, 3)}<h4>${esc(BPD.BLESSINGS[b].name)}</h4><p>${esc(BPD.BLESSINGS[b].text)}</p></div>`).join('');
-      UI.modal(`<h2>${pix('TREASURE!', '#f5c447', 4)}</h2>
+      UI.modal(`<h2>${heading('Treasure!')}</h2>
         <div style="text-align:center"><img src="${art.spriteURL('chest_open', 6)}" alt=""></div>${rewardLine(pd.reward)}
         ${choices ? `<p style="text-align:center">Pick a <b>blessing</b> (this run only):</p><div class="choice-grid">${choices}</div>` : '<p style="text-align:center">No blessings left.</p>'}
         <div class="actions">${choices ? '<button class="btn small" data-act="skip">Skip</button>' : '<button class="btn gold" data-act="skip">Continue</button>'}</div>`, {
@@ -317,7 +317,7 @@ ${rewardLine(pd.reward)}
     } else if (pd.kind === 'camp') {
       const h = r.hero;
       const heal = Math.min(h.maxHp - h.hp, Math.round(h.maxHp * 0.35));
-      UI.modal(`<h2>${pix('CAMPFIRE', '#e87d3e', 4)}</h2>
+      UI.modal(`<h2>${heading('Campfire')}</h2>
         <div style="text-align:center"><img id="campfire" src="${art.spriteURL('fire', 7)}" alt=""></div>
         <p style="text-align:center">HP <b class="hp-t">${h.hp}/${h.maxHp}</b></p>
         <div class="choice-grid">
@@ -330,14 +330,14 @@ ${rewardLine(pd.reward)}
         const res = BPD.campAction(p, r, a);
         UI.save(); sfx.play('heal');
         UI.closeModal(); UI.show('map');
-        UI.modal(`<h2>${pix('CAMPFIRE', '#e87d3e', 4)}</h2><p style="text-align:center">${esc(res.msg)}</p>${rewardLine(res.reward)}
+        UI.modal(`<h2>${heading('Campfire')}</h2><p style="text-align:center">${esc(res.msg)}</p>${rewardLine(res.reward)}
           <div class="actions"><button class="btn gold" data-act="ok">Continue</button></div>`, { ok: () => UI.closeModal() }, { width: 520 });
         celebrateLevel();
       };
     } else if (pd.kind === 'event') {
       const ev = BPD.EVENTS[pd.event];
       const spr = { well: 'well', shrine: 'shrine', satchel: 'satchel', mushrooms: 'mushrooms' }[pd.event];
-      UI.modal(`<h2>${pix(ev.name.toUpperCase(), '#f5c447', 4)}</h2>
+      UI.modal(`<h2>${heading(ev.name)}</h2>
         <div style="text-align:center"><img src="${art.spriteURL(spr, 6)}" alt=""></div>
         <div class="col" style="align-items:center;margin-top:14px">${ev.options.map((o) => {
           const lacking = o.need && o.need.gold && p.gold < o.need.gold;
@@ -347,7 +347,7 @@ ${rewardLine(pd.reward)}
           const res = BPD.eventAction(p, r, id);
           if (res.fail) { UI.toast(res.msg, 'bad'); return; }
           UI.save();
-          UI.modal(`<h2>${pix(ev.name.toUpperCase(), '#f5c447', 4)}</h2>${res.msg ? `<p style="text-align:center;max-width:520px;margin:10px auto">${esc(res.msg)}</p>` : ''}${rewardLine(res.reward)}
+          UI.modal(`<h2>${heading(ev.name)}</h2>${res.msg ? `<p style="text-align:center;max-width:520px;margin:10px auto">${esc(res.msg)}</p>` : ''}${rewardLine(res.reward)}
             <div class="actions"><button class="btn gold" data-act="ok">Continue</button></div>`, { ok: () => { UI.closeModal(); UI.show('map'); } }, { width: 600 });
           celebrateLevel();
         },
@@ -861,7 +861,7 @@ ${rewardLine(pd.reward)}
     UI.render(`<div class="screen result-screen">
       ${UI.bgHTML(art.hasImg('bg_boss') ? 'bg_boss' : 'bg_combat', -150, art.dungeonBgURL(2), 'filter:brightness(0.6)')}
       <div class="center panel">
-        <h2 style="margin:0">${pix('DUNGEON CLEARED!', '#f5c447', 5)}</h2>
+        <h2 style="margin:0">${heading('Dungeon cleared!')}</h2>
         <p><b>${BPD.DIFFICULTIES[r.difficulty].name}</b> cleared</p>
         ${pd.reward ? rewardLine(pd.reward) : ''}
         <div class="hint">Whole run: <span class="gold-t">+${r.earned.gold} gold</span> · <span class="xp-t">+${r.earned.xp} XP</span> · ${r.cleared} room${r.cleared === 1 ? '' : 's'}</div>
@@ -876,7 +876,7 @@ ${rewardLine(pd.reward)}
         p.run = null;
         UI.save();
         sfx.play('coin');
-        UI.modal(`<h2>${pix('BONUS PACK!', '#f5c447', 4)}</h2><div style="text-align:center"><img src="${art.packURL(id)}" style="width:120px;height:180px" alt=""></div>
+        UI.modal(`<h2>${heading('Bonus pack!')}</h2><div style="text-align:center"><img src="${art.packURL(id)}" style="width:120px;height:180px" alt=""></div>
           <p style="text-align:center">A ${esc(BPD.PACKS[id].name)} was added to your shop.</p>
           <div class="actions"><button class="btn gold big" data-act="open">Open it now</button><button class="btn" data-act="camp">Main menu</button></div>`, {
           open: () => UI.show('opening', id), camp: () => UI.show('hub'),
@@ -895,10 +895,10 @@ ${rewardLine(pd.reward)}
     const earned = Object.assign({}, r.earned);
     p.run = null;
     UI.save();
-    UI.render(`<div class="screen result-screen">
+    UI.render(`<div class="screen result-screen defeat">
       ${UI.bgHTML('bg_combat', -150, art.dungeonBgURL(0), 'filter:brightness(0.35) saturate(0.4)')}
       <div class="center panel">
-        <h2 style="margin:0">${pix('YOU FELL...', '#ff8a80', 5)}</h2>
+        <h2 style="margin:0">${heading('You fell…')}</h2>
         <div style="margin:16px 0"><img src="${art.spriteURL('bones', 6)}" alt=""></div>
         <p>Defeated on floor <b>${floor}</b> of ${BPD.MAP_LAYERS}. Kept:</p>
         <div class="reward-line"><span class="gold-t">${UI.icon('coin', 3)} +${earned.gold}</span><span class="xp-t">${UI.icon('xp', 3)} +${earned.xp} XP</span></div>

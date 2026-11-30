@@ -1,0 +1,353 @@
+/* Open Trail presentation for the fixed-size game stage. */
+:root {
+  --trail-ink: #14242e;
+  --trail-deep: #1c333e;
+  --trail-panel: #263f49;
+  --trail-face: #31525b;
+  --trail-edge: #64847f;
+  --trail-light: #9db2a1;
+  --trail-brass: #d5b485;
+  --trail-paper: #f6ebce;
+  --trail-heading: Georgia, 'Times New Roman', serif;
+  --k: var(--trail-ink);
+  --d: var(--trail-deep);
+  --D: var(--trail-edge);
+  --G: #c6d6d1;
+  --w: #f4edde;
+  --y: var(--trail-brass);
+  --Y: var(--trail-paper);
+  --a: #a9d9dc;
+  --m: #e3acdd;
+  --panel: var(--trail-panel);
+  --panel2: var(--trail-face);
+  --trail-cut: polygon(0 5px, 5px 0, calc(100% - 5px) 0, 100% 5px,
+    100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px));
+}
+
+body {
+  font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+  font-size: 16px;
+  letter-spacing: 0;
+  background: #101c24;
+}
+#stage, #fade { background: var(--trail-ink); }
+.screen-title, .section-title {
+  margin: 0;
+  color: var(--trail-paper);
+  font-family: var(--trail-heading);
+  font-weight: bold;
+  line-height: 1.13;
+  text-shadow: 0 2px var(--trail-ink);
+}
+.screen-title { font-size: 29px; }
+.section-title { font-size: 32px; text-align: center; }
+.modal h2 .section-title { font-size: 29px; }
+.modal h2 { margin-bottom: 18px; }
+.modal .ribbon { background: none; }
+.result-screen .section-title { font-size: 43px; }
+.result-screen.defeat .section-title { color: #f0c1b4; }
+
+.btn, .btn.green, .btn.blue, .btn.red, .btn.purple, .btn.gold, .tab, .back-btn {
+  --button-fill: var(--trail-face);
+  --button-edge: var(--trail-light);
+  --button-rim: var(--trail-edge);
+  color: var(--trail-paper);
+  background: var(--button-fill);
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  clip-path: var(--trail-cut);
+  box-shadow: inset 0 2px var(--button-edge), inset 2px 0 var(--button-rim),
+    inset -2px 0 var(--button-rim), inset 0 -5px var(--trail-ink);
+  text-shadow: 0 2px var(--trail-ink);
+  font-family: var(--trail-heading);
+  font-weight: bold;
+  font-size: 19px;
+  letter-spacing: 0;
+  line-height: 1.18;
+}
+.btn, .btn.big { padding: 10px 16px 14px; }
+.btn.small { padding: 7px 10px 10px; font-size: 15px; }
+.btn.big { font-size: 23px; }
+.btn.icon-btn { padding: 0; }
+.btn.green { --button-fill: #355850; }
+.btn.blue { --button-fill: #35546a; }
+.btn.red { --button-fill: #754a4d; --button-edge: #d2a291; --button-rim: #98686b; }
+.btn.purple { --button-fill: #455065; }
+.btn.gold { --button-fill: #4a584f; --button-edge: #eed0a1; --button-rim: #a89669; }
+.btn:hover, .tab:hover, .back-btn:hover { filter: brightness(1.19); }
+.btn:active { transform: translateY(2px); }
+.btn:focus-visible, .tab:focus-visible, .back-btn:focus-visible {
+  outline: 2px solid var(--trail-paper);
+  outline-offset: -5px;
+}
+.btn:disabled { opacity: .62; filter: saturate(.55); }
+
+.panel {
+  border: 2px solid var(--trail-edge);
+  border-top-color: var(--trail-light);
+  border-radius: 0;
+  border-image: none;
+  background: var(--trail-panel);
+  box-shadow: inset 0 0 0 2px var(--trail-deep), 0 4px var(--trail-ink);
+  clip-path: var(--trail-cut);
+}
+.panel.modal { padding: 22px 24px; }
+.modal-back { background: #121f29bf; }
+.topbar {
+  height: 56px;
+  background: var(--trail-deep);
+  border: 0;
+  border-bottom: 2px solid var(--trail-edge);
+  box-shadow: 0 3px var(--trail-ink);
+}
+.topbar .stat { color: var(--trail-paper); background: var(--trail-ink); box-shadow: 0 0 0 1px var(--trail-edge); font-size: 16px; }
+.topbar .stat.gold-t { color: var(--trail-brass); }
+.topbar .stat.shard-t { color: var(--m); }
+.topbar .stat.hp-t { color: #ffd0be; }
+.topbar .stat img { image-rendering: pixelated; }
+.xpbar { height: 8px; background: var(--trail-ink); box-shadow: 0 0 0 1px var(--trail-edge); }
+.xpbar > i { background: var(--trail-light); }
+.pill { font: bold 13px 'Trebuchet MS', sans-serif; background: var(--trail-deep); box-shadow: 0 0 0 1px var(--trail-edge); }
+#tip, .toast {
+  background: #1c323ef5;
+  border: 1px solid var(--trail-light);
+  box-shadow: 0 3px var(--trail-ink);
+  color: var(--w);
+  font: 16px/1.45 'Trebuchet MS', sans-serif;
+}
+.toast.good { border-color: #9bbb8c; box-shadow: 0 3px var(--trail-ink); }
+.toast.bad { border-color: #d7998b; box-shadow: 0 3px var(--trail-ink); }
+.toast.gold { border-color: var(--trail-brass); box-shadow: 0 3px var(--trail-ink); }
+.opt-row, .track-row {
+  background: var(--trail-deep); border: 1px solid var(--trail-edge); border-radius: 0;
+  box-shadow: none; clip-path: var(--trail-cut); font-family: inherit; color: var(--w);
+}
+.opt-row { font-size: 19px; }
+.opt-row:hover { background: var(--trail-face); }
+.opt-row b, .track-row b { color: var(--trail-brass); }
+.opt-row b.on { color: #c1e2ba; }
+.track-row.next { background: var(--trail-face); box-shadow: inset 3px 0 var(--trail-brass); }
+.odds th { background: var(--trail-deep); color: var(--trail-paper); }
+.odds td, .odds th { border-color: var(--trail-edge); }
+.hint { color: var(--G); font-size: 14px; }
+button, [data-act] { -webkit-tap-highlight-color: transparent; }
+
+.trail-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.trail-scene img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.trail-scene::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse, #14242e00 55%, #14242e35);
+}
+.main-screen .trail-logo {
+  position: absolute;
+  left: 50%;
+  top: 66px;
+  display: block;
+  width: 488px;
+  height: auto;
+  transform: translateX(-50%);
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.main-screen .main-menu {
+  top: 268px;
+  left: 50%;
+  right: auto;
+  width: 302px;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 12px;
+  row-gap: 12px;
+  justify-items: stretch;
+  align-items: stretch;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.main-menu .trail-play {
+  grid-column: 1 / -1;
+  justify-self: center;
+  position: relative;
+  min-width: 222px;
+  min-height: 58px;
+  font-size: 30px;
+}
+.trail-play::before, .trail-play::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 4px);
+  width: 7px;
+  height: 7px;
+  background: var(--trail-brass);
+  transform: rotate(45deg);
+}
+.trail-play::before { left: 19px; }
+.trail-play::after { right: 19px; }
+.main-menu .trail-secondary { min-height: 42px; font-size: 16px; --button-fill: var(--trail-deep); }
+.main-screen .stats-strip {
+  top: 15px;
+  right: 20px;
+  color: var(--trail-paper);
+  background: var(--trail-panel);
+  border: 1px solid var(--trail-light);
+  border-radius: 0;
+  box-shadow: 0 3px var(--trail-ink);
+  padding: 6px 10px;
+  gap: 11px;
+  clip-path: var(--trail-cut);
+  font: bold 15px 'Trebuchet MS', sans-serif;
+}
+.main-screen .stats-strip .xpbar { width: 34px; }
+.main-screen .stats-strip .lvl { color: var(--trail-paper); }
+.main-screen .bottom-nav {
+  position: absolute;
+  inset: auto 0 50px;
+  transform: none;
+  display: grid;
+  grid-template-columns: repeat(3, 150px);
+  justify-content: center;
+  gap: 6px;
+}
+.bottom-nav .trail-shortcut {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-height: 103px;
+  padding: 0;
+  color: var(--trail-paper);
+  border: 0;
+  background: none;
+  text-shadow: 0 2px 1px var(--trail-ink), 1px 3px var(--trail-ink);
+  font: bold 22px var(--trail-heading);
+  cursor: pointer;
+}
+.trail-shortcut img { width: 70px; height: 68px; image-rendering: pixelated; }
+.trail-shortcut:hover img { filter: brightness(1.23); transform: translateY(-2px); }
+.trail-shortcut:focus-visible { outline: 2px solid var(--trail-paper); outline-offset: 4px; }
+.trail-shortcut .bn-badge {
+  top: 0;
+  right: 35px;
+  min-width: 20px;
+  padding: 2px 4px;
+  background: #975e61;
+  border: 1px solid #e7b9a8;
+  box-shadow: 0 2px var(--trail-ink);
+  color: var(--trail-paper);
+  font: bold 12px/1.2 'Trebuchet MS', sans-serif;
+  text-shadow: none;
+}
+
+.diff-title { top: 81px; }
+.diff-title .section-title { font-size: 46px; }
+.diff-row { top: 175px; gap: 46px; }
+.diff-pick { width: 252px; padding: 0 12px 19px; background: #1b333eeb; border: 1px solid var(--trail-edge); clip-path: var(--trail-cut); }
+.diff-pick.locked { opacity: .8; }
+.diff-pick .dname { color: var(--trail-paper); font: bold 26px var(--trail-heading); margin-top: 3px; }
+.diff-pick.locked .dname { color: var(--G); }
+.trail-back { position: absolute; left: 24px; top: 24px; }
+.diff-pick .portrait {
+  height: 235px;
+  background: #273f4de0;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px var(--trail-edge);
+  clip-path: var(--trail-cut);
+}
+.diff-pick:not(.locked):hover .portrait { box-shadow: inset 0 0 0 2px var(--trail-brass); }
+.diff-pick:not(.locked):hover .dname { filter: none; }
+.diff-pick:not(.locked):focus-visible { box-shadow: inset 0 0 0 2px var(--trail-paper); }
+.diff-pick .who { max-width: 216px; max-height: 228px; object-fit: contain; }
+.diff-pick .dnote { color: var(--G); font-size: 13px; }
+.diff-warn { top: 565px; }
+
+.shop .packs { top: 88px; gap: 16px; }
+.pack-col { min-height: 422px; padding: 19px 12px 23px; }
+.pack-col .pack-img { margin-bottom: 4px; }
+.pack-col .desc { max-width: 300px; font-size: 15px; line-height: 1.4; }
+.pack-col .owned { color: var(--trail-paper); }
+.pack-label { color: var(--trail-paper); font: bold 23px var(--trail-heading); text-shadow: 0 2px var(--trail-ink); }
+.shop .pity { background: var(--trail-deep); }
+.opening {
+  background: radial-gradient(ellipse at 51% 45%, var(--pack-glow), transparent 49%),
+    radial-gradient(ellipse at 50% 65%, #315760, #1a333f 62%, #14242e);
+}
+.opening .seal-copy strong { color: var(--trail-paper); font: bold 26px var(--trail-heading); letter-spacing: 0; }
+.opening .tear-pack .seam-tab { background: var(--trail-deep); color: var(--trail-paper); }
+.tear-pack:not(.snapped)::after { background: linear-gradient(90deg, var(--pack-light) var(--split, 0%), #365763 var(--split, 0%)); }
+.opening .flip .back {
+  background: radial-gradient(ellipse, var(--pack-glow), transparent 65%),
+    repeating-conic-gradient(from 45deg, #243d49 0deg 90deg, #304e59 90deg 180deg) 0 0 / 24px 24px;
+}
+.opening .flip .back::before { border-color: #d5b485a0; }
+.opening .open-controls { bottom: 28px; gap: 12px; }
+
+.collection .filters { top: 70px; gap: 5px; }
+.tab { padding: 7px 8px; font-family: inherit; font-size: 13px; --button-fill: var(--trail-deep); }
+.tab.on { --button-fill: var(--trail-face); box-shadow: inset 0 -2px var(--trail-brass); }
+.check { font-size: 15px; }
+.deck-panel .section-title { font-size: 23px; }
+.deck-entry { background: var(--trail-deep); font-size: 14px; }
+.deck-entry:hover { background: var(--trail-face); }
+.deck-entry .cost { color: var(--trail-ink); background: var(--trail-brass); }
+.card {
+  color: var(--w);
+  background: var(--trail-deep);
+  box-shadow: 0 0 0 2px var(--trail-ink), 0 0 0 4px var(--rc),
+    0 0 0 6px var(--trail-ink), 3px 7px 0 6px #111d26a8;
+}
+.card.s-bulwark { background: linear-gradient(#34546e, #1d394b 52%); }
+.card.s-blight { background: linear-gradient(#3c584c, #223f3b 52%); }
+.card.s-ember { background: linear-gradient(#704b48, #482f33 52%); }
+.card .c-name { color: var(--trail-paper); font: bold 16px/22px var(--trail-heading); letter-spacing: 0; }
+.card .c-type { font: bold 11px 'Trebuchet MS', sans-serif; letter-spacing: .45px; }
+.card .c-text { background: #131f29cc; font-family: 'Trebuchet MS', sans-serif; font-size: 13px; line-height: 1.25; }
+.card .c-cost { background: var(--trail-brass); font: bold 22px Georgia, serif; }
+.card .badge { font-size: 13px; }
+.card .new-tag { font-size: 11px; }
+.card.unowned { filter: grayscale(.65) brightness(.7); }
+.collection .indeck {
+  top: 33px;
+  bottom: auto;
+  left: 0;
+  padding: 2px 5px;
+  color: var(--trail-paper);
+  background: #25483fe8;
+  font-size: 11px;
+}
+
+.map-legend { background: var(--trail-deep); border-top: 2px solid var(--trail-edge); font-size: 14px; }
+.floor-labels span { color: var(--G); font-family: 'Trebuchet MS', sans-serif; }
+.floor-labels .cur { color: var(--trail-paper); }
+.hand-zone { background: linear-gradient(#132b3400, #152d38ed 32%); }
+.pile, .intent, .st, .combat-hint, .incoming {
+  background: #1b3442ed;
+  box-shadow: 0 0 0 1px var(--trail-edge), 0 3px var(--trail-ink);
+}
+.intent.atk { box-shadow: 0 0 0 1px #be8274, 0 3px var(--trail-ink); }
+.pile, .energy { clip-path: var(--trail-cut); }
+.energy {
+  background: #31525b;
+  border-radius: 0;
+  border: 2px solid var(--trail-brass);
+  box-shadow: inset 0 0 0 3px var(--trail-ink);
+  color: var(--trail-paper);
+  font: bold 40px var(--trail-heading);
+}
+.energy small { font: bold 12px 'Trebuchet MS', sans-serif; }
+.pile b { color: var(--trail-paper); font: bold 28px var(--trail-heading); }
+.unit .uname { color: var(--trail-paper); }
+.hpbar > i { background: #b76660; }
+.combat-log { padding: 5px 8px; background: #132733b3; font-size: 12px; width: 250px; }
+.combat-hint { font-size: 14px; }
+.banner > div { background: var(--trail-deep); box-shadow: 0 0 0 2px var(--trail-edge), 0 5px var(--trail-ink); }
+
+.result-screen .center.panel { width: 672px; padding: 24px; }
+.result-screen .choice { max-width: 185px; background: var(--trail-deep); }
+.result-screen .reward-line { color: var(--trail-paper); font-size: 22px; }
+.guide-page ul { font-size: 16px; }
