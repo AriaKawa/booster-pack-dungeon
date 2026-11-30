@@ -3,38 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Recruit heroes, equip a party and explore an automatic dungeon arena.">
   <title>Booster Pack Dungeon</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=v6">
-  <link rel="stylesheet" href="foil.css?v=v6">
-  <link rel="stylesheet" href="open-trail.css?v=1">
+  <link rel="stylesheet" href="party.css?v=arena1">
   <link rel="preload" href="assets/open-trail/clearing.webp" as="image">
 </head>
 <body>
-  <div id="frame">
-    <div id="stage">
-      <div id="screen"></div>
-      <canvas id="fx" width="1280" height="720"></canvas>
-      <div id="floaters"></div>
-      <div id="modal-root"></div>
-      <div id="toasts"></div>
-      <div id="tip"></div>
-      <div id="flash"></div>
-      <div id="fade"></div>
-    </div>
-  </div>
+  <main id="game"></main>
+  <dialog id="dialog" aria-label="Game details"></dialog>
+  <div id="particles" aria-hidden="true"></div>
+  <div id="notices" aria-live="polite"></div>
   <noscript>Booster Pack Dungeon needs JavaScript enabled.</noscript>
-  <script src="js/data.js?v=v6"></script>
-  <script src="js/core.js?v=v6"></script>
-  <script src="js/combat.js?v=trail-audio"></script>
-  <script src="js/dungeon.js?v=v6"></script>
-  <script src="js/artdata.js?v=v6"></script>
-  <script src="js/art.js?v=v6"></script>
   <script src="js/audio.js?v=trail-audio"></script>
   <script src="js/music.js?v=trail-audio"></script>
   <script src="js/pack-tear.js?v=trail-audio"></script>
-  <script src="js/ui.js?v=trail-audio"></script>
-  <script src="js/play.js?v=trail-audio"></script>
-  <script src="js/main.js?v=trail-audio"></script>
+  <script src="js/party-data.js?v=arena1"></script>
+  <script src="js/party-core.js?v=arena1"></script>
+  <script src="js/party-battle.js?v=arena1"></script>
+  <script src="js/party-art.js?v=arena1"></script>
+  <script src="js/party-app.js?v=arena1"></script>
 </body>
 </html>

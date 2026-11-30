@@ -1,0 +1,306 @@
+// Persistence, packs, party equipment and route progression.
+(function (A) {
+  A.SAVE = 'booster-pack-dungeon-party-v1';
+  const CLASSIC = 'booster-pack-dungeon-save-v1';
+  const MAX_PARTY = 4;
+  const safeInt = (n, max=1000000) => Number.isFinite(n) ? Math.min(max, Math.max(0, Math.floor(n))) : 0;
+
+  A.rng = function (seed) {
+    return () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+  A.select = (list, random) => list[Math.floor(random() * list.length)];
+  A.shuffle = (list, random) => {
+    const mixed=[...list];
+    for(let i=mixed.length-1;i>0;i--) {
+      const j=Math.floor(random()*(i+1));
+      [mixed[i],mixed[j]]=[mixed[j],mixed[i]];
+    }
+    return mixed;
+  };
+  A.xpAt = (level) => Math.floor((level - 1) * (75 + 15 * (level - 1)));
+  A.level = (p) => {
+    let level=1;
+    while (p.xp >= A.xpAt(level+1)) level++;
+    return level;
+  };
+  A.newProfile = (settings={}) => ({
+    version:1, gold:100, xp:0, shards:0, wins:0, packed:0, cleared:0,
+    heroes:Object.fromEntries(A.STARTERS.map(id=>[id,true])),
+    gear:{g0_0:true,g5_0:true,g9_0:true},
+    equips:{wren:{Weapon:'g0_0'},flint:{Armor:'g5_0'},moss:{Charm:'g9_0'}},
+    party:A.STARTERS.slice(0,MAX_PARTY), formation:{}, plans:{},
+    packs:{vanguard:1,arcana:1,wilds:1,armory:1}, pity:{hero:0,gear:0},
+    settings:{ muted:!!settings.muted, music:settings.music!==false, quick:!!(settings.quick??settings.quickReveal), speed:[1,2,4].includes(settings.speed)?settings.speed:1 },
+    run:null, reveal:null,
+  });
+
+  A.load = function (storage=globalThis.localStorage) {
+    try {
+      const raw=JSON.parse(storage.getItem(A.SAVE)||'null');
+      if (!raw || raw.version!==1) {
+        let legacy;
+        try { legacy=JSON.parse(storage.getItem(CLASSIC)||'null'); } catch (_) {}
+        return A.newProfile(legacy?.settings);
+      }
+      const p=A.newProfile(raw.settings);
+      for (const key of ['gold','xp','shards','wins','packed','cleared']) p[key]=safeInt(raw[key]);
+      for (const [key,data] of [['heroes',A.HEROES],['gear',A.GEAR]]) {
+        p[key]=Object.fromEntries(Object.keys(data).filter(id=>raw[key]?.[id]===true).map(id=>[id,true]));
+      }
+      for (const id of A.STARTERS) p.heroes[id]=true;
+      p.party=[...new Set(Array.isArray(raw.party)?raw.party:[])].filter(id=>p.heroes[id]).slice(0,MAX_PARTY);
+      if (!p.party.length) p.party=A.STARTERS.slice(0,MAX_PARTY);
+      p.equips={};
+      for(const id of Object.keys(p.heroes)) for (const slot of A.SLOTS) {
+        const gear=raw.equips?.[id]?.[slot];
+        if (A.GEAR[gear]?.slot===slot) A.equip(p,id,gear);
+      }
+      p.formation=Object.fromEntries(Object.keys(p.heroes).filter(id=>A.deployCell(raw.formation?.[id])).map(id=>[id,raw.formation[id]]));
+      p.plans=Object.fromEntries(Object.keys(p.heroes).filter(id=>Object.hasOwn(A.PLANS,raw.plans?.[id])).map(id=>[id,raw.plans[id]]));
+      for (const id of Object.keys(A.PACKS)) p.packs[id]=safeInt(raw.packs?.[id],10000);
+      for (const type of ['hero','gear']) p.pity[type]=safeInt(raw.pity?.[type],7);
+      const r=raw.run;
+      if (r && r.rooms?.length===8 && r.floor>=0 && r.floor<=8 && A.DIFFICULTY[r.difficulty] &&
+          ['map','prepare','battle','event','reward','end'].includes(r.mode) && r.party?.length===4 &&
+          r.party.every(h=>A.HEROES[h.id] && A.PLANS[h.plan] && Array.isArray(h.gear))) p.run=r;
+      const rev=raw.reveal;
+      const catalog=rev?.kind==='hero' ? A.HEROES : A.GEAR;
+      if (A.PACKS[rev?.pack]?.kind===rev?.kind && rev?.pulls?.length===5 &&
+          rev.pulls.every(card=>catalog[card.id])) p.reveal=rev;
+      return p;
+    } catch (_) { return A.newProfile(); }
+  };
+  A.save = (profile,storage=globalThis.localStorage) => {
+    try { storage.setItem(A.SAVE,JSON.stringify(profile)); return true; } catch (_) { return false; }
+  };
+
+  const odds = [[.75,.20,.045,.005],[0,.83,.15,.02],[0,0,.90,.10]];
+  A.ODDS = odds;
+  function rarity(table,random) {
+    let roll=random();
+    for(let i=0;i<table.length-1;i++) {
+      roll-=table[i];
+      if(roll<0) return i;
+    }
+    return table.length-1;
+  }
+  A.buy = (p,id) => {
+    const pack=A.PACKS[id];
+    if (!pack || p.gold<pack.price) return false;
+    p.gold-=pack.price;
+    p.packs[id]++;
+    return true;
+  };
+  A.open = function (p,id,random=Math.random) {
+    const pack=A.PACKS[id];
+    if (!pack || !p.packs[id] || p.reveal) return null;
+    const owned=pack.kind==='hero'?p.heroes:p.gear;
+    const catalog=pack.kind==='hero'?A.HEROES:A.GEAR;
+    const pity=p.pity[pack.kind]===7;
+    const pulls=[];
+    for(let i=0;i<5;i++) {
+      const tier=rarity(odds[i===4?(pity?2:1):0],random);
+      const pool=pack.pool.filter(key=>catalog[key].rarity===tier && !pulls.some(pull=>pull.id===key));
+      const min=i===4?(pity?2:1):0;
+      const candidates=pool.length?pool:pack.pool.filter(key=>!pulls.some(pull=>pull.id===key) && catalog[key].rarity>=min);
+      const fresh=candidates.filter(key=>!owned[key]);
+      const entry=catalog[A.select(fresh.length && random()<.7?fresh:candidates,random)];
+      const newItem=!owned[entry.id], shards=newItem?0:A.RARITIES[entry.rarity].shards;
+      owned[entry.id]=true;
+      p.shards+=shards;
+      pulls.push({id:entry.id,newItem,rarity:entry.rarity,shards});
+    }
+    p.pity[pack.kind]=pulls.some(item=>item.rarity>=2)?0:p.pity[pack.kind]+1;
+    p.packs[id]--;
+    p.packed++;
+    return p.reveal={pack:id,kind:pack.kind,pity,pulls:pulls.sort((a,b)=>a.rarity-b.rarity)};
+  };
+  A.craft = (p,id,kind) => {
+    const [catalog,owned]=kind==='hero'?[A.HEROES,p.heroes]:[A.GEAR,p.gear];
+    const item=catalog[id],cost=item && A.RARITIES[item.rarity].craft;
+    if(!item || owned[id] || p.shards<cost) return false;
+    p.shards-=cost;
+    owned[id]=true;
+    return true;
+  };
+  A.equip = (p,hero,id) => {
+    const item=A.GEAR[id];
+    if (!item || !p.gear[id] || !p.heroes[hero] || (item.slot==='Weapon' && item.icon==='bow' && !['Mage','Ranger','Support'].includes(A.HEROES[hero].role))) return false;
+    for(const slots of Object.values(p.equips)) if(slots[item.slot]===id) delete slots[item.slot];
+    (p.equips[hero]??={})[item.slot]=id;
+    return true;
+  };
+  A.equipOwner = (p,id) => Object.keys(p.equips).find(hero=>Object.values(p.equips[hero]).includes(id));
+  A.stats = function (hero, gear=[]) {
+    const role=A.ROLES[hero.role];
+    const stats={hp:hero.hp,power:hero.power,range:role.reach,period:role.period,move:role.move,guard:0,heal:0,skill:0,triggers:[]};
+    for(const id of gear) {
+      const item=A.GEAR[id];
+      if(!item) continue;
+      for(const [key,n] of Object.entries(item.stats)) stats[key]+=n;
+      if(item.trigger) stats.triggers.push(item.trigger);
+    }
+    // Speed modifiers are displayed as bonuses, while the sim stores intervals in ticks.
+    stats.period=Math.max(5,role.period*2-stats.period);
+    stats.move=Math.max(2,role.move*2-stats.move);
+    return stats;
+  };
+
+  A.PLANS = {
+    hold:{name:'Hold the line',desc:'Tanks draw fire. Backliners keep their distance.'},
+    hunt:{name:'Hunt weak targets',desc:'Prioritize nearby wounded foes.'},
+    break:{name:'Break the backline',desc:'Favor enemy mages, supports and rangers.'},
+  };
+  A.DEPLOY = [[2,3],[3,5],[1,7],[1,3]];
+  A.deployCell = (cell) => Array.isArray(cell) && cell.length===2 && cell.every(Number.isInteger) && cell[0]>=1 && cell[0]<=4 && cell[1]>=1 && cell[1]<=9;
+  A.formation = (party,custom) => {
+    const used=new Set();
+    return party.map((id,i)=>{
+      const options=[custom[id],A.DEPLOY[i],...A.DEPLOY,...Array.from({length:36},(_,n)=>[1+n%4,1+Math.floor(n/4)])];
+      const position=options.find(cell=>A.deployCell(cell) && !used.has(cell.join()));
+      used.add(position.join());
+      return position;
+    });
+  };
+
+  A.ROOMS = {
+    battle:{name:'Skirmish',icon:'blade'}, elite:{name:'Elite',icon:'shield'},
+    treasure:{name:'Supply cache',icon:'chest'}, camp:{name:'Campfire',icon:'flame'},
+    event:{name:'Strange shrine',icon:'spell'}, boss:{name:'Boss',icon:'crown'},
+  };
+  const templates = [
+    ['battle','battle'], ['battle','treasure','battle'], ['event','battle','treasure'],
+    ['elite','elite'], ['camp','camp','treasure'], ['battle','event','battle'],
+    ['elite','battle','battle'], ['boss'],
+  ];
+  A.route = (seed) => {
+    const random=A.rng(seed);
+    return templates.map((types,floor)=>A.shuffle(types,random).map((type,i,layer)=>{
+      const lane=layer.length===1?1:layer.length===2?i*2:i;
+      return {id:floor+'-'+lane,floor,lane,type,layout:Math.floor(random()*6),seed:Math.floor(random()*2**32)};
+    }));
+  };
+  A.available = (run) => (run.rooms[run.floor]||[]).filter(n=>run.lane<0 || Math.abs(n.lane-run.lane)<=1 || n.type==='boss' ||
+    !(run.rooms[run.floor]||[]).some(other=>Math.abs(other.lane-run.lane)<=1));
+  A.start = (p,difficulty,seed=Math.floor(Math.random()*2**32)) => {
+    const d=A.DIFFICULTY[difficulty];
+    if(p.run || !d || (A.level(p)<d.level && p.wins<difficulty) || p.party.length!==4) return false;
+    const spots=A.formation(p.party,p.formation);
+    const party=p.party.map((id,i)=>{
+      const gear=Object.values(p.equips[id]||{});
+      return {id,gear,spot:spots[i],plan:p.plans[id]||'hold',hp:A.stats(A.HEROES[id],gear).hp};
+    });
+    p.run={seed,difficulty,rooms:A.route(seed),floor:0,lane:-1,party,mode:'map',selected:null,visits:[],gold:0,xp:0,packs:0};
+    return true;
+  };
+  A.enter = (p,id) => {
+    const r=p.run;
+    if(!r || r.mode!=='map') return false;
+    const room=A.available(r).find(node=>node.id===id);
+    if(!room) return false;
+    r.selected=room;
+    r.mode=['battle','elite','boss'].includes(room.type)?'prepare':'event';
+    return true;
+  };
+  A.runDeploy = (run,id,x,y) => {
+    if(run.mode!=='prepare' || !A.deployCell([x,y])) return false;
+    const member=run.party.find(h=>h.id===id);
+    if(!member) return false;
+    const other=run.party.find(h=>h.spot.join()===x+','+y);
+    if(other) other.spot=member.spot;
+    member.spot=[x,y];
+    return true;
+  };
+  A.encounter = function (run) {
+    const room=run.selected, i=room.floor, rng=A.rng(room.seed);
+    const all=['crawler','bonebow','guardian','emberling','warden','hound'];
+    let ids;
+    if(room.type==='boss') ids=[A.select(['queen','stag'],rng),'guardian',A.select(['bonebow','warden','emberling'],rng)];
+    else if(room.type==='elite') ids=['knight',A.select(all,rng),...(i>=5?[A.select(all,rng)]:[])];
+    else ids=Array.from({length:i<2?3:i<5?4:5},()=>A.select(i===0?all.slice(0,3):all,rng));
+    const scale=A.DIFFICULTY[run.difficulty].mult*(1+i*.036);
+    const gates=[
+      [[13,3],[12,5],[14,7],[15,2],[15,8]],
+      [[10,1],[14,4],[12,9],[14,7],[12,2]],
+      [[12,7],[10,9],[14,4],[12,2],[15,9]],
+      [[13,2],[11,9],[14,6],[11,1],[15,4]],
+      [[9,1],[13,4],[11,9],[15,8],[14,2]],
+      [[12,3],[8,9],[14,6],[12,1],[15,9]],
+    ];
+    return ids.map((id,n)=>({id,side:'enemy',uid:'e'+n,spot:gates[room.layout][n],scale}));
+  };
+  const rewardAmounts={battle:[25,30],elite:[46,46],boss:[110,100],treasure:[46,23],camp:[10,19],event:[29,24]};
+  function finishRoom(p,description) {
+    const r=p.run, room=r.selected, multiplier=A.DIFFICULTY[r.difficulty].reward;
+    const [baseGold,baseXp]=rewardAmounts[room.type];
+    const gold=Math.round((baseGold+room.floor*2)*multiplier),xp=Math.round(baseXp*multiplier);
+    const previous=A.level(p);
+    p.gold+=gold; p.xp+=xp; p.cleared++; r.gold+=gold; r.xp+=xp;
+    const packs=[];
+    if(room.type==='treasure' || room.type==='elite') packs.push(room.type==='treasure'?'armory':Object.keys(A.PACKS)[room.seed%4]);
+    if(room.type==='boss') {
+      packs.push('armory',Object.keys(A.PACKS)[room.seed%3]);
+      if(r.difficulty) packs.push('armory');
+      p.wins++;
+    }
+    if(A.level(p)>previous) packs.push(Object.keys(A.PACKS)[(A.level(p)+room.seed)%4]);
+    for(const id of packs) p.packs[id]++;
+    Object.assign(r,{floor:r.floor+1,lane:room.lane,recent:{description,gold,xp,packs,level:A.level(p)>previous},mode:room.type==='boss'?'end':'reward'});
+    r.visits.push(room.id);
+    r.packs+=packs.length;
+    if(room.type==='boss') r.won=true;
+  }
+  A.utility = (p,choice) => {
+    const r=p.run;
+    if(!r || r.mode!=='event') return false;
+    const type=r.selected.type;
+    let description;
+    if(type==='camp' && choice==='heal') {
+      for(const h of r.party) {
+        const cap=A.stats(A.HEROES[h.id],h.gear).hp;
+        h.hp=Math.min(cap,h.hp+Math.ceil(cap*.72));
+      }
+      description='Your party rested and recovered up to 72% of maximum HP.';
+    } else if(type==='camp' && choice==='train') {
+      r.trained=(r.trained||0)+1;
+      for(const h of r.party) {
+        const cap=A.stats(A.HEROES[h.id],h.gear).hp;
+        h.hp=Math.min(cap,h.hp+Math.ceil(cap*.24));
+      }
+      description='Restored up to 24% HP and gained +5 attack power for the rest of this run.';
+    } else if(type==='treasure' && choice==='open') {
+      description='The cache held an Armory pack and a purse of gold.';
+    } else if(type==='event' && ['offer','leave'].includes(choice)) {
+      if(choice==='offer') {
+        r.ward=(r.ward||0)+25;
+        description='The shrine gives each party member +25 starting Shield for the rest of this run.';
+      } else {
+        for(const h of r.party) h.hp=Math.min(A.stats(A.HEROES[h.id],h.gear).hp,h.hp+22);
+        description='You gathered herbs on the way out. Each party member recovered up to 22 HP.';
+      }
+    } else return false;
+    finishRoom(p,description);
+    return true;
+  };
+  A.begin = (p) => {
+    if(p.run?.mode!=='prepare') return false;
+    p.run.mode='battle';
+    return true;
+  };
+  A.finish = (p,roomId,result) => {
+    const r=p.run;
+    if(!r || r.mode!=='battle' || r.selected.id!==roomId) return false;
+    if(!result.won) { r.won=false; r.mode='end'; return true; }
+    for(const h of r.party) {
+      const cap=A.stats(A.HEROES[h.id],h.gear).hp;
+      h.hp=Math.min(cap,Math.max(0,result.hp[h.id]||0)+Math.ceil(cap*.26));
+    }
+    finishRoom(p,r.selected.type==='boss'?'You defeated the dungeon boss.':'Your party took the room and recovered up to 26% HP.');
+    return true;
+  };
+})(globalThis.ArenaParty ||= {});
