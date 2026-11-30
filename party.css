@@ -216,6 +216,7 @@ kbd{border:1px solid var(--rim);background:var(--ink);padding:1px 4px}
 .arena-caption h1{font-size:25px}
 .arena-caption span{color:var(--quiet);font-size:13px;text-align:right}
 .arena{width:min(100%,calc((100dvh - 164px) * 1.545));height:auto;display:block;margin:0 auto;border:1px solid #76918a;image-rendering:pixelated;background:var(--ink)}
+.arena.deployment{cursor:crosshair}
 .arena-legend,.replay-controls{margin-top:10px;display:flex;justify-content:center;align-items:center;gap:13px;flex-wrap:wrap}
 .arena-legend span{display:flex;gap:6px;align-items:center;font-size:12px}
 .arena-legend i{display:inline-block;width:13px;height:13px;border:1px solid var(--light);background:#546b74}

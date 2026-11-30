@@ -37,20 +37,17 @@
         rect(d,tint,px,py,TILE,TILE);
         d.restore();
       }
-      if(!border && !wall && !hazard) {
-        d.save();d.globalAlpha=prepare&&x<=4?.14:.38;
-        rect(d,'#182a34',px,py,TILE,1);
-        rect(d,'#182a34',px,py,1,TILE);
-        d.restore();
-      }
       if(wall) {
         rect(d,'#111e2ab8',px+2,py+14,TILE-4,11);
         A.media.tile(d,'pillar',px,py,TILE,TILE);
       }
-      if(prepare&&!border&&x<=4) {
-        rect(d,'#86b7a34a',px+1,py+1,TILE-2,TILE-2);
-        d.strokeStyle='#a5cbbc';d.lineWidth=1;d.strokeRect(px+1.5,py+1.5,TILE-3,TILE-3);
-      }
+    }
+    if(prepare) {
+      const {left,right,top,bottom}=A.DEPLOY_ZONE;
+      const x=(left+.5)*TILE,y=(top+.5)*TILE,w=(right-left)*TILE,h=(bottom-top)*TILE;
+      rect(d,'#86b7a346',x,y,w,h);
+      d.strokeStyle='#a5cbbc';d.lineWidth=1;
+      d.strokeRect(Math.floor(x)+.5,Math.floor(y)+.5,Math.round(w),Math.round(h));
     }
     for(const [x,y] of [[0,2],[0,8],[16,2],[16,8]]) {
       const cx=x*TILE+TILE/2,cy=y*TILE+TILE/2;
@@ -83,11 +80,11 @@
     if(!facing.has(canvas)) facing.set(canvas,new Map());
     const directions=facing.get(canvas);
     const sample=now.units.map(u=>{
-      const dest=next?.units.find(v=>v.uid===u.uid)||u;
+      const dest=(u.hp>0&&next?.units.find(v=>v.uid===u.uid))||u;
       const walk=u.x!==dest.x||u.y!==dest.y;
       const cx=(u.x+(dest.x-u.x)*fraction+.5)*TILE, cy=(u.y+(dest.y-u.y)*fraction+.5)*TILE;
       const nativeFacing=u.side==='enemy'?'left':'right';
-      if(dest.x!==u.x) directions.set(u.uid,dest.x>u.x?'right':'left');
+      if(Math.abs(dest.x-u.x)>.018) directions.set(u.uid,dest.x>u.x?'right':'left');
       return {...u,cx,cy,walk,nativeFacing};
     }).sort((a,b)=>a.cy-b.cy);
     const keyed=new Map(sample.map(u=>[u.uid,u]));
@@ -110,7 +107,8 @@
         rect(d,'#f5d99a',x-11,y+11,22,2);rect(d,'#f5d99a',x-11,y+7,2,5);rect(d,'#f5d99a',x+9,y+7,2,5);
       }
       if(pose.face) directions.set(u.uid,pose.face);
-      const bob=(u.walk&&!reduced.matches)?-Math.sin(fraction*Math.PI)*1.6:0;
+      const stride=(now.tick||0)+fraction;
+      const bob=(u.walk&&!reduced.matches)?-Math.abs(Math.sin(stride*.67))*1.35:0;
       unitSprite(d,u,directions.get(u.uid)||u.nativeFacing,pose,bob);
       const bar=y-(u.boss?36:25), max=u.boss?25:20;
       rect(d,'#101e2b',x-max/2-1,bar,max+2,5);

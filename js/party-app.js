@@ -101,9 +101,9 @@
     modal('How to play',`<div class="guide">
       <p><b>Recruit.</b> Open Vanguard, Arcana and Wilds packs to unlock heroes. Armory packs hold gear. A pack gives five finds with at least one Rare.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Equip one weapon, armor, and charm per hero.</p>
-      <p><b>Plan the fight.</b> Choose a room and place your heroes in the marked tiles. Each hero acts automatically once you start. Ranged attacks need a clear line around pillars. Glowing grates deal damage.</p>
+      <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the teal area. They move and fight automatically in any direction. Ranged attacks need a clear line around pillars. Glowing grates deal damage.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Pick a campfire to recover. The boss drops bonus packs. Duplicates become shards you can trade for a specific hero or item.</p>
-      <p class="quiet">Controls · click a hero then a deployment tile · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
+      <p class="quiet">Controls · click a hero then a spot in the teal area · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
     </div>`);
   }
   function hub() {
@@ -351,8 +351,8 @@
     if(!chosen) state.selected=r.party[0].id;
     set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name)}
       <div class="battle-layout"><section class="arena-section">
-        <header class="arena-caption"><h1>Deploy your party</h1><span>Select a hero, then a teal tile. Arrow keys also move the selected hero.</span></header>
-        <canvas class="arena" id="arena" tabindex="0" aria-label="Arena deployment grid" width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
+        <header class="arena-caption"><h1>Deploy your party</h1><span>Select a hero, then click a spot in the teal area. Arrow keys make small adjustments.</span></header>
+        <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena deployment area" width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
         <footer class="arena-legend"><span><i class="legend-deploy"></i> Deployment</span><span><i class="legend-wall"></i> Pillar</span><span><i class="legend-grate"></i> Hazard</span></footer>
       </section><aside class="panel battle-side"><h2>Formation</h2><div class="battle-party">${vitals(r.party,state.selected,true)}</div>
         <h3>Enemy lineup</h3><div class="foes">${names.map(e=>`<span title="${attr(A.ENEMIES[e.id].name)}">${sprite(e.id,true)}</span>`).join('')}</div>
@@ -362,7 +362,8 @@
     draw();
     canvas.addEventListener('click',e=>{
       const box=canvas.getBoundingClientRect();
-      const x=Math.floor((e.clientX-box.left)/box.width*A.W),y=Math.floor((e.clientY-box.top)/box.height*A.H);
+      const x=(e.clientX-box.left-canvas.clientLeft)/canvas.clientWidth*A.W-.5;
+      const y=(e.clientY-box.top-canvas.clientTop)/canvas.clientHeight*A.H-.5;
       if(A.runDeploy(r,state.selected,x,y)) {cue('aim');saveFormation(r);draw();}
     });
     canvas.addEventListener('keydown',e=>{
@@ -370,7 +371,7 @@
       if(!step) return;
       e.preventDefault();
       const hero=r.party.find(h=>h.id===state.selected);
-      if(A.runDeploy(r,state.selected,hero.spot[0]+step[0],hero.spot[1]+step[1])){cue('aim');saveFormation(r);draw();}
+      if(A.runDeploy(r,state.selected,hero.spot[0]+step[0]*.25,hero.spot[1]+step[1]*.25)){cue('aim');saveFormation(r);draw();}
     });
     state.previewDraw=draw;
   }

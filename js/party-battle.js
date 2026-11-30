@@ -1,7 +1,7 @@
-// Deterministic, fixed-step tile simulation for the top-down arena.
+// Deterministic, fixed-time simulation for the top-down arena.
 (function (A) {
   const W=17,H=11,TICK=.1,TIME_LIMIT=560;
-  const stepOptions=[[1,0],[-1,0],[0,1],[0,-1]];
+  const motion=A.movement;
   const traits={
     stun:'Stun',slow:'Slow',weak:'Weak',mark:'Mark',burn:'Burn',bleed:'Bleed',poison:'Poison',
     haste:'Haste',fury:'Fury',thorns:'Thorns',taunt:'Taunt',
@@ -17,19 +17,20 @@
   ];
   const hazards=[[[8,5]],[[7,6],[9,4]],[[8,5]],[[7,5],[9,5]],[[7,4],[9,6]],[[8,5],[8,6]]];
   const key=(x,y)=>y*W+x;
-  const inside=(x,y)=>x>0 && x<W-1 && y>0 && y<H-1;
-  const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+  const dist=motion.distance;
   const int=(n)=>Math.max(1,Math.round(n));
   const seconds=(ticks)=>(ticks/10).toFixed(ticks%10?1:0)+'s';
 
   A.W=W;
   A.H=H;
   A.TICK=TICK;
-  A.board=(i)=>({
-    walls:new Set(layouts[i].map(([x,y])=>key(x,y))),
+  const boards=layouts.map((walls,i)=>({
+    ...motion.makeBoard(W,H,walls,hazards[i]),
+    walls:new Set(walls.map(([x,y])=>key(x,y))),
     hazards:new Set(hazards[i].map(([x,y])=>key(x,y))),
     layout:i,
-  });
+  }));
+  A.board=i=>boards[i];
   A.tileKey=key;
   A.traits=traits;
   A.traitDetails={
@@ -37,7 +38,7 @@
     Weak:'Deals 24% less damage.',Mark:'Takes 24% more damage.',
     Burn:'Loses HP once per second.',Bleed:'Loses HP once per second.',Poison:'Loses HP once per second.',
     Haste:'Moves and attacks faster.',Fury:'Extra attack damage.',
-    Thorns:'Returns damage to attackers in adjacent tiles.',Taunt:'Nearby enemies prioritize this unit.',
+    Thorns:'Returns damage to attackers within melee range.',Taunt:'Nearby enemies prioritize this unit.',
   };
   const describe={
     hit:n=>'Deal '+n+' damage to one enemy',blast:(n,r)=>'Deal '+n+' damage within '+r+' tile'+(r===1?'':'s')+' of the target',
@@ -53,7 +54,7 @@
     poisonCloud:(n,t)=>'Poison enemies within 2 tiles of the target for '+n+' HP/s for '+seconds(t),
     burnCloud:(n,t)=>'Burn enemies within 2 tiles of the target for '+n+' HP/s for '+seconds(t),
     hasteTeam:(_,t)=>'Haste all allies for '+seconds(t),furyTeam:(n,t)=>'Give all allies +'+n+' damage for '+seconds(t),
-    fury:(n,t)=>'Gain +'+n+' damage for '+seconds(t),thorns:(n,t)=>'Reflect '+n+' adjacent damage for '+seconds(t),
+    fury:(n,t)=>'Gain +'+n+' damage for '+seconds(t),thorns:(n,t)=>'Reflect '+n+' damage within melee range for '+seconds(t),
     taunt:(_,t)=>'Taunt enemies within 5 tiles for '+seconds(t),
   };
   for (const effect of ['slow','weak','mark','stun','haste','burn','bleed','poison']) {
@@ -61,24 +62,12 @@
   }
   A.skillText=(steps)=>steps.map(([type,n,r])=>describe[type](n,r)).join('. ')+'.';
 
-  function sight(a,b,board) {
-    let x=a.x,y=a.y;
-    const dx=Math.abs(b.x-x),dy=-Math.abs(b.y-y),sx=x<b.x?1:-1,sy=y<b.y?1:-1;
-    let err=dx+dy;
-    while(x!==b.x || y!==b.y) {
-      const e2=2*err;
-      if(e2>=dy){err+=dy;x+=sx;}
-      if(e2<=dx){err+=dx;y+=sy;}
-      if(board.walls.has(key(x,y))) return false;
-    }
-    return true;
-  }
+  const sight=motion.sight;
   const inReach=(a,b,board,range=a.range)=>dist(a,b)<=range && sight(a,b,board);
   const has=(u,status,t)=>u.status[status]?.until>t;
   const bonus=(u,status,t)=>has(u,status,t)?u.status[status].n:0;
   const living=(units,side)=>units.filter(u=>u.hp>0 && (!side || u.side===side));
   const byWounds=(a,b)=>(a.hp/a.max-b.hp/b.max) || (a.hp-b.hp);
-  const tileFree=(x,y,board,used)=>inside(x,y) && !board.walls.has(key(x,y)) && !used.has(key(x,y));
 
   function pawn(meta,def) {
     const gear=meta.gear||[],stats=A.stats(def,gear);
@@ -89,7 +78,7 @@
       x:meta.spot[0],y:meta.spot[1],max,hp:meta.hp??max,power:int(stats.power*scale)+(meta.trained||0)*5,
       range:stats.range,period:stats.period,move:stats.move,guard:stats.guard,heal:stats.heal,skill:stats.skill,scale,
       triggers:stats.triggers,status:{},shield:stats.triggers.filter(g=>g==='oath').length*36+(meta.ward||0),
-      attackAt:0,moveAt:0,castAt:Math.round(def.charge*.68),attacks:0,phased:false,
+      attackAt:0,path:null,castAt:Math.round(def.charge*.68),attacks:0,phased:false,
     };
   }
 
@@ -106,30 +95,6 @@
     }));
   }
   A.preview=(run)=>snapshot(lineup(run));
-
-  // Find the first step toward an unoccupied tile in attack range. When all
-  // firing positions are occupied, take a shorter approach and try again.
-  function pathStep(unit,target,board,used) {
-    const here=key(unit.x,unit.y), seen=new Set([here]), queue=[{x:unit.x,y:unit.y,first:null}];
-    let best=null,bestDist=dist(unit,target);
-    for(let i=0;i<queue.length;i++) {
-      const tile=queue[i];
-      if(tile.first) {
-        if(inReach(tile,target,board,unit.range)) return tile.first;
-        const d=dist(tile,target);
-        if(d<bestDist){bestDist=d;best=tile.first;}
-      }
-      const moves=stepOptions.map(([dx,dy])=>({x:tile.x+dx,y:tile.y+dy}));
-      moves.sort((a,b)=>Number(board.hazards.has(key(a.x,a.y)))-Number(board.hazards.has(key(b.x,b.y))));
-      for(const pos of moves) {
-        const value=key(pos.x,pos.y);
-        if(seen.has(value) || !tileFree(pos.x,pos.y,board,used)) continue;
-        seen.add(value);
-        queue.push({...pos,first:tile.first||pos});
-      }
-    }
-    return best;
-  }
 
   const front=['Tank','Fighter'];
   function targetFor(u,foes,board,t) {
@@ -160,13 +125,13 @@
 
   A.simulate=function (run) {
     const board=A.board(run.selected.layout), random=A.rng(run.selected.seed), units=lineup(run);
-    const frames=[{units:snapshot(units),events:[]}];
+    const frames=[{tick:0,units:snapshot(units),events:[]}];
     let t=0,events=[];
     const emit=(type,extra)=>events.push({type,...extra});
     const allies=(u)=>living(units,u.side);
     const foes=(u)=>living(units,u.side==='party'?'enemy':'party');
-    const place=(u,x,y)=>{u.x=x;u.y=y;};
-    const occupied=(u)=>new Set(living(units).filter(v=>v!==u).map(v=>key(v.x,v.y)));
+    const place=(u,p)=>{if(p){u.x=p.x;u.y=p.y;}};
+    const blockers=u=>living(units).filter(v=>v!==u);
     function shield(u,n) {
       u.shield+=n;
       emit('block',{to:u.uid,n});
@@ -198,21 +163,16 @@
       if(!b.hp) emit('death',{from:a?.uid,to:b.uid,kind});
       return loss;
     }
-    const adj=(u,side)=>living(units,side).filter(v=>dist(u,v)<=2);
-    function relocate(u,other,n,toward) {
-      const used=occupied(u);
-      for(let i=0;i<n;i++) {
-        const next=stepOptions.map(([x,y])=>({x:u.x+x,y:u.y+y})).filter(pos=>tileFree(pos.x,pos.y,board,used) && (toward?dist(pos,other)<dist(u,other):dist(pos,other)>dist(u,other)));
-        if(!next.length) break;
-        place(u,next[0].x,next[0].y);
-      }
+    function relocate(u,other,distance,toward) {
+      if(u.hp<=0) return;
+      place(u,motion.displace(u,other,distance,toward,board,blockers(u)));
+      u.path=null;
     }
     function summon(u,n) {
       if(units.some(v=>v.owner===u.uid && v.hp>0)) return;
-      const used=occupied(null);
-      const spot=stepOptions.map(([dx,dy])=>[u.x+dx,u.y+dy]).find(([x,y])=>tileFree(x,y,board,used));
+      const spot=motion.spawnNear(u,board,blockers(null));
       if(!spot) return;
-      const meta={id:u.id,uid:u.uid+'s'+t,side:u.side,spot,plan:'hunt'};
+      const meta={id:u.id,uid:u.uid+'s'+t,side:u.side,spot:[spot.x,spot.y],plan:'hunt'};
       const proxy={...u.def,role:'Fighter',hp:n,power:Math.ceil(u.power*.52),steps:[],charge:9999,boss:null};
       const unit=pawn(meta,proxy);
       unit.owner=u.uid;unit.echo=true;units.push(unit);
@@ -266,11 +226,9 @@
           case 'revive': {
             const dead=units.find(a=>!a.echo && a.side===u.side && !a.hp);
             if(!dead) break;
-            const taken=occupied(dead);
-            const pick=[[u.x,u.y],...stepOptions.map(([x,y])=>[u.x+x,u.y+y]),[dead.x,dead.y]]
-              .find(([x,y])=>tileFree(x,y,board,taken));
+            const pick=motion.spawnNear(u,board,blockers(dead),dead);
             if(!pick) break;
-            place(dead,...pick);dead.hp=Math.min(dead.max,amount(n));dead.status={};dead.shield=0;
+            place(dead,pick);dead.hp=Math.min(dead.max,amount(n));dead.status={};dead.shield=0;dead.path=null;
             emit('heal',{to:dead.uid,n:dead.hp});
             break;
           }
@@ -308,7 +266,7 @@
         for(const id of ['burn','poison','bleed']) if(has(u,id,t)) hit(null,u,bonus(u,id,t),id);
         if(t>=490) hit(null,u,Math.ceil(u.max*.12),'hazard');
       }
-      if(t%7===0 && board.hazards.has(key(u.x,u.y))) hit(null,u,6,'hazard');
+      if(t%7===0 && board.hazards.has(key(Math.round(u.x),Math.round(u.y)))) hit(null,u,6,'hazard');
       if(t%50===0 && u.triggers.includes('renew')) heal(u,14*u.triggers.filter(g=>g==='renew').length);
       if(!u.hp || has(u,'stun',t)) return;
       const targets=foes(u);
@@ -334,27 +292,22 @@
         basic(u,target);
         return;
       }
-      if(t<u.moveAt) return;
-      const used=occupied(u);
+      const bodies=blockers(u),speed=1/(u.move*interval);
       if(canHit) {
-        if(!front.includes(u.role) && u.plan==='hold' && adj(u,target.side).length) {
-          const step=stepOptions.map(([dx,dy])=>({x:u.x+dx,y:u.y+dy}))
-            .find(pos=>tileFree(pos.x,pos.y,board,used) && !board.hazards.has(key(pos.x,pos.y)) &&
-              dist(pos,target)>dist(u,target) && inReach(pos,target,board,u.range));
-          if(step){place(u,step.x,step.y);u.moveAt=t+int(u.move*interval);}
-        }
+        u.path=null;
+        if(front.includes(u.role) || u.plan!=='hold') return;
+        const threat=targets.reduce((best,e)=>dist(u,e)<dist(u,best)?e:best);
+        if(dist(u,threat)<1.8) place(u,motion.retreat(u,threat,target,speed,board,bodies));
         return;
       }
-      const step=pathStep(u,target,board,used);
-      if(step) place(u,step.x,step.y);
-      u.moveAt=t+int(u.move*interval);
+      place(u,motion.approach(u,target,speed,board,bodies));
     }
     for(t=1;t<=TIME_LIMIT;t++) {
       events=[];
       const alive=living(units);
       // Alternate action order to avoid a permanent side advantage on tied ticks.
       for(const unit of t%2?alive:alive.reverse()) if(unit.hp>0) act(unit);
-      frames.push({units:snapshot(units),events});
+      frames.push({tick:t,units:snapshot(units),events});
       if(!living(units,'party').some(u=>!u.echo) || !living(units,'enemy').some(u=>!u.echo)) break;
     }
     const won=living(units,'party').some(u=>!u.echo) && !living(units,'enemy').some(u=>!u.echo);

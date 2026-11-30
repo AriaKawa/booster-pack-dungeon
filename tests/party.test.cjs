@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'core', 'battle']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'core', 'movement', 'battle']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -83,16 +83,71 @@ function startBattle(seed,difficulty=0,p=A.newProfile()) {
   assert(A.begin(p));
   return p;
 }
-test('arena moves on both axes, keeps actors out of walls, and replays deterministically', () => {
-  const p=startBattle(1),r=p.run,record=A.simulate(r),board=A.board(r.selected.layout);
-  assert.deepEqual(record,A.simulate(r));
-  assert(record.frames.some(f=>f.events.some(e=>e.type==='attack')));
-  assert(record.frames.some(f=>f.units.some(u=>u.side==='party' && u.y!==record.frames[0].units.find(b=>b.uid===u.uid)?.y)));
-  for(const {units} of record.frames) {
-    const occupied=units.filter(u=>u.hp>0).map(u=>A.tileKey(u.x,u.y));
-    assert.equal(occupied.length,new Set(occupied).size);
-    assert(occupied.every(key=>!board.walls.has(key)));
+test('navigation travels off-axis, avoids obstacles and remains deterministic', () => {
+  const M=A.movement, board=M.makeBoard(A.W,A.H,[[8,5]],[[5,7]]);
+  const at=(x,y)=>({x,y});
+  const archer={...at(2,2),range:3}, far={...at(11.2,4.7),uid:'target'};
+  const free=M.approach(archer,far,.3,board,[far]);
+  assert(free && free.x>archer.x && free.y>archer.y);
+  assert(Math.abs((free.y-archer.y)/(free.x-archer.x)-2.7/9.2)<1e-5);
+  const swordsman={...at(5,5),range:1}, foe={...at(11,5),uid:'foe'};
+  assert(!M.sight(swordsman,foe,board));
+  assert(M.sight(at(5,4.4),at(11,4.4),board));
+  assert(!M.clear(at(5,4.4),at(11,4.4),board,[]));
+  const end=M.displace(swordsman,foe,5,true,board,[foe]);
+  assert(end.x>7 && end.x<7.22);
+  const blocker=at(6,5);
+  const stopped=M.displace(swordsman,foe,5,true,board,[blocker,foe]);
+  assert(stopped.x<5.35);
+  for(let i=0;i<34 && M.distance(swordsman,foe)>1;i++) {
+    const next=M.approach(swordsman,foe,.32,board,[foe]);
+    assert(next && M.clear(swordsman,next,board,[foe]));
+    Object.assign(swordsman,next);
   }
+  assert(M.distance(swordsman,foe)<=1);
+  const p=startBattle(1),record=A.simulate(p.run);
+  assert.deepEqual(record,A.simulate(p.run));
+  const layouts=new Set();
+  let diagonals=0;
+  for(let seed=1;seed<=30 && layouts.size<6;seed++) {
+    const run=startBattle(seed).run;
+    if(layouts.has(run.selected.layout)) continue;
+    layouts.add(run.selected.layout);
+    const terrain=A.board(run.selected.layout), replay=A.simulate(run);
+    assert(replay.frames.some(f=>f.events.some(e=>e.type==='attack')));
+    for(const [i,{units}] of replay.frames.entries()) {
+      const living=units.filter(u=>u.hp>0);
+      for(const u of living) {
+        assert(M.spotFree(u,terrain,living.filter(v=>v!==u)));
+        const last=replay.frames[i-1]?.units.find(v=>v.uid===u.uid);
+        if(last && Math.abs(last.x-u.x)>.01 && Math.abs(last.y-u.y)>.01) diagonals++;
+      }
+    }
+  }
+  assert.equal(layouts.size,6);
+  assert(diagonals>100);
+});
+
+test('free deployment is saved and existing integer positions stay valid', () => {
+  const p=A.newProfile();
+  p.formation.flint=[4,3];
+  A.start(p,0,4);
+  A.enter(p,A.available(p.run)[0].id);
+  const tank=p.run.party[0], fighter=p.run.party[1];
+  assert.deepEqual(tank.spot,[4,3]);
+  assert(!A.runDeploy(p.run,tank.id,4.21,3));
+  assert(A.runDeploy(p.run,tank.id,3.28,4.2));
+  assert(!A.runDeploy(p.run,tank.id,3.35,4.65));
+  const prior=tank.spot, other=fighter.spot;
+  assert(A.runDeploy(p.run,tank.id,...other));
+  assert.deepEqual(tank.spot,other);
+  assert.deepEqual(fighter.spot,prior);
+  p.formation[fighter.id]=fighter.spot;
+  const db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  A.save(p,driver);
+  const reloaded=A.load(driver);
+  assert.deepEqual(reloaded.run.party.map(u=>u.spot),p.run.party.map(u=>u.spot));
+  assert.deepEqual(reloaded.formation[fighter.id],prior);
 });
 
 test('all 50 hero kits execute in the sim', () => {

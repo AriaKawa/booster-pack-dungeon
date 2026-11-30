@@ -60,14 +60,19 @@
         const gear=raw.equips?.[id]?.[slot];
         if (A.GEAR[gear]?.slot===slot) A.equip(p,id,gear);
       }
-      p.formation=Object.fromEntries(Object.keys(p.heroes).filter(id=>A.deployCell(raw.formation?.[id])).map(id=>[id,raw.formation[id]]));
+      p.formation=Object.fromEntries(Object.keys(p.heroes).filter(id=>A.deployPoint(raw.formation?.[id])).map(id=>[id,raw.formation[id]]));
       p.plans=Object.fromEntries(Object.keys(p.heroes).filter(id=>Object.hasOwn(A.PLANS,raw.plans?.[id])).map(id=>[id,raw.plans[id]]));
       for (const id of Object.keys(A.PACKS)) p.packs[id]=safeInt(raw.packs?.[id],10000);
       for (const type of ['hero','gear']) p.pity[type]=safeInt(raw.pity?.[type],7);
       const r=raw.run;
       if (r && r.rooms?.length===8 && r.floor>=0 && r.floor<=8 && A.DIFFICULTY[r.difficulty] &&
           ['map','prepare','battle','event','reward','end'].includes(r.mode) && r.party?.length===4 &&
-          r.party.every(h=>A.HEROES[h.id] && A.PLANS[h.plan] && Array.isArray(h.gear))) p.run=r;
+          r.party.every(h=>A.HEROES[h.id] && A.PLANS[h.plan] && Array.isArray(h.gear))) {
+        const stored=Object.fromEntries(r.party.map(h=>[h.id,h.spot]));
+        const spots=A.formation(r.party.map(h=>h.id),stored);
+        r.party.forEach((h,i)=>{h.spot=spots[i];});
+        p.run=r;
+      }
       const rev=raw.reveal;
       const catalog=rev?.kind==='hero' ? A.HEROES : A.GEAR;
       if (A.PACKS[rev?.pack]?.kind===rev?.kind && rev?.pulls?.length===5 &&
@@ -157,13 +162,19 @@
     break:{name:'Break the backline',desc:'Favor enemy mages, supports and rangers.'},
   };
   A.DEPLOY = [[2,3],[3,5],[1,7],[1,3]];
-  A.deployCell = (cell) => Array.isArray(cell) && cell.length===2 && cell.every(Number.isInteger) && cell[0]>=1 && cell[0]<=4 && cell[1]>=1 && cell[1]<=9;
+  A.DEPLOY_ZONE = {left:.8,right:4.2,top:.8,bottom:9.2};
+  A.deployPoint = point => {
+    if(!Array.isArray(point) || point.length!==2 || !point.every(Number.isFinite)) return false;
+    const [x,y]=point,{left,right,top,bottom}=A.DEPLOY_ZONE;
+    return x>=left && x<=right && y>=top && y<=bottom;
+  };
+  const formationDistance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
   A.formation = (party,custom) => {
-    const used=new Set();
+    const used=[];
     return party.map((id,i)=>{
       const options=[custom[id],A.DEPLOY[i],...A.DEPLOY,...Array.from({length:36},(_,n)=>[1+n%4,1+Math.floor(n/4)])];
-      const position=options.find(cell=>A.deployCell(cell) && !used.has(cell.join()));
-      used.add(position.join());
+      const position=options.find(p=>A.deployPoint(p) && used.every(other=>formationDistance(other,p)>=.72));
+      used.push(position);
       return position;
     });
   };
@@ -208,12 +219,16 @@
     return true;
   };
   A.runDeploy = (run,id,x,y) => {
-    if(run.mode!=='prepare' || !A.deployCell([x,y])) return false;
+    if(run.mode!=='prepare' || !A.deployPoint([x,y])) return false;
     const member=run.party.find(h=>h.id===id);
-    if(!member) return false;
-    const other=run.party.find(h=>h.spot.join()===x+','+y);
-    if(other) other.spot=member.spot;
-    member.spot=[x,y];
+    const point=[x,y].map(n=>Math.round(n*100)/100);
+    if(!member || formationDistance(member.spot,point)<.005) return false;
+    const nearby=run.party.filter(h=>h!==member && formationDistance(h.spot,point)<.72);
+    if(nearby.length>1 || (nearby.length && formationDistance(nearby[0].spot,point)>.35)) return false;
+    if(nearby.length) {
+      const other=nearby[0];
+      [member.spot,other.spot]=[other.spot,member.spot];
+    } else member.spot=point;
     return true;
   };
   A.encounter = function (run) {
