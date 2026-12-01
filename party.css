@@ -504,3 +504,46 @@ kbd{border:1px solid var(--rim);background:var(--ink);padding:1px 4px}
   .manage-party,.manage-advance{grid-column:1}
   .manage-advance{justify-self:end;min-height:30px}
 }
+
+/* Party info card, team synergies, battle report and relic offers. */
+.party-workbench{width:min(660px,94%);grid-template-columns:auto minmax(0,1fr);align-items:center;gap:22px;justify-items:stretch}
+.party-figure{display:grid;justify-items:center;gap:13px}
+.hero-card{border:1px solid #4d6670;border-left:3px solid var(--rarity);border-radius:6px;background:#111c25e6;padding:12px 15px;text-align:left}
+.hero-card h2{font:400 30px/1 'Vault Small',sans-serif;color:#eee2bf}
+.hero-card h3{font:400 21px/1 'Vault Small',sans-serif;color:#e4cb86;margin:10px 0 2px}
+.hero-card h3 small,.hero-card-tags small{font:12px 'Segoe UI',sans-serif;color:var(--quiet)}
+.hero-card p{margin:4px 0;font-size:13px}
+.hero-card-tags .rarity-name{color:var(--rarity)}
+.hero-card-skill{color:#d9e4df}
+.points-ready{color:#f2d28c}
+.synergies{position:absolute;left:50%;bottom:8px;translate:-50% 0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:min(680px,96%)}
+.synergies.compact{position:static;translate:none;width:auto;justify-content:flex-start}
+.synergy{display:inline-flex;align-items:center;gap:5px;padding:4px 8px 4px 5px;border:1px solid #3b4c55;border-radius:4px;
+  background:#121b23;color:#7f9297;font:15px/1 'Vault Small',sans-serif;opacity:.72;cursor:help}
+.synergy .icon{width:18px;height:18px;filter:grayscale(1)}
+.synergy.on{opacity:1;color:#f2deb0;border-color:#b99b5c;background:#2a2619}
+.synergy.on .icon{filter:none}
+.synergy-none{font-size:12px;margin:2px 0}
+.foes .foe{padding:0;border:1px solid #79565f;border-radius:4px;background:#2b222d;cursor:pointer}
+.foes .foe:hover,.foes .foe:focus-visible{border-color:#e7a7a0;background:#40303b}
+.battle-report{width:min(560px,100%);border-collapse:collapse;font-size:13px;margin:4px 0}
+.battle-report th,.battle-report td{padding:3px 6px;border-bottom:1px solid #2f4049;text-align:right}
+.battle-report thead th{font:400 15px/1 'Vault Small',sans-serif;color:#9fb2b6;text-align:right}
+.battle-report thead th:first-child,.battle-report tbody th{text-align:left}
+.battle-report tbody th{display:flex;align-items:center;gap:7px;font-weight:400;color:#e2dccb}
+.battle-report .sprite{width:26px;height:26px}
+.battle-report em{font-style:normal;font:13px/1 'Vault Small',sans-serif;padding:1px 4px;border-radius:3px;background:#4a3d1e;color:#f2d28c}
+.battle-report em.down{background:#46262a;color:#f0a899}
+.battle-report tr.mvp td{color:#f2d28c}
+.relic-offer-title{font:400 27px/1 'Vault Small',sans-serif;color:#eddfbc;margin-top:6px}
+.relic-offer{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;width:100%}
+.relic-offer .choice{display:grid;justify-items:center;text-align:center}
+.relic-offer .choice .icon{width:30px;height:30px}
+.relic-workbench{width:min(540px,94%)}
+.relic-grid{grid-template-columns:repeat(5,1fr)}
+button:disabled.button{opacity:.5}
+@media(max-width:780px){
+  .party-workbench{position:static;translate:none;margin:8px auto 0;grid-template-columns:minmax(0,1fr);justify-items:center;gap:10px}
+  .hero-card{width:100%}
+  .synergies{position:static;translate:none;margin:8px auto 0}
+}

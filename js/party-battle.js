@@ -42,7 +42,7 @@
     healTeam:(n,r)=>'Heal allies within '+paces(r)+' for '+n+' HP',
     shield:n=>'Gain '+n+' Shield',shieldTeam:(n,r)=>'Give allies within '+paces(r)+' '+n+' Shield',
     guardWeak:n=>'Give the most wounded ally '+n+' Shield',cleanse:(_,r)=>'Cleanse allies within '+paces(r),
-    summon:n=>'Summon an echo with '+n+' HP',revive:n=>'Revive one fallen ally with '+n+' HP',
+    summon:n=>'Summon an echo with '+Math.round(n*A.VITALITY)+' HP',revive:n=>'Revive one fallen ally with '+n+' HP',
     dash:()=>'Dash next to the target',pull:(_,r)=>'Pull the target up to '+paces(r),push:(_,r)=>'Push the target up to '+paces(r),
     weakTarget:()=>'Seek the most wounded target',farTarget:()=>'Seek the farthest visible enemy',
     poisonCloud:(n,t)=>'Poison enemies within 2 paces of the target for '+n+' HP/s for '+seconds(t),
@@ -64,7 +64,7 @@
   const byWounds=(a,b)=>(a.hp/a.max-b.hp/b.max) || (a.hp-b.hp);
 
   function pawn(meta,def) {
-    const gear=meta.gear||[],talents=meta.talents||[],stats=A.stats(def,gear,talents,meta.relic);
+    const gear=meta.gear||[],talents=meta.talents||[],stats=A.stats(def,gear,talents,meta.relic,meta.bonus);
     const learned=A.skillBuild(def,talents);
     if(talents.length) def={...def,...learned};
     const scale=meta.scale||1;
@@ -79,8 +79,10 @@
   }
 
   function lineup(run) {
+    const ids=run.party.map(member=>member.id);
     return [
-      ...run.party.map((member,i)=>pawn({...member,uid:'p'+i,side:'party',relic:run.relic,ward:run.ward,trained:run.trained},A.HEROES[member.id])),
+      ...run.party.map((member,i)=>pawn({...member,uid:'p'+i,side:'party',relic:run.relic,ward:run.ward,trained:run.trained,
+        bonus:A.synergyStats(ids,A.HEROES[member.id].role)},A.HEROES[member.id])),
       ...A.encounter(run).map(meta=>pawn(meta,A.ENEMIES[meta.id])),
     ];
   }
@@ -119,6 +121,24 @@
     return heals?hurt:dist(u,target)<=5;
   }
 
+  // Per-hero totals for the post-battle report. Echo damage counts for the hero that summoned it.
+  A.battleReport=(record,run)=>{
+    const owner=uid=>typeof uid==='string'&&uid.startsWith('p')?uid.split('s')[0]:null;
+    const rows=run.party.map((member,i)=>({id:member.id,uid:'p'+i,dealt:0,taken:0,support:0,kills:0,fell:false}));
+    const row=uid=>rows.find(r=>r.uid===owner(uid));
+    for(const frame of record.frames) for(const e of frame.events) {
+      if(e.type==='hit') {
+        const from=row(e.from);if(from&&e.to?.[0]==='e') from.dealt+=e.n;
+        const to=rows.find(r=>r.uid===e.to);if(to) to.taken+=e.n+(e.blocked||0);
+      } else if((e.type==='heal'||e.type==='block') && e.from) {
+        const from=row(e.from);if(from&&e.to?.[0]==='p') from.support+=e.n;
+      } else if(e.type==='death') {
+        const from=row(e.from);if(from&&e.to?.[0]==='e'&&!e.to.includes('s')) from.kills++;
+        const to=rows.find(r=>r.uid===e.to);if(to) to.fell=true;
+      }
+    }
+    return rows.map(({uid,...rest})=>rest);
+  };
   A.simulate=function (run) {
     const board=A.board(run.selected.layout), random=A.rng(run.selected.seed), units=lineup(run);
     const frames=[{tick:0,units:snapshot(units),events:[]}];
@@ -158,16 +178,16 @@
       return u;
     }
     const blockers=u=>living(units).filter(v=>v!==u);
-    function shield(u,n) {
+    function shield(u,n,source) {
       u.shield+=n;
-      emit('block',{to:u.uid,n});
+      emit('block',{from:source?.uid,to:u.uid,n});
     }
-    function heal(u,n) {
+    function heal(u,n,source) {
       if(u.hp<=0) return;
       const amount=Math.min(u.max-u.hp,n);
       if(amount>0) {
         u.hp+=amount;
-        emit('heal',{to:u.uid,n:amount});
+        emit('heal',{from:source?.uid,to:u.uid,n:amount});
       }
     }
     function status(u,id,n,dur) {
@@ -233,12 +253,12 @@
             queue.forEach((e,i)=>hit(u,e,int(amount(n)*.77**i),'skill'));
             break;
           }
-          case 'heal': heal(weakest(u),amount(n)+u.heal); break;
-          case 'healSelf': heal(u,amount(n)+u.heal); break;
-          case 'healTeam': around(u,r,u.side).forEach(a=>heal(a,amount(n)+u.heal)); break;
-          case 'shield': shield(u,amount(n)); break;
-          case 'shieldTeam': around(u,r,u.side).forEach(a=>shield(a,amount(n))); break;
-          case 'guardWeak': shield(weakest(u),amount(n)); break;
+          case 'heal': heal(weakest(u),amount(n)+u.heal,u); break;
+          case 'healSelf': heal(u,amount(n)+u.heal,u); break;
+          case 'healTeam': around(u,r,u.side).forEach(a=>heal(a,amount(n)+u.heal,u)); break;
+          case 'shield': shield(u,amount(n),u); break;
+          case 'shieldTeam': around(u,r,u.side).forEach(a=>shield(a,amount(n),u)); break;
+          case 'guardWeak': shield(weakest(u),amount(n),u); break;
           case 'cleanse': around(u,r,u.side).forEach(a=>hindrances.forEach(x=>delete a.status[x])); break;
           case 'revive': {
             const dead=units.find(a=>!a.echo && a.side===u.side && !a.hp);
@@ -246,7 +266,7 @@
             const pick=motion.spawnNear(u,board,blockers(dead),dead);
             if(!pick) break;
             place(dead,pick);dead.hp=Math.min(dead.max,amount(n));dead.status={};dead.shield=0;dead.path=null;
-            emit('heal',{to:dead.uid,n:dead.hp});
+            emit('heal',{from:u.uid,to:dead.uid,n:dead.hp});
             break;
           }
           case 'dash': if(sight(u,target,board)) relocate(u,target,4,true,'dash'); break;
@@ -273,7 +293,7 @@
         if(trigger('frost')) status(target,'slow',0,23);
         if(trigger('echo')) hit(u,target,12*trigger('echo'),'skill');
       }
-      if(trigger('leech') && damage) heal(u,int(damage*.2*trigger('leech')));
+      if(trigger('leech') && damage) heal(u,int(damage*.2*trigger('leech')),u);
       const thorn=bonus(target,'thorns',t)+4*target.triggers.filter(x=>x==='thorn').length;
       if(thorn && dist(u,target)<=1) hit(target,u,thorn,'thorns');
     }
@@ -293,7 +313,7 @@
         if(t>=490) hit(null,u,Math.ceil(u.max*.12),'hazard');
       }
       if(t%7===0 && board.hazards.has(key(Math.round(u.x),Math.round(u.y)))) hit(null,u,6,'hazard');
-      if(t%50===0 && u.triggers.includes('renew')) heal(u,14*u.triggers.filter(g=>g==='renew').length);
+      if(t%50===0 && u.triggers.includes('renew')) heal(u,14*u.triggers.filter(g=>g==='renew').length,u);
       if(!u.hp || has(u,'stun',t)) return;
       const targets=foes(u);
       if(!targets.length) return;

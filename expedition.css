@@ -498,3 +498,7 @@
   .reveal-stage .page-heading {margin:3px auto 10px}
   .reveal-actions {margin-top:14px}
 }
+.dungeon-page .result.detailed {margin-top:clamp(12px,3vh,30px);gap:9px;padding-top:18px}
+.dungeon-page .result.detailed .large-icon {display:none}
+.dungeon-page .result.detailed h1 {font-size:clamp(36px,4.5vw,48px)}
+.dungeon-page .relic-offer .choice {flex:1 1 160px;min-height:0;padding:9px}

@@ -126,9 +126,9 @@
       if(!reduced)sparks(d,x,y,skill?size*.72:17,p.color,after/5.4,skill?9:5);
     }
   }
-  function pointEffect(d,e,age,from,to,reduced) {
+  function pointEffect(d,e,age,from,to,reduced,slot=0) {
     if(!to)return;
-    const x=to.cx,y=to.cy-7;
+    const x=to.cx;let y=to.cy-7;
     const time=age-(['hit','death'].includes(e.type)?impactDelay(e,from):0);
     if(time<0)return;
     const kind={
@@ -145,10 +145,12 @@
       if(!reduced && ['hit','death','phase','heal'].includes(e.type))
         sparks(d,x,y,e.type==='phase'?47:25,color,time/7,e.type==='phase'?15:7,1.2);
     }
-    if(e.n||e.blocked) {
+    // Numbers on the same unit stack in rows instead of overlapping; past three rows they are left out.
+    if((e.n||e.blocked) && slot<3) {
       const label=e.type==='hit'?(e.n?'-'+e.n:'Guard'):e.type==='heal'?'+'+e.n:e.type==='block'?'+'+e.n:'';
       if(!label)return;
-      const ch=e.type==='hit'&&e.n>=55?10:8,shift=e.type==='block'?-10:e.type==='heal'?7:0;
+      const ch=e.type==='hit'&&e.n>=55?10:8,shift=(e.type==='block'?-10:e.type==='heal'?7:0)+(slot%2?5:slot?-5:0);
+      y-=slot*9;
       const tint=e.type==='hit'?(e.n?'#ffbc98':'#a7def2'):kind==='heal'?'#d9f0ad':'#b4e1ef';
       d.save();d.globalAlpha=limit(1-(time-5)/5);
       d.font='bold '+ch+'px monospace';d.textAlign='center';
@@ -185,10 +187,18 @@
       return result;
     },
     draw(d,records,reduced) {
+      // Newest number on a unit sits lowest; older ones stack above it and the oldest drop out first.
+      const rows=new Map(),slots=new Map();
+      for(let i=records.length-1;i>=0;i--) {
+        const e=records[i].event;
+        if(!(e.n||e.blocked) || !['hit','heal','block'].includes(e.type) || records[i].age>=10) continue;
+        const slot=rows.get(e.to)||0;
+        rows.set(e.to,slot+1);slots.set(records[i],slot);
+      }
       for(const item of records) {
         const e=item.event,a=item.age;
-        if(e.type==='attack'||e.type==='skill')attack(d,e,a,item.from,item.to,reduced);
-        else pointEffect(d,e,a,item.from,item.to||item.from,reduced);
+        if(e.type==='attack'||e.type==='skill') {attack(d,e,a,item.from,item.to,reduced);continue;}
+        pointEffect(d,e,a,item.from,item.to||item.from,reduced,slots.get(item)||0);
       }
     }
   };

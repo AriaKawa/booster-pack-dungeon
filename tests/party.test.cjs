@@ -464,8 +464,19 @@ test('one relic affects every hero, survives a reload, and new ones drop after e
   assert(A.finish(p,room.id,won));
   A.ELITE_RELIC=eliteOdds;
   assert(!A.finish(p,room.id,won));
-  const drop=p.run.recent.relic;
-  assert(drop && drop!=='wayfarer' && drop!=='hearth' && p.relics[drop]);
+  const options=p.run.recent.relicOptions;
+  assert.equal(options.length,3);
+  assert(options.every(id=>!p.relics[id]));
+  assert(!A.chooseRelic(p,'wayfarer'));
+  const drop=options[1];
+  const db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  A.save(p,driver);
+  assert.deepEqual(A.load(driver).run.recent.relicOptions,options);
+  assert(A.chooseRelic(p,drop));
+  assert(!A.chooseRelic(p,options[0]));
+  assert(!A.relicPending(p));
+  assert(drop!=='wayfarer' && drop!=='hearth' && p.relics[drop] && !p.relics[options[0]]);
+  assert.equal(p.run.recent.relic,drop);
   assert.deepEqual(p.run.relicDrops,[drop]);
   const loaded=A.load({getItem:()=>JSON.stringify(p)});
   assert.equal(loaded.relic,'hearth');
@@ -575,4 +586,39 @@ test('corrupt saved routes are dropped or reset instead of crashing the game', (
   assert.equal(A.load(store(badLayout)).run,null);
   const reward=copy();reward.run.mode='reward';delete reward.run.recent;
   assert.equal(A.load(store(reward)).run.mode,'map');
+});
+
+test('team synergies follow party roles and reach the battle', () => {
+  assert.deepEqual(A.activeSynergies(['flint','wren','reed','moss']),['company']);
+  assert.deepEqual(A.activeSynergies(['flint','briar','reed','moss']).sort(),['Tank']);
+  assert.deepEqual(A.activeSynergies(['wren','boar','reed','cinder']),['Fighter']);
+  assert.deepEqual(A.synergyStats(['wren','boar','reed','cinder'],'Ranger'),{});
+  assert.deepEqual(A.synergyStats(['wren','boar','reed','cinder'],'Fighter'),A.SYNERGIES.Fighter.stats);
+  const p=A.newProfile();
+  p.heroes.briar=true;
+  assert(A.assignParty(p,1,'briar'));
+  assert(A.start(p,0,2));
+  assert(A.enter(p,A.available(p.run)[0].id));
+  const units=A.preview(p.run).filter(u=>u.side==='party');
+  assert(units.every(u=>u.shield>=A.SYNERGIES.Tank.stats.opening));
+});
+
+test('shards study a hero for XP, and battle reports total each hero', () => {
+  const p=A.newProfile();
+  assert(!A.study(p,'flint'));
+  p.shards=A.STUDY.cost*2;
+  assert(A.study(p,'flint'));
+  assert.equal(A.heroProgress(p,'flint').xp,A.STUDY.xp);
+  assert.equal(p.shards,A.STUDY.cost);
+  assert(!A.study(p,'cairn'));
+  p.heroGrowth.flint.xp=A.heroXPMax;
+  assert(!A.study(p,'flint'));
+  const battle=startBattle(3),record=A.simulate(battle.run);
+  const report=A.battleReport(record,battle.run);
+  assert.equal(report.length,4);
+  const dealt=record.frames.flatMap(f=>f.events).filter(e=>e.type==='hit'&&e.from?.startsWith('p')&&e.to.startsWith('e')).reduce((s,e)=>s+e.n,0);
+  assert.equal(report.reduce((s,r)=>s+r.dealt,0),dealt);
+  assert(report.some(r=>r.support>0));
+  assert(A.finish(battle,battle.run.selected.id,record));
+  assert.deepEqual(battle.run.report,report);
 });

@@ -130,12 +130,27 @@
     warden:{name:'Warden’s Seal',icon:'barrier',stats:{guard:2},text:'Every hero gains 2 Guard.'},
     bell:{name:'Marching Bell',icon:'hammer',stats:{power:5},text:'Every hero gains 5 attack.'},
     moss:{name:'Mossbound Idol',icon:'idol',stats:{heal:10,hp:8},text:'Every hero gains 8 maximum HP and 10 healing power.'},
+    hourglass:{name:'Brass Hourglass',icon:'speed',stats:{period:1},text:'Every hero attacks faster.'},
+    boots:{name:'Pathfinder Boots',icon:'coat',stats:{move:1},text:'Every hero moves faster.'},
+    vial:{name:'Sap Vial',icon:'tonic',stats:{},trigger:'renew',text:'Every hero recovers 14 HP every 5 seconds.'},
+    heart:{name:'Ember Heart',icon:'heart',stats:{},trigger:'burn',text:'Every hero inflicts Burn with every third attack.'},
   };
+  // Team synergies. A role pair empowers that role (or the whole party); four different roles empower everyone.
+  A.SYNERGIES={
+    company:{name:'Full Company',icon:'cards',need:'Four different roles',stats:{power:3,skill:4},text:'Every hero gains 3 attack and 4 skill power.'},
+    Tank:{name:'Shield Wall',icon:'shield',need:'Two Tanks',stats:{opening:80},text:'Every hero starts each battle with 80 Shield.'},
+    Fighter:{name:'Bloodlust',icon:'blade',need:'Two Fighters',roles:['Fighter'],stats:{power:7,period:1},text:'Fighters gain 7 attack and attack faster.'},
+    Ranger:{name:'Crossfire',icon:'bow',need:'Two Rangers',roles:['Ranger'],stats:{range:.8,power:4},text:'Rangers gain 0.8 range and 4 attack.'},
+    Mage:{name:'Resonance',icon:'spell',need:'Two Mages',roles:['Mage'],stats:{skill:12},text:'Mages gain 12 skill power.'},
+    Support:{name:'Sanctuary',icon:'cross',need:'Two Supports',stats:{guard:2},text:'Every hero gains 2 Guard.'},
+  };
+  // Shards can train any owned hero, so benched recruits can catch up.
+  A.STUDY={cost:40,xp:120};
   // A difficulty opens after a boss win on the one below it, or at the listed player level.
   A.DIFFICULTY = [
-    {name:'Delver',mult:1,reward:1,level:1},
-    {name:'Veteran',mult:1.45,reward:1.5,level:6},
-    {name:'Nightmare',mult:1.85,reward:2,level:12},
+    {name:'Delver',mult:1.05,reward:1,level:1},
+    {name:'Veteran',mult:1.55,reward:1.5,level:6},
+    {name:'Nightmare',mult:1.95,reward:2,level:12},
   ];
   A.FLOOR_GROWTH = .06;
   A.ENEMIES = {

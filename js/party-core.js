@@ -51,7 +51,7 @@
     Number.isInteger(room.layout) && room.layout>=0 && room.layout<6 && Number.isFinite(room.seed);
   const validRoute=r=>Array.isArray(r.rooms) && r.rooms.length===8 &&
     r.rooms.every((layer,floor)=>Array.isArray(layer) && layer.length>=1 && layer.length<=3 && layer.every(room=>validRoom(room,floor)));
-  function settleRoom(r) {
+  function settleRoom(r,p) {
     r.visits=Array.isArray(r.visits)?r.visits.filter(id=>typeof id==='string'):[];
     r.lane=Number.isInteger(r.lane)&&r.lane>=-1&&r.lane<=2?r.lane:-1;
     for(const key of ['gold','xp','packs','ward','trained']) r[key]=safeInt(r[key]);
@@ -61,6 +61,11 @@
       r.selected=room||null;
     }
     if(r.mode==='reward' && !(r.recent && typeof r.recent==='object' && Array.isArray(r.recent.packs))) r.mode='map';
+    if(r.recent && typeof r.recent==='object') {
+      const options=Array.isArray(r.recent.relicOptions)?r.recent.relicOptions.filter(id=>Object.hasOwn(A.RELICS,id) && !p.relics[id]):[];
+      r.recent.relicOptions=options.length?[...new Set(options)].slice(0,3):null;
+    }
+    if(r.report && !Array.isArray(r.report)) r.report=null;
     if(r.mode==='map' && r.floor>=8) r.mode='end';
     return true;
   }
@@ -109,7 +114,7 @@
       const r=raw.run;
       if (r && validRoute(r) && Number.isInteger(r.floor) && r.floor>=0 && r.floor<=8 && A.DIFFICULTY[r.difficulty] &&
           ['map','prepare','battle','event','reward','end'].includes(r.mode) && r.party?.length===4 &&
-          r.party.every(h=>A.HEROES[h.id] && A.PLANS[h.plan] && Array.isArray(h.gear)) && settleRoom(r)) {
+          r.party.every(h=>A.HEROES[h.id] && A.PLANS[h.plan] && Array.isArray(h.gear)) && settleRoom(r,p)) {
         const stored=Object.fromEntries(r.party.map(h=>[h.id,h.spot]));
         const legacyDefault=r.mode!=='battle' && r.mode!=='end' && !Object.keys(p.formation).length &&
           OLD_DEPLOY.every(([x,y])=>r.party.some(h=>h.spot?.[0]===x && h.spot?.[1]===y));
@@ -229,7 +234,22 @@
     syncRunBuild(p);
     return true;
   };
-  A.stats = function (hero, gear=[],talents=[],relic=null) {
+  A.activeSynergies=ids=>{
+    const roles=ids.map(id=>A.HEROES[id]?.role).filter(Boolean);
+    const count=role=>roles.filter(r=>r===role).length;
+    return Object.keys(A.SYNERGIES).filter(key=>key==='company'?new Set(roles).size===4 && roles.length===4:count(key)>=2);
+  };
+  // Merged synergy stats for one hero of the given role in a party of these hero ids.
+  A.synergyStats=(ids,role)=>{
+    const total={};
+    for(const key of A.activeSynergies(ids)) {
+      const synergy=A.SYNERGIES[key];
+      if(synergy.roles && !synergy.roles.includes(role)) continue;
+      for(const [stat,n] of Object.entries(synergy.stats)) total[stat]=(total[stat]||0)+n;
+    }
+    return total;
+  };
+  A.stats = function (hero, gear=[],talents=[],relic=null,extra=null) {
     const role=A.ROLES[hero.role];
     const stats={hp:hero.hp,power:hero.power,range:role.reach,period:role.period,move:role.move,guard:0,heal:0,skill:0,opening:0,triggers:[]};
     for(const id of gear) {
@@ -243,6 +263,8 @@
       if(perk.trigger) stats.triggers.push(perk.trigger);
     }
     for(const [key,n] of Object.entries(A.RELICS[relic]?.stats||{})) stats[key]+=n;
+    if(A.RELICS[relic]?.trigger) stats.triggers.push(A.RELICS[relic].trigger);
+    for(const [key,n] of Object.entries(extra||{})) stats[key]+=n;
     // Speed modifiers are displayed as bonuses, while the sim stores intervals in ticks.
     stats.hp=Math.round(stats.hp*A.VITALITY);
     stats.period=Math.max(5,role.period*2-stats.period);
@@ -404,18 +426,14 @@
       p.wins++;
       p.beaten=Math.max(p.beaten,r.difficulty+1);
     }
-    let relic=null;
+    let relicOptions=null;
     if(room.type==='boss'||(room.type==='elite' && A.rng(room.seed^0x5bd1e995)()<A.ELITE_RELIC)) {
       const unowned=Object.keys(A.RELICS).filter(id=>!p.relics[id]);
-      if(unowned.length) {
-        relic=A.select(unowned,A.rng(room.seed));
-        p.relics[relic]=true;
-        (r.relicDrops??=[]).push(relic);
-      }
+      if(unowned.length) relicOptions=A.shuffle(unowned,A.rng(room.seed)).slice(0,3);
     }
     if(A.level(p)>previous) packs.push(Object.keys(A.PACKS)[(A.level(p)+room.seed)%4]);
     for(const id of packs) p.packs[id]++;
-    Object.assign(r,{floor:r.floor+1,lane:room.lane,recent:{description,gold,xp,packs,relic,heroLevels,level:A.level(p)>previous},mode:room.type==='boss'?'end':'reward'});
+    Object.assign(r,{floor:r.floor+1,lane:room.lane,recent:{description,gold,xp,packs,relic:null,relicOptions,heroLevels,level:A.level(p)>previous},mode:room.type==='boss'?'end':'reward'});
     r.visits.push(room.id);
     r.packs+=packs.length;
     if(room.type==='boss') r.won=true;
@@ -429,6 +447,23 @@
       const cap=maxHP(h,r.relic);
       h.hp=Math.min(cap,h.hp+Math.ceil(cap*share));
     }
+  };
+  A.relicPending=p=>!!p.run?.recent?.relicOptions?.length;
+  A.chooseRelic=(p,id)=>{
+    const recent=p.run?.recent;
+    if(!recent?.relicOptions?.includes(id) || p.relics[id]) return false;
+    p.relics[id]=true;
+    (p.run.relicDrops??=[]).push(id);
+    recent.relic=id;
+    recent.relicOptions=null;
+    return true;
+  };
+  A.study=(p,id)=>{
+    const growth=A.heroProgress(p,id);
+    if(!A.canManage(p) || !p.heroes[id] || growth.xp>=A.heroXPMax || p.shards<A.STUDY.cost) return false;
+    p.shards-=A.STUDY.cost;
+    p.heroGrowth[id]={xp:Math.min(A.heroXPMax,growth.xp+A.STUDY.xp),talents:growth.talents};
+    return true;
   };
   A.utility = (p,choice) => {
     const r=p.run, e=A.ROOM_EFFECTS;
@@ -464,6 +499,7 @@
   A.finish = (p,roomId,result) => {
     const r=p.run;
     if(!r || r.mode!=='battle' || r.selected.id!==roomId) return false;
+    r.report=result.frames?A.battleReport(result,r):null;
     if(!result.won) {
       p.acquired=emptyAcquisitions();r.won=false;r.mode='end';
       return true;
@@ -472,7 +508,7 @@
       const cap=maxHP(h,r.relic);
       h.hp=Math.min(cap,Math.max(0,result.hp[h.id]||0)+Math.ceil(cap*A.ROOM_EFFECTS.recover));
     }
-    finishRoom(p,r.selected.type==='boss'?'You defeated the dungeon boss.':'Room cleared. Each hero recovered up to '+pct(A.ROOM_EFFECTS.recover)+' of max HP.');
+    finishRoom(p,r.selected.type==='boss'?'You defeated the dungeon boss.':'Each hero recovered up to '+pct(A.ROOM_EFFECTS.recover)+' of max HP.');
     return true;
   };
 })(globalThis.ArenaParty ||= {});
