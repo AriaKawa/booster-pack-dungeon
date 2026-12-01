@@ -671,3 +671,16 @@ test('shards study a hero for XP, and battle reports total each hero', () => {
   assert(A.finish(battle,battle.run.selected.id,record));
   assert.deepEqual(battle.run.report,report);
 });
+
+test('runs saved before the HP multiplier keep their share of HP', () => {
+  const p=A.newProfile();
+  assert(A.start(p,0,6));
+  const old=JSON.parse(JSON.stringify(p));
+  delete old.run.vitality;
+  old.run.party.forEach(h=>{h.hp=Math.round(h.hp/A.VITALITY/2);});
+  const loaded=A.load({getItem:key=>key===A.SAVE?JSON.stringify(old):null});
+  loaded.run.party.forEach((h,i)=>assert(Math.abs(h.hp-p.run.party[i].hp/2)<=A.VITALITY));
+  assert.equal(loaded.run.vitality,A.VITALITY);
+  const again=A.load({getItem:key=>key===A.SAVE?JSON.stringify(loaded):null});
+  assert.deepEqual(again.run.party.map(h=>h.hp),loaded.run.party.map(h=>h.hp));
+});

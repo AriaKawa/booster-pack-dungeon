@@ -587,8 +587,21 @@
     if(!r){show('difficulty');return;}
     show(r.mode==='map'?'talents':r.mode);
   }
-  const roomAt=(room)=>[62+room.floor*116,83+room.lane*105];
   const routeLink=(a,b,layer)=>Math.abs(a.lane-b.lane)<=1 || b.type==='boss' || !layer.some(q=>Math.abs(q.lane-a.lane)<=1);
+  // Map icon cells in assets/ui/map-icons.png (4 x 2).
+  const MAP_ICONS={battle:0,elite:1,treasure:2,camp:3,event:4,boss:5,visited:6,here:7};
+  const mapIcon=(name,cls='map-icon')=>{
+    const i=MAP_ICONS[name];
+    return `<i class="${cls}" style="background-position:${(i%4)/3*100}% ${Math.floor(i/4)*100}%" aria-hidden="true"></i>`;
+  };
+  // Rooms sit on a parchment sheet from the entrance (bottom) to the boss (top), nudged by their seed
+  // so every route looks hand-drawn. Coordinates are percentages of the sheet.
+  function roomSpot(room,layer) {
+    const random=A.rng(room.seed^0x2f6b);
+    const across=layer.length===1?50:room.lane===0?27:room.lane===2?73:50;
+    const jitter=room.type==='boss'?0:1;
+    return [across+(random()-.5)*10*jitter,82-room.floor*(67/7)+(random()-.5)*4*jitter];
+  }
   function vitals(party,selected,editable) {
     return party.map(h=>{
       const hero=A.HEROES[h.id], cap=A.stats(hero,h.gear,h.talents,p.run?.relic).hp;
@@ -600,22 +613,40 @@
     }).join('');
   }
   function map() {
-    const r=p.run, reachable=A.available(r).map(n=>n.id), all=r.rooms.flat();
-    const bridges=r.rooms.slice(0,-1).flatMap((layer,i)=>layer.flatMap(n=>r.rooms[i+1]
-      .filter(next=>routeLink(n,next,r.rooms[i+1])).map(next=>{
-        const [x1,y1]=roomAt(n),[x2,y2]=roomAt(next);
-        const done=r.visits.includes(n.id)&&(r.visits.includes(next.id)||reachable.includes(next.id));
-        return `<path class="${done?'lit':''}" d="M ${x1} ${y1} H ${x1+57} V ${y2} H ${x2}"/>`;
-      }))).join('');
-    const blocks=all.map(n=>{
-      const item=A.ROOMS[n.type], [x,y]=roomAt(n), ok=reachable.includes(n.id), done=r.visits.includes(n.id);
-      return `<button class="room-node ${n.type} ${ok?'reachable':''} ${done?'visited':''}" data-act="room" data-id="${n.id}" style="--room-x:${x/9.40}%;--room-y:${y}px" ${ok?'':'disabled'} aria-label="Room ${n.floor+1} · ${item.name}">
-          ${icon({battle:'skirmish',elite:'elite',treasure:'cache',camp:'camp',event:'shrine',boss:'boss'}[n.type]||item.icon)}<span>${item.name}</span></button>`;
+    const r=p.run, reachable=A.available(r).map(n=>n.id), spots=new Map();
+    r.rooms.forEach(layer=>layer.forEach(room=>spots.set(room.id,roomSpot(room,layer))));
+    const here=r.visits.at(-1), start=[50,91];
+    const curve=([x1,y1],[x2,y2],seed)=>{
+      const bend=((seed%7)-3)*.9,mx=(x1+x2)/2+bend,my=(y1+y2)/2;
+      return `M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}`;
+    };
+    const links=[];
+    for(const room of r.rooms[0]) links.push({d:curve(start,spots.get(room.id),room.seed),state:!here&&reachable.includes(room.id)?'next':here?'faded':''});
+    r.rooms.slice(0,-1).forEach((layer,i)=>layer.forEach(room=>r.rooms[i+1].filter(next=>routeLink(room,next,r.rooms[i+1])).forEach(next=>{
+      const walked=r.visits.includes(room.id)&&r.visits.includes(next.id);
+      const open=room.id===here&&reachable.includes(next.id);
+      links.push({d:curve(spots.get(room.id),spots.get(next.id),room.seed^next.seed),state:walked?'walked':open?'next':''});
+    })));
+    const paths=links.map(l=>`<path d="${l.d}" class="${l.state}"/>`).join('');
+    const nodes=r.rooms.flat().map(room=>{
+      const item=A.ROOMS[room.type],[x,y]=spots.get(room.id),ok=reachable.includes(room.id),done=r.visits.includes(room.id);
+      const state=ok?'reachable':done?'visited':room.floor<r.floor?'skipped':'ahead';
+      return `<button class="route-node ${room.type} ${state}" data-act="room" data-id="${room.id}" style="--x:${x}%;--y:${y}%" ${ok?'':'disabled'}
+        ${tipAttrs(item.name,'Room '+(room.floor+1)+(ok?' · Reachable':done?' · Cleared':''))}>${mapIcon(room.type)}${done?mapIcon('visited','map-mark'):''}
+        ${room.id===here?mapIcon('here','map-seal'):''}${ok?`<span class="route-label">${item.name}</span>`:''}</button>`;
     }).join('');
-    set(`${top('Dungeon route','hub',true)}${heading('Choose a room','Lit rooms are reachable.')}
-      <div class="map-scroll"><div class="map-panel panel"><div class="floors">${r.rooms.map((_,i)=>`<span class="${r.floor===i?'current':''}">${i===7?'Boss':i+1}</span>`).join('')}</div>
-        <div class="course"><svg aria-hidden="true" viewBox="0 0 940 344" preserveAspectRatio="none">${bridges}</svg>${blocks}</div></div></div>
-      <div class="map-footer"><div class="vitals">${vitals(r.party)}</div>${button('abandon','End expedition','danger small')}</div>`,'dungeon-page');
+    const entrance=here?'':`<span class="route-entrance" style="--x:${start[0]}%;--y:${start[1]}%">${mapIcon('here','map-seal')}</span>`;
+    const legend=['battle','elite','treasure','camp','event','boss'].map(type=>`<li>${mapIcon(type,'legend-icon')}<span>${A.ROOMS[type].name}</span></li>`).join('');
+    const boons=[r.relic&&A.RELICS[r.relic]?.name,r.ward&&'Ward +'+r.ward+' Shield',r.trained&&'Trained +'+r.trained*A.ROOM_EFFECTS.train+' attack'].filter(Boolean);
+    set(`${top('Dungeon route','hub',true)}<div class="route-screen">
+      <aside class="route-party" aria-label="Party">${vitals(r.party)}
+        ${boons.length?`<p class="route-boons">${boons.map(html).join(' · ')}</p>`:''}
+        ${button('abandon','End expedition','danger small route-abandon')}</aside>
+      <div class="route-map"><div class="route-sheet">
+        <svg class="route-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
+        ${entrance}${nodes}</div></div>
+      <aside class="route-legend" aria-label="Map legend"><h2>Floor ${Math.min(8,r.floor+1)} of 8</h2><p>Choose a glowing room.</p><ul>${legend}</ul></aside>
+    </div>`,'dungeon-page route-page');
   }
 
   function saveFormation(run) {

@@ -3,7 +3,7 @@
   const TILE=26, RESOLUTION=2, WIDTH=A.W*TILE, HEIGHT=A.H*TILE;
   const cache=new Map();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const tints=['#426e8a','#547c67','#665a85','#867055','#4d676d','#827086'];
+  const tints=['#8a6a42','#7d6a48','#8a5f44','#866e50','#6f5a40','#8c6848'];
 
   A.iconURL=(name)=>A.media.iconURL(name);
   A.heroURL=(id,enemy=false)=>A.media.heroURL(id,enemy);
@@ -28,9 +28,20 @@
     d.scale(RESOLUTION,RESOLUTION);
     d.imageSmoothingQuality='high';
     A.media.terrain(d,'court',0,0,WIDTH,HEIGHT);
+    for(const id of board.walls) {
+      const x=centre(id%A.W), y=centre(Math.floor(id/A.W));
+      ellipse(d,'#221b126f',x+1.5,y+7,15,8);
+      A.media.terrain(d,'pillar',x-14,y-18,28,29);
+    }
+    // The painted court and pillars are teal slate; recolour it to warm torchlit stone, keeping its light and shading.
+    d.save();
+    d.globalCompositeOperation='color';
+    d.globalAlpha=.62;
+    d.fillStyle='#6f5236';d.fillRect(0,0,WIDTH,HEIGHT);
+    d.restore();
     d.save();
     d.globalCompositeOperation='soft-light';
-    d.globalAlpha=.18;
+    d.globalAlpha=.3;
     d.fillStyle=tints[board.layout];d.fillRect(0,0,WIDTH,HEIGHT);
     d.restore();
 
@@ -41,18 +52,13 @@
       ellipse(d,ember,x,y,23,19);
       A.media.terrain(d,'fissure',x-13.5,y-12,27,24);
     }
-    for(const id of board.walls) {
-      const x=centre(id%A.W), y=centre(Math.floor(id/A.W));
-      ellipse(d,'#111b236f',x+1.5,y+7,15,8);
-      A.media.terrain(d,'pillar',x-14,y-18,28,29);
-    }
     if(prepare) {
       const {left,right,top,bottom}=A.DEPLOY_ZONE;
       const x=centre(left),y=centre(top),w=(right-left)*TILE,h=(bottom-top)*TILE;
       const veil=d.createLinearGradient(x,y,x+w,y);
-      veil.addColorStop(0,'#94cab337');veil.addColorStop(1,'#94cab314');
+      veil.addColorStop(0,'#c6ae9837');veil.addColorStop(1,'#c6ae9814');
       shape(d,veil,x,y,w,h,7);
-      d.strokeStyle='#b2d9c48c';d.lineWidth=.8;d.stroke();
+      d.strokeStyle='#e5bb7a99';d.lineWidth=.8;d.stroke();
     }
     cache.set(cacheKey,canvas);
     return canvas;
@@ -116,8 +122,8 @@
         continue;
       }
       const pose=A.vfx.pose(u,fx,reduced.matches), shadow=u.boss?13:9;
-      ellipse(d,'#101b275d',x,y+7.25,shadow,4.1);
-      ellipse(d,'#111b2c62',x,y+7.8,shadow*.78,2.6);
+      ellipse(d,'#251e125d',x,y+7.25,shadow,4.1);
+      ellipse(d,'#2a211362',x,y+7.8,shadow*.78,2.6);
       if(u.side==='party' && !u.echo && freshHeroes?.[u.id]) {
         const light=d.createRadialGradient(x,y+8,1,x,y+8,20);
         light.addColorStop(0,'#70f7a9c9');light.addColorStop(.62,'#36e78573');light.addColorStop(1,'#36e78500');
@@ -131,7 +137,7 @@
       }
       unitSprite(d,u,pose);
       const bar=y-(u.boss?39:29),width=u.boss?25:19;
-      shape(d,'#101b28df',x-width/2-.75,bar-.65,width+1.5,3.6,1.6);
+      shape(d,'#261e12df',x-width/2-.75,bar-.65,width+1.5,3.6,1.6);
       shape(d,u.side==='party'?'#bed3a1':'#e99c88',x-width/2,bar,Math.max(1,width*u.hp/u.max),2.25,1.1);
       if(u.shield>0) shape(d,'#a2d8e3',x-width/2,bar+4,Math.min(width,width*u.shield/u.max),1.2,.6);
       if(u.status.length) shape(d,'#d5b2e4ac',x-width/2,bar+6.6,Math.min(u.status.length,7)*2,1,.5);

@@ -121,6 +121,13 @@
         const spots=A.formation(r.party.map(h=>h.id),legacyDefault?{}:stored);
         r.relic=r.mode==='battle'?(Object.hasOwn(p.relics,r.relic)?r.relic:null):p.relic;
         r.relicDrops=Array.isArray(r.relicDrops)?[...new Set(r.relicDrops.filter(id=>Object.hasOwn(p.relics,id)))]:[];
+        // Runs saved before the HP multiplier existed hold HP on the old scale; bring them up to it.
+        const vitality=Number.isFinite(r.vitality)&&r.vitality>0?r.vitality:1;
+        if(vitality!==A.VITALITY) {
+          for(const h of r.party) h.hp=Math.round(safeInt(h.hp)*A.VITALITY/vitality);
+          for(const id of Object.keys(r.reserve||{})) r.reserve[id]=Math.round(safeInt(r.reserve[id])*A.VITALITY/vitality);
+          r.vitality=A.VITALITY;
+        }
         r.party.forEach((h,i)=>{
           h.spot=spots[i];
           h.gear=A.SLOTS.map(slot=>h.gear.find(id=>A.GEAR[id]?.slot===slot && p.gear[id])).filter(Boolean).slice(0,1);
@@ -361,7 +368,7 @@
       const member=build(p,id);
       return {...member,spot:spots[i],hp:maxHP(member,p.relic)};
     });
-    p.run={seed,difficulty,rooms:A.route(seed),floor:0,lane:-1,party,mode:'map',selected:null,visits:[],reserve:{},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
+    p.run={seed,difficulty,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,mode:'map',selected:null,visits:[],reserve:{},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
     return true;
   };
   A.enter = (p,id) => {
