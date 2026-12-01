@@ -100,6 +100,13 @@
     const span=distance(unit,target);
     const stopping=Math.max(BODY_GAP+.045,unit.range*.9);
     const aim=towards(target,unit,Math.min(span,stopping));
+    // A fresh detour is followed for a few steps before the direct line is reconsidered, so units
+    // do not zig-zag between the two as bodies around them shift.
+    if(unit.path?.target===target.uid && unit.path.ttl>0 && distance(unit,unit.path.point)>EPS &&
+      clear(unit,unit.path.point,board,bodies)) {
+      unit.path.ttl--;
+      return step(unit,unit.path.point,speed,board,bodies);
+    }
     if(distance(unit,aim)>EPS && spotFree(aim,board,bodies) && sight(aim,target,board) &&
       clear(unit,aim,board,bodies) && !hazardous(unit,aim,board)) {
       unit.path=null;
@@ -108,13 +115,21 @@
     if(unit.path?.target===target.uid && distance(unit,unit.path.point)>EPS &&
       clear(unit,unit.path.point,board,bodies)) return step(unit,unit.path.point,speed,board,bodies);
     const waypoint=route(unit,target,aim,board,bodies);
-    unit.path=waypoint?{target:target.uid,point:waypoint}:null;
+    unit.path=waypoint?{target:target.uid,point:waypoint,ttl:5}:null;
     return waypoint?step(unit,waypoint,speed,board,bodies):null;
   }
 
-  function retreat(unit,threat,target,speed,board,bodies) {
+  // Back away from a threat while keeping the target in range. With a previous step, turns that continue
+  // that motion are tried first, so a cornered unit slides one way instead of flipping side to side.
+  function retreat(unit,threat,target,speed,board,bodies,prefer=null) {
     const angle=Math.atan2(unit.y-threat.y,unit.x-threat.x);
-    for(const turn of [0,.58,-.58,1.15,-1.15,1.55,-1.55]) {
+    let turns=[0,.58,-.58,1.15,-1.15,1.55,-1.55];
+    if(prefer && Math.hypot(prefer.x,prefer.y)>1e-6) {
+      const heading=Math.atan2(prefer.y,prefer.x);
+      const off=turn=>Math.abs(((angle+turn-heading)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);
+      turns=[...turns].sort((a,b)=>off(a)-off(b));
+    }
+    for(const turn of turns) {
       const p=diskEdge(unit,speed,angle+turn);
       if(distance(p,threat)>distance(unit,threat) && distance(p,target)<=unit.range &&
         sight(p,target,board) && clear(unit,p,board,bodies) && !hazardous(unit,p,board)) return p;

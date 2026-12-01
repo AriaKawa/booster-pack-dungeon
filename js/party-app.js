@@ -671,9 +671,24 @@
     const lastTick=frames.length-1, tailTicks=12;
     const live=document.getElementById('live-party'), log=document.getElementById('battle-log');
     const clock=document.getElementById('battle-clock');
+    // The party cards are built once; each step only updates the HP text and bar that changed.
+    live.innerHTML=vitals(r.party.map(h=>({id:h.id,hp:h.hp,gear:h.gear,talents:h.talents})));
+    const cards=r.party.map((h,i)=>{
+      const card=live.children[i],cap=A.stats(A.HEROES[h.id],h.gear,h.talents,r.relic).hp;
+      return {id:h.id,cap,text:card.querySelector('small'),bar:card.querySelector('.vital i'),hp:null};
+    });
+    let shownLog='';
     function hud(frame) {
-      live.innerHTML=vitals(frame.units.filter(u=>u.side==='party'&&!u.echo).map(u=>({id:u.id,hp:u.hp,gear:r.party.find(h=>h.id===u.id).gear,talents:r.party.find(h=>h.id===u.id).talents})));
-      log.innerHTML=replay.log.slice(0,5).map(text=>`<li>${html(text)}</li>`).join('');
+      for(const card of cards) {
+        const unit=frame.units.find(u=>u.id===card.id&&u.side==='party'&&!u.echo);
+        const hp=unit?unit.hp:0;
+        if(hp===card.hp) continue;
+        card.hp=hp;
+        card.text.textContent=A.HEROES[card.id].role+' · '+hp+'/'+card.cap+' HP';
+        card.bar.style.width=Math.max(0,hp/card.cap*100)+'%';
+      }
+      const lines=replay.log.slice(0,5).map(text=>`<li>${html(text)}</li>`).join('');
+      if(lines!==shownLog){log.innerHTML=lines;shownLog=lines;}
       clock.textContent=(Math.min(lastTick,replay.position)*A.TICK).toFixed(1)+'s';
     }
     function notifications(start,end) {
@@ -737,7 +752,7 @@
       if(replay.position!==replay.painted) {
         replay.effects=replay.effects.filter(f=>replay.position-f.start<15).slice(-72);
         A.drawArena(canvas,board,frames[tick],frames[tick+1],replay.position-tick,
-          replay.effects.map(f=>({...f,age:replay.position-f.start})),false,null,p.acquired.hero);
+          replay.effects.map(f=>({...f,age:replay.position-f.start})),false,null,p.acquired.hero,frames[tick-1],frames[tick+2]);
         if(replay.hudTick!==tick){hud(frames[tick]);replay.hudTick=tick;}
         replay.painted=replay.position;
       }

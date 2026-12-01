@@ -4,9 +4,17 @@
   const CYCLE=8;
   const cell=64, ground=52;
 
+  // Eight headings with hysteresis: a unit keeps its facing until the direction is clearly past the
+  // halfway line to the next one, so sprites do not flicker when moving near a diagonal boundary.
+  const STEP=Math.PI/4, KEEP=STEP/2+.17;
   function heading(dx,dy,previous) {
     if(Math.hypot(dx,dy)<.006) return previous;
-    return (Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8;
+    const angle=Math.atan2(dy,dx);
+    if(previous!=null) {
+      const diff=Math.abs(((angle-previous*STEP)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);
+      if(diff<KEEP) return previous;
+    }
+    return (Math.round(angle/STEP)+8)%8;
   }
 
   function gait(speed) { return speed>=.29?'run':'walk'; }

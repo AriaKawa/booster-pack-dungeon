@@ -73,7 +73,16 @@
     d.restore();
   }
 
-  A.drawArena=(canvas,board,now,next,fraction,effects,prepare=false,selected=null,freshHeroes=null)=>{
+  // Positions between simulation steps follow a Catmull-Rom curve through the neighbouring steps, so paths
+  // bend smoothly instead of turning sharply every tenth of a second. Jumps (dashes, pulls) stay linear.
+  function glide(a,b,before,after,f) {
+    const linear=a+(b-a)*f;
+    if(before==null||after==null) return linear;
+    const t2=f*f,t3=t2*f;
+    return .5*(2*a+(b-before)*f+(2*before-5*a+4*b-after)*t2+(3*a-before-3*b+after)*t3);
+  }
+  const hop=(p,q)=>!p||!q||Math.hypot(p.x-q.x,p.y-q.y)>.6;
+  A.drawArena=(canvas,board,now,next,fraction,effects,prepare=false,selected=null,freshHeroes=null,prevFrame=null,afterFrame=null)=>{
     const d=canvas.getContext('2d');
     d.setTransform(RESOLUTION,0,0,RESOLUTION,0,0);
     d.imageSmoothingEnabled=true;
@@ -84,9 +93,13 @@
       if(event.facing!=null && age<A.vfx.aimDuration(event)) aiming.set(event.from,event.facing);
     }
 
+    const lookup=frame=>frame?new Map(frame.units.map(v=>[v.uid,v])):null;
+    const nextUnits=lookup(next),beforeUnits=lookup(prevFrame),afterUnits=lookup(afterFrame);
     const sample=now.units.map(u=>{
-      const dest=(u.hp>0&&next?.units.find(v=>v.uid===u.uid))||u;
-      const cx=centre(u.x+(dest.x-u.x)*fraction), cy=centre(u.y+(dest.y-u.y)*fraction);
+      const dest=(u.hp>0&&nextUnits?.get(u.uid))||u;
+      let before=beforeUnits?.get(u.uid),after=afterUnits?.get(u.uid);
+      if(dest===u||hop(before,u)||hop(u,dest)||hop(dest,after)) before=after=null;
+      const cx=centre(glide(u.x,dest.x,before?.x,after?.x,fraction)), cy=centre(glide(u.y,dest.y,before?.y,after?.y,fraction));
       const frame=A.locomotion.sample(u,dest,fraction,aiming.get(u.uid));
       return {...u,cx,cy,frame};
     }).sort((a,b)=>a.cy-b.cy);

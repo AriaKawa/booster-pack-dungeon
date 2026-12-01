@@ -81,6 +81,8 @@
       attackAt:0,path:null,gait:'idle',stride:0,travelHeading:null,heading:meta.side==='enemy'?4:0,
       castAt:def.steps.length&&def.charge?Math.round(def.charge*.68):Infinity,attacks:0,phased:false,
       hooks:kit.hooks.map(hook=>({...hook,done:false})),stance:null,
+      // AI memory: committed target, when to reconsider it, how long the unit has been unable to reach it.
+      target:null,retarget:0,blocked:0,holdUntil:0,anchored:false,
     };
     if(kit.stances) setStance(unit,'guard');
     return unit;
@@ -113,18 +115,45 @@
   A.preview=(run)=>snapshot(lineup(run));
 
   const front=['Tank','Fighter'];
-  function targetFor(u,foes,board,t) {
+  const melee=u=>u.range<=1.6;
+  // Lower scores are better. Distance is the base; roles and tactics adjust it.
+  function targetScore(u,e,candidates,board,t,units) {
+    const d=dist(u,e),open=inReach(u,e,board),wounded=1-e.hp/e.max;
+    const mates=units.filter(a=>a!==u&&a.hp>0&&a.side===u.side);
+    const engaged=mates.filter(a=>a.target===e.uid).length;
+    let score=d-(open?2:0);
+    if(u.plan==='hunt') score+=-wounded*5+(open?.6:0);
+    else if(u.plan==='break') score+=front.includes(e.role)?0:-3.6;
+    else if(u.role==='Ranger') score+=-wounded*2.6;
+    else if(u.role==='Mage') score+=-candidates.filter(o=>o!==e && dist(o,e)<=2).length*.65;
+    else if(u.role==='Tank') {
+      // Peel: tanks go for enemies that are reaching the backline.
+      const back=mates.filter(a=>!front.includes(a.role)&&!a.echo);
+      if(back.some(a=>dist(a,e)<=2.2)) score-=1.6;
+    }
+    // Ranged units focus a target their allies are already hitting; melee spreads out once a target is surrounded.
+    if(!melee(u)) score-=Math.min(2,engaged)*.45;
+    else {
+      const crowd=mates.filter(a=>melee(a)&&a.target===e.uid&&dist(a,e)<1.4).length;
+      if(crowd>=2) score+=(crowd-1)*.9;
+    }
+    if(e.uid===u.target && u.blocked>12) score+=4;
+    return score;
+  }
+  function targetFor(u,foes,board,t,units=foes) {
     const taunt=foes.filter(e=>has(e,'taunt',t) && dist(e,u)<=5);
     const candidates=taunt.length?taunt:foes;
-    const score=(e)=>{
-      const d=dist(u,e),open=inReach(u,e,board),wounded=1-e.hp/e.max;
-      if(u.plan==='hunt') return d-wounded*5-(open?1.4:0);
-      if(u.plan==='break') return d-(front.includes(e.role)?0:3.6)-(open?1.4:0);
-      if(u.role==='Ranger') return d-wounded*2.6-(open?2:0);
-      if(u.role==='Mage') return d-candidates.filter(o=>o!==e && dist(o,e)<=2).length*.65-(open?2:0);
-      return d-(open?2:0);
-    };
-    return candidates.reduce((best,e)=>score(e)<score(best)?e:best);
+    const current=candidates.find(e=>e.uid===u.target);
+    // Keep a committed target between reviews; a taunt or the target's death forces a new choice.
+    if(current && t<u.retarget && u.blocked<=12) return current;
+    const score=e=>targetScore(u,e,candidates,board,t,units);
+    const best=candidates.reduce((a,e)=>score(e)<score(a)?e:a);
+    const keep=current && score(current)-score(best)<1.2;
+    const chosen=keep?current:best;
+    if(chosen.uid!==u.target) u.blocked=0;
+    u.target=chosen.uid;
+    u.retarget=t+8;
+    return chosen;
   }
   const friendly=new Set(['heal','healTeam','healSelf','shield','shieldTeam','guardWeak','cleanse','summon','raise','hasteTeam','furyTeam','haste','fury','taunt','thorns','revive']);
   function wantsSkill(u,target,allies,board) {
@@ -174,6 +203,7 @@
       }
       u.stride+=locomotion.advance(distance,gait);
       u.gait=gait;
+      u.lastStep={x:p.x-u.x,y:p.y-u.y};
       u.x=p.x;u.y=p.y;
     }
     const face=(u,target)=>{u.heading=locomotion.heading(target.x-u.x,target.y-u.y,u.heading);};
@@ -247,7 +277,7 @@
       if(u.hp<=0||!hook.steps?.length) return;
       const foesNow=foes(u);
       if(!foesNow.length) return;
-      const aimAt=target||(foesNow.length?targetFor(u,foesNow,board,t):u);
+      const aimAt=target||(foesNow.length?targetFor(u,foesNow,board,t,units):u);
       emit('passive',{from:u.uid,to:aimAt.uid,on:hook.on,name:hook.name});
       cast(u,aimAt,hook.steps);
     }
@@ -372,7 +402,10 @@
       if(u.plan==='hold') {
         const threat=targets.reduce((best,e)=>dist(u,e)<dist(u,best)?e:best);
         const spacing=Math.max(1.8,Math.min(2.35,u.range*.47));
-        if(dist(u,threat)<spacing) place(u,motion.retreat(u,threat,target,speed*.83,board,blockers(u)),'walk');
+        if(dist(u,threat)<spacing) {
+          const back=motion.retreat(u,threat,target,speed*.83,board,blockers(u),u.lastStep);
+          if(back) {place(u,back,'walk');u.holdUntil=t+5;}
+        }
       }
       face(u,target);
     }
@@ -395,7 +428,7 @@
       if(!u.hp) return;
       const targets=foes(u);
       if(!targets.length) return;
-      const target=targetFor(u,targets,board,t);
+      const target=targetFor(u,targets,board,t,units);
       const interval=has(u,'slow',t)?1.3:has(u,'haste',t)?.72:1;
       const speed=1/(u.move*interval);
       const canHit=inReach(u,target,board);
@@ -421,7 +454,7 @@
         return;
       }
       if(canHit) {
-        u.path=null;
+        u.path=null;u.blocked=0;
         keepDistance(u,target,targets,speed);
         if(t>=u.attackAt) {
           u.attackAt=t+int(u.period*interval);
@@ -429,7 +462,33 @@
         }
         return;
       }
-      place(u,motion.approach(u,target,speed,board,blockers(u)),locomotion.gait(speed));
+      // Just stepped back from a threat: hold position briefly instead of walking straight back in.
+      if(t<u.holdUntil) {face(u,target);return;}
+      if(u.role==='Support' && !u.echo && guard(u,target,targets,speed)) return;
+      const step=motion.approach(u,target,speed,board,blockers(u));
+      u.blocked=step?0:u.blocked+1;
+      place(u,step,locomotion.gait(speed));
+    }
+    // Supports stay with the party: behind the allies, away from the enemy, and only walk out when needed.
+    function guard(u,target,targets,speed) {
+      const mates=allies(u).filter(a=>a!==u&&!a.echo);
+      if(!mates.length) return false;
+      const centre=(list)=>({x:list.reduce((s,a)=>s+a.x,0)/list.length,y:list.reduce((s,a)=>s+a.y,0)/list.length});
+      const ours=centre(mates),theirs=centre(targets);
+      const span=Math.hypot(ours.x-theirs.x,ours.y-theirs.y)||1;
+      const spot={x:ours.x+(ours.x-theirs.x)/span*1.3,y:ours.y+(ours.y-theirs.y)/span*1.3,uid:'anchor-'+u.uid,hp:1};
+      // A target within a short walk of the guard spot is fair game; anything farther waits for the party.
+      const reach=dist(target,spot);
+      if(reach<=u.range+(u.engaged?2.2:1.2)) {u.engaged=true;u.anchored=false;return false;}
+      u.engaged=false;
+      const far=dist(u,spot);
+      if(u.anchored ? far<1.6 : far<.9) {u.anchored=true;face(u,targets.reduce((a,e)=>dist(u,e)<dist(u,a)?e:a));return true;}
+      u.anchored=false;
+      const walker=Object.assign(Object.create(u),{range:.7});
+      const step=motion.approach(walker,spot,speed,board,blockers(u));
+      if(!step) return false;
+      place(u,step,locomotion.gait(speed));
+      return true;
     }
     for(t=1;t<=TIME_LIMIT;t++) {
       events=[];
