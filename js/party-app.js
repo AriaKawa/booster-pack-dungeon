@@ -2,7 +2,7 @@
 (function (A, B) {
   const p=A.load(), root=document.getElementById('game'), dialog=document.getElementById('dialog');
   const state={screen:'hub',role:'All',owned:true,slot:0,gearHero:p.party[0],skillHero:p.party[0],tacticsHero:p.party[0],gearSlot:'All',gearOwned:true,
-    pack:null,selected:p.party[0],battle:null,scroll:0};
+    pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
   let screenVersion=0;
   const tip=document.createElement('div');
@@ -31,7 +31,7 @@
   };
   function music() {
     if(!sfx.ctx()) return;
-    const tracks={hub:'title',difficulty:'title',packs:'hub',opening:'hub',roster:'hub',gear:'hub',talents:'hub',relics:'hub',modifiers:'hub',
+    const tracks={hub:'title',difficulty:'title',packs:'hub',party:'hub',opening:'hub',roster:'hub',gear:'hub',talents:'hub',relics:'hub',modifiers:'hub',
       map:'dungeon',prepare:'dungeon',event:'dungeon',reward:'dungeon',battle:p.run?.selected?.type==='boss'?'boss':'battle',end:p.run?.won?'hub':null};
     B.music.play(p.settings.music && !p.settings.muted ? tracks[state.screen]||null : null);
   }
@@ -64,7 +64,7 @@
     const level=A.level(p);
     return `<header class="top">
       ${back==='expedition'?button('delve','‹ Expedition','small'):button('go','‹ Camp','small','data-to="hub"')}<strong>${title}</strong>
-      ${withParty?button('go','Party'+(partyPoints()?'<i class="skill-notice">'+partyPoints()+'</i>':''),'small party-jump','data-to="talents" aria-label="Manage party"'):''}
+      ${withParty?button('go','Party'+(partyPoints()?'<i class="skill-notice">'+partyPoints()+'</i>':''),'small party-jump','data-to="party" aria-label="Manage party"'):''}
       <div class="currencies"><span title="Player level">Lv <b>${level}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
       ${button('sound',icon(p.settings.muted?'muted':'sound','icon inline-icon'),'small audio',`aria-label="${p.settings.muted?'Enable sound':'Mute sound'}" title="Mute (M)"`)}
     </header>`;
@@ -72,7 +72,7 @@
   const tipAttrs=(name,description='')=>'aria-label="'+attr(name)+'" data-tip="'+attr(name)+'" data-explain="'+attr(description)+'"';
   const symbol=(action,glyph,name,description='',extra='',attrs='')=>
     button(action,icon(glyph),'manage-icon '+extra,tipAttrs(name,description)+' '+attrs);
-  const currentTab=name=>({roster:'collection',gear:'collection',packs:'collection',talents:'upgrade',
+  const currentTab=name=>({roster:'collection',gear:'collection',packs:'party',party:'party',talents:'upgrade',
     relics:'relics',modifiers:'modifiers'})[name];
   function partyStrip(section) {
     return '<div class="manage-party" aria-label="Active party">'+p.party.map((id,i)=>{
@@ -82,25 +82,27 @@
         (g.points?' · '+g.points+' skill '+(g.points===1?'point':'points'):'');
       const selected=section==='gear'?state.gearHero===id:section==='talents'?state.skillHero===id:
         section==='modifiers'?state.tacticsHero===id:state.slot===i;
-      return button('pickManagementHero',sprite(id),'manage-icon manage-hero '+(selected?'current':''),
+      const portrait=sprite(id)+(g.points?'<i class="manage-skill-pip" aria-hidden="true"></i>':'');
+      return button('pickManagementHero',portrait,'manage-icon manage-hero '+(selected?'current':''),
         tipAttrs(hero.name,label)+' data-id="'+id+'" data-i="'+i+'" aria-pressed="'+selected+'"');
     }).join('')+'</div>';
   }
   function manageScreen(section,body) {
-    const nav=[['talents','Upgrade'],['roster','Collection'],['relics','Relics'],['modifiers','Modifiers']];
+    const nav=[['party','Party'],['talents','Upgrade'],['roster','Collection'],['relics','Relics'],['modifiers','Modifiers']];
     const tabs=nav.map(([screen,label])=>button('go',label,'manage-tab '+currentTab(screen),
       'data-to="'+screen+'"'+(currentTab(screen)===currentTab(section)?' aria-current="page"':''))).join('');
-    const balances='<div class="manage-currencies">'+currency('Gold',p.gold,'gold')+currency('Shards',p.shards,'shards')+'</div>';
+    const balances='<div class="manage-currencies">'+wallet()+'</div>';
     const go=p.run?.mode==='prepare'?'Battle':p.run?'Continue':'Delve';
     set('<div class="manage-shell"><header class="manage-header"><nav aria-label="Party management">'+tabs+'</nav>'+
       button('options','<span aria-hidden="true">⚙</span>','manage-icon manage-options',tipAttrs('Options','Sound and replay settings.'))+'</header>'+
+      '<aside class="pack-shop" aria-label="Pack shop">'+packShop()+'</aside>'+
       '<section class="manage-frame '+currentTab(section)+'"><div class="manage-status">'+balances+
       symbol(p.run?'delve':'go','compass',p.run?'Return to expedition':'Return to camp','','manage-back',p.run?'':'data-to="hub"')+
       '</div><div class="manage-content '+section+'-content">'+body+'</div><footer class="manage-footer">'+
       partyStrip(section)+button('partyAdvance',go,'primary manage-advance')+'</footer></section></div>','management-page');
   }
   function collectionTools(section) {
-    const pages=[['roster','cards','Recruits'],['gear','blade','Equipment'],['packs','pack','Packs']];
+    const pages=[['roster','cards','Recruits'],['gear','blade','Equipment']];
     return '<nav class="collection-switch" aria-label="Collection views">'+pages.map(([page,mark,name])=>
       symbol('go',mark,name,'',page===section?'current':'','data-to="'+page+'"'+(page===section?' aria-current="page"':''))).join('')+'</nav>';
   }
@@ -171,7 +173,7 @@
         ${button('delve',p.run?'Continue expedition':'Enter dungeon','primary')}
         <div class="row">${button('options','Options','small')}${button('help','How to Play','small')}</div>
       </div>
-      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('packs','Packs','packs',countPacks())}${item('talents','Party','collection')}${item('gear','Armory','rewards')}</nav>`,'hub');
+      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('packs','Packs','packs',countPacks())}${item('party','Party','collection')}${item('gear','Armory','rewards')}</nav>`,'hub');
   }
   function difficulty() {
     set(`${top('Expedition')}${heading('Choose your descent','Eight rooms. One party. Every cleared room pays out.')}
@@ -184,22 +186,44 @@
       </article>`;
     }).join('')}</div><p class="difficulty-hint">${p.party.map(id=>html(A.HEROES[id].name)).join(' · ')}</p>`,'camp-page');
   }
-  function shop() {
+  const wallet=()=>currency('Gold',p.gold,'gold')+currency('Shards',p.shards,'shards');
+  function packShop() {
     const packs=Object.values(A.PACKS).map(pack=>{
       const available=p.packs[pack.id],locked=!A.canManage(p);
-      const name=available?'Open '+pack.name:'Buy '+pack.name;
-      const description=(available?available+' unopened · ':pack.price+' gold · ')+pack.caption+'.';
-      const art='<img class="foil" src="'+A.packURL(pack.id)+'" alt="">';
-      return '<article class="manage-booster" style="--pack-rim:'+pack.color+'">'+
-        button(available?'open':'buy',art,'manage-icon manage-foil',tipAttrs(name,description)+' data-id="'+pack.id+'" '+
-          (locked||(!available&&p.gold<pack.price)?'aria-disabled="true"':''))+
-        symbol('buy','gold','Buy '+pack.name,pack.price+' gold · '+pack.caption+'.','pack-buy',
-          'data-id="'+pack.id+'" '+(locked||p.gold<pack.price?'aria-disabled="true"':''))+'</article>';
+      const title=available?'Open '+pack.name:pack.name;
+      const summary=available?available+' unopened · '+pack.caption+'.':pack.caption+' · Buy for '+pack.price+' gold.';
+      const art='<img class="foil" src="'+A.packURL(pack.id)+'" alt="">'+
+        (available?'<span class="pack-stock" aria-hidden="true">'+available+'</span>':'');
+      return '<article class="manage-booster">'+
+        button('buy',icon('gold','icon inline-icon')+pack.price,'manage-icon pack-buy',
+          tipAttrs('Buy '+pack.name,pack.price+' gold · '+pack.caption+'.')+' data-id="'+pack.id+'" '+
+          (locked||p.gold<pack.price?'aria-disabled="true"':''))+
+        button('open',art,'manage-icon manage-foil',tipAttrs(title,summary)+' data-id="'+pack.id+'" '+
+          (locked||!available?'aria-disabled="true"':''))+'</article>';
     }).join('');
-    manageScreen('packs',collectionTools('packs')+
-      '<div class="manage-booster-grid">'+packs+'</div><div class="manage-pack-tools">'+
-      (p.reveal?symbol('go','cards','Continue pack reveal','','','data-to="opening"'):'')+
-      symbol('odds','idol','Pack odds','Recruit pity '+p.pity.hero+'/7 · Armory pity '+p.pity.gear+'/7.')+'</div>');
+    return '<div class="pack-shop-header"><h2>Pack Shop</h2>'+
+      symbol('odds','idol','Pack odds','Recruit pity '+p.pity.hero+'/7 · Armory pity '+p.pity.gear+'/7.')+'</div>'+
+      '<div class="manage-booster-grid">'+packs+'</div>'+
+      (p.reveal?'<div class="manage-pack-tools">'+symbol('resumePack','cards','Continue pack reveal')+'</div>':'');
+  }
+  function party(section='party') {
+    const id=p.party[state.slot],hero=A.HEROES[id],g=A.heroProgress(p,id);
+    const gear=A.GEAR[A.equipped(p,id)];
+    manageScreen(section,'<div class="party-workbench">'+
+      button('hero',sprite(id),'manage-icon manage-portrait party-portrait',
+        tipAttrs(hero.name,hero.role+' · Level '+g.level+(gear?' · '+gear.name:''))+' data-id="'+id+'"')+
+      '<div class="party-workbench-actions">'+
+      symbol('go','cards','Swap unit','Choose a recruit for this party slot.','','data-to="roster"')+
+      gearSocket(id)+symbol('skillHero','spell','Upgrade '+hero.name,g.points+' skill '+(g.points===1?'point':'points'),
+        '','data-id="'+id+'"')+'</div></div>');
+  }
+  const shop=()=>party('packs');
+  function refreshShop(control) {
+    const rail=root.querySelector('.pack-shop'),restore=control.matches(':focus-visible');
+    hideTip();
+    rail.innerHTML=packShop();
+    root.querySelector('.manage-currencies').innerHTML=wallet();
+    if(restore) rail.querySelector('[data-act="buy"][data-id="'+control.dataset.id+'"]')?.focus({preventScroll:true});
   }
   function odds() {
     modal('Pack odds',`<p>Each pack guarantees one Rare or better. After seven packs of the same kind without an Epic, the next pack guarantees Epic or better. Recruit and Armory counters are separate.</p>
@@ -211,7 +235,7 @@
     const pending=p.reveal, pack=A.PACKS[pending?.pack||state.pack];
     if(!pack){show('packs');return;}
     if(pending) { revealPage(pack,pending); return; }
-    set(`${top(pack.name+' pack',p.run?'expedition':'hub')}${button('go','‹ Packs','small return-packs','data-to="packs"')}
+    set(`${top(pack.name+' pack',p.run?'expedition':'hub')}${button('go','‹ Pack shop','small return-packs','data-to="'+state.packReturn+'"')}
       <section class="seal-stage" style="--pack-light:${pack.light};--pack-glow:${pack.color}6a">
         <div class="seal-orbit"></div>
         ${button('quickOpen','Quick reveal','small seal-quick')}
@@ -228,6 +252,7 @@
   }
   function openPack(id,quick=false) {
     if(!A.canManage(p)) return;
+    if(currentTab(state.screen)) state.packReturn=state.screen;
     if(p.reveal){show('opening');return;}
     if(!p.packs[id])return;
     state.pack=id;
@@ -259,7 +284,7 @@
     if(!block || !p.reveal) return;
     const done=(p.reveal.revealed||[]).length===5;
     const id=p.reveal.pack;
-    block.innerHTML=done?`${button('donePack','Back to packs','primary')}${p.packs[id]?button('another','Open another','',`data-id="${id}"`):''}${button('finds',p.reveal.kind==='hero'?'View party':'View armory')}`:
+    block.innerHTML=done?`${button('donePack','Back to party','primary')}${p.packs[id]?button('another','Open another','',`data-id="${id}"`):''}${button('finds',p.reveal.kind==='hero'?'View party':'View armory')}`:
       button('revealAll','Reveal all','primary');
   }
   function reveal(i,voice=true) {
@@ -637,7 +662,7 @@
       ${recent.packs.length?`<p>${recent.packs.map(id=>A.PACKS[id].name+' pack').join(' · ')} added to your stash.</p>`:''}
       ${relic?'<div class="row gains">'+icon(relic.icon)+badge(html(relic.name),'gold')+button('go','Relics','small','data-to="relics"')+'</div>':''}
       ${recent.heroLevels?.length?'<p class="hero-levels">'+recent.heroLevels.map(id=>html(A.HEROES[id].name)).join(' · ')+' leveled up.</p>':''}
-      <div class="row">${button('nextRoom','Back to route','primary')}${button('go','Manage party','','data-to="talents"')}</div></div>`,'dungeon-page result-page');
+      <div class="row">${button('nextRoom','Back to route','primary')}${button('go','Manage party','','data-to="party"')}</div></div>`,'dungeon-page result-page');
   }
   function endView() {
     const r=p.run;
@@ -652,7 +677,7 @@
       </div>`,'dungeon-page result-page');
   }
 
-  const screens={hub,difficulty,packs:shop,opening,roster,gear,talents,relics,modifiers,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
+  const screens={hub,difficulty,packs:shop,party,opening,roster,gear,talents,relics,modifiers,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
   const customSound=new Set(['sound','optSound','optMusic','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
   const commands={
     go:el=>show(el.dataset.to), options, help, odds, close:()=>dialog.close(), sound:changeSound,
@@ -669,14 +694,16 @@
       runScreen();
     },
     pickManagementHero:el=>{
-      const id=el.dataset.id;
+      const id=el.dataset.id,restore=el.matches(':focus-visible');
       state.slot=Number(el.dataset.i);state.skillHero=id;state.gearHero=id;state.tacticsHero=id;
       if(state.screen==='gear') gear();
       else if(state.screen==='talents') talents();
       else if(state.screen==='modifiers') modifiers();
       else if(state.screen==='roster') roster(true);
       else if(state.screen==='packs') shop();
+      else if(state.screen==='party') party();
       else if(state.screen==='relics') relics();
+      if(restore) root.querySelector('.manage-hero[data-id="'+id+'"]')?.focus({preventScroll:true});
     },
     skillSummary:el=>showTip(el),
     relicInspect:el=>detailsRelic(el.dataset.id),
@@ -689,12 +716,13 @@
       if(A.setPlan(p,state.tacticsHero,el.dataset.id)){save();modifiers();}
     },
     start:el=>{if(A.start(p,Number(el.dataset.i))){cue('door');save();runScreen();}else{cue('deny');flash('This expedition is locked.',true);}},
-    buy:el=>{if(A.buy(p,el.dataset.id)){cue('coin');save();shop();}else cue('deny');},
+    buy:el=>{if(A.buy(p,el.dataset.id)){cue('coin');save();refreshShop(el);}else cue('deny');},
     open:el=>openPack(el.dataset.id),
+    resumePack:()=>{if(p.reveal) openPack(p.reveal.pack);},
     quickOpen:()=>{if(p.reveal)return;openPack(state.pack,true);},
     reveal:el=>reveal(Number(el.dataset.i)),
     revealAll:()=>{cue('menuOpen');revealAll(false);},
-    donePack:()=>closePack('packs'),
+    donePack:()=>closePack(state.packReturn),
     another:el=>{state.pack=el.dataset.id;closePack('opening');},
     finds:()=>closePack(p.reveal?.kind==='hero'?'roster':'gear'),
     role:el=>{state.role=el.dataset.id;roster();},
@@ -707,7 +735,12 @@
       save();dialog.close();roster(true);flash('Assigned '+A.HEROES[id].name);
     },
     equipHero:el=>{state.gearHero=el.dataset.id;state.gearSlot='All';show('gear');},
-    skillHero:el=>{state.skillHero=el.dataset.id;show('talents');},
+    skillHero:el=>{
+      state.skillHero=el.dataset.id;
+      const slot=p.party.indexOf(state.skillHero);
+      if(slot>=0) state.slot=slot;
+      show('talents');
+    },
     loadoutSlot:el=>{state.gearHero=el.dataset.hero;state.gearSlot=el.dataset.id;show('gear');},
     learn:el=>{
       if(A.learn(p,el.dataset.hero,el.dataset.id)) {
