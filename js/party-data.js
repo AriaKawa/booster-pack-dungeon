@@ -117,6 +117,15 @@
     wilds:{id:'wilds',name:'Wilds',kind:'hero',color:'#9bba7a',light:'#cfdda2',shape:'bow',price:70,caption:'Rangers and roaming allies',pool:byRole(['Ranger','Support','Fighter'])},
     armory:{id:'armory',name:'Armory',kind:'gear',color:'#8eb9cf',light:'#c5dfe5',shape:'shield',price:80,caption:'Weapons, armor and charms',pool:Object.keys(A.GEAR)},
   };
+  A.STARTER_RELIC='wayfarer';
+  A.RELICS={
+    wayfarer:{name:'Wayfarer’s Standard',icon:'compass',stats:{hp:16},text:'Every hero gains 16 maximum HP.'},
+    hearth:{name:'Hearthstone',icon:'flame',stats:{opening:22},text:'Every hero starts each battle with 22 Shield.'},
+    prism:{name:'Flintglass Prism',icon:'shard',stats:{skill:6},text:'Every hero gains 6 skill power.'},
+    warden:{name:'Warden’s Seal',icon:'barrier',stats:{guard:2},text:'Every hero gains 2 Guard.'},
+    bell:{name:'Marching Bell',icon:'hammer',stats:{power:5},text:'Every hero gains 5 attack.'},
+    moss:{name:'Mossbound Idol',icon:'idol',stats:{heal:10,hp:8},text:'Every hero gains 8 maximum HP and 10 healing power.'},
+  };
   A.DIFFICULTY = [
     {name:'Delver',mult:1,reward:1,level:1},
     {name:'Veteran',mult:1.25,reward:1.5,level:3},

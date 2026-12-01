@@ -64,7 +64,7 @@
   const byWounds=(a,b)=>(a.hp/a.max-b.hp/b.max) || (a.hp-b.hp);
 
   function pawn(meta,def) {
-    const gear=meta.gear||[],talents=meta.talents||[],stats=A.stats(def,gear,talents);
+    const gear=meta.gear||[],talents=meta.talents||[],stats=A.stats(def,gear,talents,meta.relic);
     const learned=A.skillBuild(def,talents);
     if(talents.length) def={...def,...learned};
     const scale=meta.scale||1;
@@ -80,7 +80,7 @@
 
   function lineup(run) {
     return [
-      ...run.party.map((member,i)=>pawn({...member,uid:'p'+i,side:'party',ward:run.ward,trained:run.trained},A.HEROES[member.id])),
+      ...run.party.map((member,i)=>pawn({...member,uid:'p'+i,side:'party',relic:run.relic,ward:run.ward,trained:run.trained},A.HEROES[member.id])),
       ...A.encounter(run).map(meta=>pawn(meta,A.ENEMIES[meta.id])),
     ];
   }

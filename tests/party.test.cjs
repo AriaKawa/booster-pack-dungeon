@@ -288,9 +288,11 @@ test('floor management carries gear and talents into combat without healing or r
   assert(A.equip(p,'flint',gear.id));
   assert(flint.gear.includes(gear.id));
   assert(!r.party.find(h=>h.id===gearOwner).gear.includes(gear.id));
+  const afterSwap=Math.min(hp,A.stats(A.HEROES.flint,flint.gear).hp);
+  assert.equal(flint.hp,afterSwap);
   assert(A.learn(p,'flint','training'));
   assert(flint.talents.includes('training'));
-  assert.equal(flint.hp,hp);
+  assert.equal(flint.hp,afterSwap);
   const cap=A.stats(A.HEROES.flint,flint.gear,flint.talents).hp;
   flint.hp=Math.floor(cap/2);
   const hurt=flint.hp;
@@ -318,6 +320,58 @@ test('floor management carries gear and talents into combat without healing or r
   assert.equal(queued.max,cap);
   assert.equal(queued.hp,hurt);
   assert.equal(loaded.run.floor,1);
+});
+
+test('legacy loadouts keep one equipped item and retain replaced gear in inventory', () => {
+  const p=A.newProfile();
+  p.equips.flint={Charm:'g9_0',Armor:'g5_0',Weapon:'g0_0'};
+  p.equips.wren={};
+  p.equips.moss={};
+  const db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  A.save(p,driver);
+  const migrated=A.load(driver);
+  assert.deepEqual(migrated.equips.flint,{Weapon:'g0_0'});
+  assert(migrated.gear.g5_0 && migrated.gear.g9_0);
+  assert(A.equip(migrated,'flint','g5_0'));
+  assert.deepEqual(migrated.equips.flint,{Armor:'g5_0'});
+  assert(migrated.gear.g0_0);
+  assert(A.unequip(migrated,'flint','g5_0'));
+  assert.equal(A.equipped(migrated,'flint'),undefined);
+});
+
+test('one relic affects every hero, survives a reload, and new ones drop after elites', () => {
+  const p=A.newProfile();
+  assert(p.relics.wayfarer);
+  assert(!A.equipRelic(p,'hearth'));
+  assert(!A.equipRelic(p,'constructor'));
+  assert(A.equipRelic(p,'wayfarer'));
+  assert(A.start(p,0,7));
+  assert.equal(p.run.relic,'wayfarer');
+  for(const h of p.run.party) assert.equal(h.hp,A.stats(A.HEROES[h.id],h.gear,h.talents).hp+16);
+  p.relics.hearth=true;
+  assert(A.equipRelic(p,'hearth'));
+  assert.equal(p.run.relic,'hearth');
+  for(const h of p.run.party) assert.equal(h.hp,A.stats(A.HEROES[h.id],h.gear,h.talents).hp);
+  p.run.floor=3;
+  const room=A.available(p.run)[0];
+  assert.equal(room.type,'elite');
+  assert(A.enter(p,room.id));
+  assert(A.begin(p));
+  assert(!A.equipRelic(p,null));
+  const simulation=A.simulate(p.run),units=simulation.frames[0].units;
+  assert(units.filter(u=>u.side==='party').every(u=>u.shield===22));
+  assert(units.filter(u=>u.side==='enemy').every(u=>u.shield===0));
+  const won={won:true,hp:Object.fromEntries(p.run.party.map(h=>[h.id,h.hp]))};
+  assert(A.finish(p,room.id,won));
+  assert(!A.finish(p,room.id,won));
+  const drop=p.run.recent.relic;
+  assert(drop && drop!=='wayfarer' && drop!=='hearth' && p.relics[drop]);
+  assert.deepEqual(p.run.relicDrops,[drop]);
+  const loaded=A.load({getItem:()=>JSON.stringify(p)});
+  assert.equal(loaded.relic,'hearth');
+  assert.equal(loaded.run.relic,'hearth');
+  assert.deepEqual(loaded.relics,p.relics);
+  assert.deepEqual(loaded.run.relicDrops,[drop]);
 });
 
 function expedition(seed,difficulty) {
