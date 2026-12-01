@@ -17,7 +17,7 @@ Recruit a four-hero party, equip it at camp, and send it into an eight-room dung
 
 The roster has 50 heroes across Tanks, Fighters, Rangers, Mages, and Supports. Each has a distinct skill. There are 120 items across 12 gear families and 10 material or enchantment variants. Each hero can equip one weapon, one armor piece, and one charm. Some gear grants combat effects, and some weapons fit specific roles.
 
-Three recruit packs and an Armory pack begin in your stash. Packs give five finds, at least one Rare or better. An Epic or better is guaranteed after seven packs without one, tracked separately for recruit and Armory packs. Duplicate finds convert to shards. Choose a locked hero or item in the full catalog to recruit or forge it directly with shards.
+Three recruit packs and an Armory pack begin in your stash. Each pack gives one Rare-or-better reward. Common recruits and gear are available through crafting. An Epic or better is guaranteed after seven packs without one, tracked separately for recruit and Armory packs. Duplicate finds convert to shards. Choose a locked hero or item in the full catalog to recruit or forge it directly with shards.
 
 Room rewards are banked immediately. Campfires offer healing or training, supply caches drop Armory packs, and shrines offer tradeoffs. Defeating the boss awards bonus packs. Both harder difficulties can unlock through levels or wins. Ward effects, HP, and training reset with each expedition. If you reload during a fight, its deterministic replay starts again from the saved deployment.
 

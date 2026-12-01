@@ -96,8 +96,11 @@
       }
       const rev=raw.reveal;
       const catalog=rev?.kind==='hero' ? A.HEROES : A.GEAR;
-      if (A.PACKS[rev?.pack]?.kind===rev?.kind && rev?.pulls?.length===5 &&
-          rev.pulls.every(card=>catalog[card.id])) p.reveal=rev;
+      if (A.PACKS[rev?.pack]?.kind===rev?.kind && Array.isArray(rev?.pulls) &&
+          [1,5].includes(rev.pulls.length) && rev.pulls.every(card=>catalog[card?.id])) {
+        const seen=Array.isArray(rev.revealed)?rev.revealed:[];
+        p.reveal={...rev,revealed:[...new Set(seen)].filter(i=>Number.isInteger(i)&&i>=0&&i<rev.pulls.length)};
+      }
       return p;
     } catch (_) { return A.newProfile(); }
   };
@@ -105,7 +108,7 @@
     try { storage.setItem(A.SAVE,JSON.stringify(profile)); return true; } catch (_) { return false; }
   };
 
-  const odds = [[.75,.20,.045,.005],[0,.83,.15,.02],[0,0,.90,.10]];
+  const odds = [[0,.83,.15,.02],[0,0,.90,.10]];
   A.ODDS = odds;
   function rarity(table,random) {
     let roll=random();
@@ -128,23 +131,17 @@
     const owned=pack.kind==='hero'?p.heroes:p.gear;
     const catalog=pack.kind==='hero'?A.HEROES:A.GEAR;
     const pity=p.pity[pack.kind]===7;
-    const pulls=[];
-    for(let i=0;i<5;i++) {
-      const tier=rarity(odds[i===4?(pity?2:1):0],random);
-      const pool=pack.pool.filter(key=>catalog[key].rarity===tier && !pulls.some(pull=>pull.id===key));
-      const min=i===4?(pity?2:1):0;
-      const candidates=pool.length?pool:pack.pool.filter(key=>!pulls.some(pull=>pull.id===key) && catalog[key].rarity>=min);
-      const fresh=candidates.filter(key=>!owned[key]);
-      const entry=catalog[A.select(fresh.length && random()<.7?fresh:candidates,random)];
-      const newItem=!owned[entry.id], shards=newItem?0:A.RARITIES[entry.rarity].shards;
-      owned[entry.id]=true;
-      p.shards+=shards;
-      pulls.push({id:entry.id,newItem,rarity:entry.rarity,shards});
-    }
-    p.pity[pack.kind]=pulls.some(item=>item.rarity>=2)?0:p.pity[pack.kind]+1;
+    const tier=rarity(odds[pity?1:0],random);
+    const candidates=pack.pool.filter(key=>catalog[key].rarity===tier);
+    const fresh=candidates.filter(key=>!owned[key]);
+    const entry=catalog[A.select(fresh.length && random()<.7?fresh:candidates,random)];
+    const newItem=!owned[entry.id], shards=newItem?0:A.RARITIES[entry.rarity].shards;
+    owned[entry.id]=true;
+    p.shards+=shards;
+    p.pity[pack.kind]=entry.rarity>=2?0:p.pity[pack.kind]+1;
     p.packs[id]--;
     p.packed++;
-    return p.reveal={pack:id,kind:pack.kind,pity,pulls:pulls.sort((a,b)=>a.rarity-b.rarity)};
+    return p.reveal={pack:id,kind:pack.kind,pity,pulls:[{id:entry.id,newItem,rarity:entry.rarity,shards}],revealed:[]};
   };
   A.craft = (p,id,kind) => {
     const [catalog,owned]=kind==='hero'?[A.HEROES,p.heroes]:[A.GEAR,p.gear];

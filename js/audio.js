@@ -125,6 +125,15 @@
       tone(285, 0.088, { end: 148, delay: 0.086, vol: 0.23 });
       noise(0.12, { filter: 'highpass', freq: 4700, delay: 0.144, vol: 0.18 });
     },
+    sealWindup() {
+      noise(0.31, { filter: 'bandpass', freq: 1800, end: 6300, vol: 0.26 });
+      tone(155, 0.32, { end: 350, type: 'sine', vol: 0.18 });
+    },
+    sealBurst() {
+      tone(88, 0.31, { end: 38, type: 'sine', vol: 0.27 });
+      arp([294, 440, 587], 0.045, { delay: 0.05, vol: 0.12, dur: 0.17 });
+      noise(0.22, { filter: 'highpass', freq: 7100, end: 3900, vol: 0.18 });
+    },
     packOpen: () => arp([392, 523, 784], 0.045, { vol: 0.13, dur: 0.1 }),
     deal() {
       noise(0.045, { filter: 'bandpass', freq: 1900, vol: 0.29 });

@@ -19,31 +19,46 @@ test('50 individual kits across five roles and 120 distinct items', () => {
   }
 });
 
-test('pack pulls are distinct, guaranteed Rare+, and awarded once', () => {
-  for (const id of Object.keys(A.PACKS)) for (let seed=0;seed<70;seed++) {
+test('each pack grants exactly one Rare+ reward and awards it once', () => {
+  for (const [id,pack] of Object.entries(A.PACKS)) for (let seed=0;seed<70;seed++) {
     const p=A.newProfile();
+    p.packs[id]=2;
+    const owned=pack.kind==='hero'?p.heroes:p.gear;
+    const count=Object.keys(owned).length;
     const found=A.open(p,id,A.rng(seed));
-    assert.equal(p.packs[id],0);
-    assert.equal(found.pulls.length,5);
-    assert.equal(new Set(found.pulls.map(c=>c.id)).size,5);
-    assert(found.pulls.some(c=>c.rarity>=1));
-    assert(A.open(p,id,A.rng(seed))===null);
+    assert.equal(p.packs[id],1);
+    assert.equal(p.packed,1);
+    assert.equal(found.pulls.length,1);
+    const reward=found.pulls[0];
+    assert(reward.rarity>=1 && pack.pool.includes(reward.id));
+    assert.equal(Object.keys(owned).length,count+Number(reward.newItem));
+    assert.equal(p.shards,reward.shards);
+    assert.equal(A.open(p,id,A.rng(seed)),null);
   }
 });
 
-test('hero and equipment pity are independent even when a rarity runs out', () => {
+test('each eighth unlucky pack guarantees Epic+ and duplicates award shards once', () => {
   const p=A.newProfile();
-  p.pity={hero:7,gear:6};
+  p.packs.vanguard=8;
+  p.pity.gear=6;
+  for (let count=1;count<=7;count++) {
+    const found=A.open(p,'vanguard',()=>0);
+    assert.equal(found.pulls[0].rarity,1);
+    assert.equal(found.pity,false);
+    assert.equal(p.pity.hero,count);
+    p.reveal=null;
+  }
   const high=A.open(p,'vanguard',()=>.999999);
   assert.equal(high.pity,true);
-  assert(high.pulls.some(c=>c.rarity>=2));
+  assert.equal(high.pulls[0].rarity,3);
   assert.equal(p.pity.hero,0);
   assert.equal(p.pity.gear,6);
   p.reveal=null;
   for (const id of Object.keys(A.GEAR)) p.gear[id]=true;
-  const dupes=A.open(p,'armory',A.rng(1));
-  assert(dupes.pulls.every(c=>!c.newItem && c.shards>0));
-  assert(p.shards>=dupes.pulls.reduce((a,b)=>a+b.shards,0));
+  const before=p.shards;
+  const {pulls:[duplicate]}=A.open(p,'armory',A.rng(1));
+  assert.equal(duplicate.newItem,false);
+  assert.equal(p.shards-before,A.RARITIES[duplicate.rarity].shards);
 });
 
 test('equipment can move between heroes and cannot be duplicated', () => {
@@ -60,7 +75,7 @@ test('equipment can move between heroes and cannot be duplicated', () => {
   assert(A.stats(A.HEROES.moss,['g0_1']).triggers.includes('burn'));
 });
 
-test('save round-trip preserves an unopened reveal and the original game save', () => {
+test('save round-trip preserves a reveal, old five-reward reveals, and the original game save', () => {
   const old='booster-pack-dungeon-save-v1';
   const db=new Map([[old,JSON.stringify({gold:300,settings:{music:false,muted:true}})]]);
   const driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
@@ -68,11 +83,17 @@ test('save round-trip preserves an unopened reveal and the original game save', 
   assert.equal(p.settings.music,false);
   assert.equal(p.settings.muted,true);
   const v=A.open(p,'arcana',A.rng(8));
-  v.revealed=[0,2];
+  v.returnTo='talents';
   assert(A.save(p,driver));
   const q=A.load(driver);
   assert.deepEqual(q.reveal,v);
   assert.equal(q.gold,p.gold);
+  q.reveal.pulls=A.PACKS.arcana.pool.slice(0,5).map(id=>({id,newItem:true,rarity:A.HEROES[id].rarity,shards:0}));
+  q.reveal.revealed=[0,2];
+  assert(A.save(q,driver));
+  const preserved=A.load(driver);
+  assert.deepEqual(preserved.reveal,q.reveal);
+  assert.equal(preserved.packed,1);
   assert.equal(JSON.parse(db.get(old)).gold,300);
 });
 

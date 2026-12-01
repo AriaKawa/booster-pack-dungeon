@@ -15,7 +15,7 @@
     ctx.closePath();
   }
 
-  BPD.attachPackTear = function (button, pack, onOpen, onDeal) {
+  BPD.attachPackTear = function (button, pack, onOpen, onDeal, cinematic=false) {
     const UI = BPD.UI, sfx = BPD.sfx;
     const canvas = button.querySelector('canvas');
     const ctx = canvas.getContext('2d');
@@ -64,8 +64,9 @@
           ctx.rect(left, -20, right - left, height + 20);
           ctx.clip();
         }
-        ctx.translate(tip + 30 * direction * release, seam - 26 * release);
-        ctx.rotate(direction * (amount * .21 + release * .94));
+        const throwDistance = cinematic ? 44 : 30;
+        ctx.translate(tip + throwDistance * direction * release, seam - 26 * release);
+        ctx.rotate(direction * (amount * .21 + release * (cinematic ? 1.7 : .94)));
         ctx.translate(-tip, -seam);
         ctx.globalAlpha = 1 - release;
         trace(ctx, true);
@@ -76,6 +77,13 @@
           ctx.globalAlpha = 1 - release / .45;
           for (let x = Math.max(2, Math.floor(left)); x < Math.min(width - 2, Math.ceil(right)); x++) {
             px(x % 3 === 0 ? '#fff8d3' : pack.light, x, seamY(x), 1, 1);
+          }
+          if (cinematic) {
+            ctx.globalCompositeOperation = 'screen';
+            for (let x = Math.max(0, Math.floor(left)); x < Math.min(width, Math.ceil(right)); x++) {
+              px(x % 3 === 0 ? '#ffffffa8' : pack.light + '70', x, seamY(x) - 2, 1, 5);
+            }
+            ctx.globalCompositeOperation = 'source-over';
           }
           px('#fff5c4', tip - 2, seamY(tip) - 2, 4, 4);
           px('#fffdf1', tip - 4, seamY(tip) - 1, 8, 2);
@@ -113,19 +121,20 @@
       button.setAttribute('aria-label', 'Pack torn open');
       sfx.play('tear');
       const r = UI.rectInStage(button);
-      const edge = direction > 0 ? .81 : .19;
+      const edge = direction > 0 ? .76 : .24;
       const colors = ['#fff6c3', pack.light, pack.color, '#fcfafa'];
-      UI.burst(r.x + r.w * edge, r.y + r.h * .2, colors, 44, { speed: 6, size: 4 });
-      UI.burst(r.x + r.w * .50, r.y + r.h * .30, colors, 20, { speed: 3, size: 3 });
-      animate(390, (t) => render(1, t), onDeal);
+      if (cinematic) sfx.play('sealBurst');
+      UI.burst(r.x + r.w * edge, r.y + r.h * .25, colors, 44, { speed: 6, size: 4, spread: 225 });
+      UI.burst(r.x + r.w * .5, r.y + r.h * .28, colors, 20, { speed: 3, size: 3, spread: 160 });
+      animate(cinematic ? 650 : 390, (t) => render(1, t), onDeal);
     }
     function startClick() {
       if (running) return;
       running = true;
       button.classList.add('working');
       sfx.unlock();
-      sfx.play('foilPull');
-      animate(275, (t) => render(t * t * (3 - 2 * t), 0), snap);
+      sfx.play(cinematic ? 'sealWindup' : 'foilPull');
+      animate(cinematic ? 385 : 275, (t) => render(t * t * (3 - 2 * t), 0), snap);
     }
     function point(e) {
       const box = button.getBoundingClientRect();

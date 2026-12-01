@@ -23,7 +23,7 @@
   const button=(action,label,extra='',opts='')=>`<button type="button" class="button ${extra}" data-act="${action}" ${opts}>${label}</button>`;
   const heading=(title,sub)=>`<header class="page-heading"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</header>`;
   const badge=(text,cls='')=>`<span class="tag ${cls}">${text}</span>`;
-  const med=(name)=>`<span class="medallion">${icon({packs:'pack',collection:'cards',rewards:'cache'}[name])}</span>`;
+  const med=(glyph)=>`<span class="medallion">${icon(glyph)}</span>`;
   const flash=(msg,bad=false)=>{
     const host=document.getElementById('notices'), node=document.createElement('div');
     node.className='notice'+(bad?' bad':'');node.textContent=msg;host.replaceChildren(node);
@@ -46,16 +46,21 @@
   B.makeRng=A.rng;
   B.art={packURL:A.packURL};
   B.UI={state:{P:p,screen:'hub'},rectInStage:el=> {
-    const r=el.getBoundingClientRect(), stage=root.getBoundingClientRect();
-    return {x:r.left-stage.left,y:r.top-stage.top,w:r.width,h:r.height};
-  }, burst(x,y,colors,count){
-    const host=document.getElementById('particles');
+    const r=el.getBoundingClientRect();
+    return {x:r.left,y:r.top,w:r.width,h:r.height};
+  }, burst(x,y,colors,count,{spread=100,size=4,speed=3}={}){
     if(matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    for(let i=0;i<Math.min(14,count);i++){
-      const el=document.createElement('i');
-      el.style.cssText=`left:${x}px;top:${y}px;--color:${colors[i%colors.length]};--dx:${Math.round((Math.random()-.5)*115)}px;--dy:${Math.round((Math.random()-.68)*92)}px`;
-      host.append(el);setTimeout(()=>el.remove(),480);
+    const host=document.getElementById('particles');
+    const fragment=document.createDocumentFragment(),dots=[];
+    for(let i=0;i<Math.min(28,count);i++){
+      const el=document.createElement('i'),angle=Math.random()*Math.PI*2;
+      const length=spread*(.24+Math.random()*.76),duration=350+speed*52+Math.random()*160;
+      el.style.cssText=`left:${x}px;top:${y}px;--color:${colors[i%colors.length]};`+
+        `--dx:${Math.cos(angle)*length}px;--dy:${Math.sin(angle)*length*.74}px;--time:${duration}ms;--size:${1+Math.floor(Math.random()*size)}px`;
+      dots.push(el);fragment.append(el);
     }
+    host.append(fragment);
+    setTimeout(()=>dots.forEach(el=>el.remove()),850);
   }};
   sfx.muted=p.settings.muted;
 
@@ -161,7 +166,7 @@
   }
   function help() {
     modal('How to play',`<div class="guide">
-      <p><b>Recruit.</b> Open Vanguard, Arcana and Wilds packs to unlock heroes. Armory packs hold gear. A pack gives five finds with at least one Rare.</p>
+      <p><b>Recruit.</b> Open Vanguard, Arcana and Wilds packs to unlock heroes. Armory packs hold gear. Each pack contains one Rare-or-better reward. Common recruits and equipment can be crafted with shards.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend skill points. Heroes earn XP from cleared rooms. Each hero can equip one item. Equip a relic to buff the whole party and earn more from elites and bosses.</p>
       <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the teal area. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Pick a campfire to recover. The boss drops bonus packs. Duplicates become shards you can trade for a specific hero or item.</p>
@@ -176,16 +181,17 @@
         ${button('delve',p.run?'Continue expedition':'Enter dungeon','primary')}
         <div class="row">${button('options','Options','small')}${button('help','How to Play','small')}</div>
       </div>
-      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('packs','Packs','packs',countPacks())}${item('party','Party','collection')}${item('gear','Armory','rewards')}</nav>`,'hub');
+      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('packs','Packs','pack',countPacks())}${item('party','Party','cards')}${item('gear','Armory','shield')}</nav>`,'hub');
   }
   function difficulty() {
     set(`${top('Expedition')}${heading('Choose your descent','Eight rooms. One party. Every cleared room pays out.')}
     <div class="difficulty-grid">${A.DIFFICULTY.map((d,i)=>{
       const locked=A.level(p)<d.level && p.wins<i;
-      return `<article class="panel difficulty ${locked?'locked':''}">
-        ${sprite(['guardian','knight','stag'][i],true)}<h2>${d.name}</h2>
+      return `<article class="panel difficulty ${locked?'locked':''}" data-depth="${i}">
+        <div class="difficulty-emblem">${sprite(['guardian','knight','stag'][i],true)}</div>
+        <h2>${d.name}</h2>
         <p>${['A forgiving first expedition.','Tougher enemies and better loot.','The vault at its most dangerous.'][i]}</p>
-        ${badge(d.reward+'× rewards')}${button('start',locked?'Unlock at level '+d.level:'Enter','primary',`data-i="${i}" ${locked?'disabled':''}`)}
+        ${badge(icon('gold','icon inline-icon')+d.reward+'× rewards')}${button('start',locked?'Unlock at level '+d.level:'Enter','primary',`data-i="${i}" ${locked?'disabled':''}`)}
       </article>`;
     }).join('')}</div><p class="difficulty-hint">${p.party.map(id=>html(A.HEROES[id].name)).join(' · ')}</p>`,'camp-page');
   }
@@ -229,31 +235,40 @@
     if(restore) rail.querySelector('[data-act="buy"][data-id="'+control.dataset.id+'"]')?.focus({preventScroll:true});
   }
   function odds() {
-    modal('Pack odds',`<p>Each pack guarantees one Rare or better. After seven packs of the same kind without an Epic, the next pack guarantees Epic or better. Recruit and Armory counters are separate.</p>
-    <table><thead><tr><th>Rarity</th><th>Slots 1–4</th><th>Guaranteed slot</th><th>Pity slot</th><th>Duplicate</th></tr></thead><tbody>
+    modal('Pack odds',`<p>Each pack contains one reward. Recruit and Armory track pity separately. After seven packs of one kind without an Epic or Legendary, the eighth guarantees one.</p>
+    <table><thead><tr><th>Rarity</th><th>Standard</th><th>With pity</th><th>Duplicates</th></tr></thead><tbody>
     ${A.RARITIES.map((r,i)=>`<tr><th style="color:${r.color}">${r.name}</th>${A.ODDS.map(t=>`<td>${Math.round(t[i]*1000)/10}%</td>`).join('')}<td>${r.shards} shards</td></tr>`).join('')}</tbody></table>
-    <p>Each hero and item has one copy. Four recruit and equipment packs wait in a new save.</p>`);
+    <p>Common rewards are available through crafting. Recruit pity ${p.pity.hero}/7 · Armory pity ${p.pity.gear}/7</p>`);
   }
-  function opening() {
+  const packPalette=pack=>`style="--pack-light:${pack.light};--pack-color:${pack.color}"`;
+  function opening(cinematic=false) {
     const pending=p.reveal, pack=A.PACKS[pending?.pack||state.pack];
     if(!pack){show('packs');return;}
     if(pending) {
       if(currentTab(pending.returnTo)) state.packReturn=pending.returnTo;
-      revealPage(pack,pending);
+      revealPage(pack,pending,cinematic);
       return;
     }
-    set(`${top(pack.name+' pack',p.run?'expedition':'hub')}${button('go','‹ Pack shop','small return-packs','data-to="'+state.packReturn+'"')}
-      <section class="seal-stage" style="--pack-light:${pack.light};--pack-glow:${pack.color}6a">
-        <div class="seal-orbit"></div>
-        ${button('quickOpen','Quick reveal','small seal-quick')}
-        <button type="button" class="tear-pack" id="tear" aria-label="Tear open ${pack.name} pack"><canvas width="92" height="110"></canvas><span class="seam-tab" aria-hidden="true">›</span><span class="seam-tab" aria-hidden="true">‹</span></button>
-        <div class="seal-copy"><h1>Break the seal</h1><p>Drag across the foil or click the pack</p></div>
+    set(`${top(pack.name+' pack',p.run?'expedition':'hub')}
+      <section class="seal-stage" ${packPalette(pack)}>
+        <header class="seal-copy"><h1>Break the seal</h1><p>${pack.caption}</p></header>
+        <div class="seal-display">
+          <div class="seal-orbit" aria-hidden="true"></div><div class="seal-impact" aria-hidden="true"></div>
+          <button type="button" class="tear-pack" id="tear" aria-label="Tear open ${pack.name} pack" aria-describedby="tear-help">
+            <canvas width="92" height="110" aria-hidden="true"></canvas>
+            <span class="seam-tab" aria-hidden="true">›</span><span class="seam-tab" aria-hidden="true">‹</span>
+          </button>
+          <div class="seal-card" aria-hidden="true">${icon(pack.shape)}</div>
+        </div>
+        <footer class="seal-footer"><p id="tear-help">Drag across the seam or click the pack to open.</p><div class="row">
+          ${button('go','Back to shop','small return-packs','data-to="'+state.packReturn+'"')}${button('quickOpen','Quick reveal','small seal-quick')}
+        </div></footer>
       </section>`,'opening');
-    B.attachPackTear(document.getElementById('tear'),pack,()=>openReward(pack),()=>{if(state.screen==='opening') opening();});
+    const tear=document.getElementById('tear');
+    B.attachPackTear(tear,pack,()=>openReward(pack),()=>{if(tear.isConnected) opening(true);},true);
   }
   function openReward(pack) {
     if(!A.open(p,pack.id)) return false;
-    p.reveal.revealed=[];
     p.reveal.returnTo=state.packReturn;
     save();
     return true;
@@ -273,57 +288,88 @@
     cue('packPick');
     if(quick || p.settings.quick) {
       if(!openReward(A.PACKS[id])) return;
-      cue('packOpen');show('opening');revealAll(true);
+      cue('packOpen');show('opening');revealAll(false);
     } else show('opening');
   }
   function itemArt(id,kind,cls='reveal-art') {
     if(kind==='hero') return sprite(id,false,cls);
     return `<img class="${cls}" src="${A.gearURL(id)}" alt="">`;
   }
-  function revealPage(pack,pending) {
+  const packDone=pending=>pending.revealed.length===pending.pulls.length;
+  const pullLabel=pull=>pull.newItem?'New unlock':'Duplicate · +'+pull.shards+' shards';
+  function revealPage(pack,pending,cinematic) {
     const catalog=pending.kind==='hero'?A.HEROES:A.GEAR;
     const rendered=pending.pulls.map((pull,i)=>{
-      const item=catalog[pull.id],flipped=pending.revealed?.includes(i);
-      return `<button type="button" class="pull ${flipped?'shown':''}" ${rarity(pull.rarity)} data-act="reveal" data-i="${i}" ${flipped?'disabled':''} aria-label="${flipped?html(item.name):'Reveal card '+(i+1)}">
-        <span class="pull-back">${icon(pack.shape,'reveal-art')}<span>Reveal</span></span>
-        <span class="pull-front">${itemArt(pull.id,pending.kind)}<b>${html(item.name)}</b><span>${item.role||item.slot} · ${A.RARITIES[pull.rarity].name}</span><em>${pull.newItem?'New':'+'+pull.shards+' shards'}</em></span>
+      const item=catalog[pull.id],flipped=pending.revealed.includes(i);
+      return `<button type="button" class="pull ${flipped?'shown':''}" ${rarity(pull.rarity)} data-act="reveal" data-i="${i}" data-tier="${pull.rarity}" ${flipped?'disabled':''} aria-label="${flipped?attr(item.name):'Reveal '+(pending.kind==='hero'?'recruit':'equipment')}">
+        <span class="pull-back" aria-hidden="true">${icon(pack.shape,'reveal-art')}<b>Reveal</b></span>
+        <span class="pull-front" aria-hidden="${!flipped}"><span class="pull-rarity">${A.RARITIES[pull.rarity].name}</span>
+          ${itemArt(pull.id,pending.kind)}<b>${html(item.name)}</b><span class="pull-role">${item.role?html(item.role+' · '+item.skill):item.slot}</span>
+          <em>${pullLabel(pull)}</em></span>
       </button>`;
     }).join('');
-    set(`${top(pack.name+' pack',p.run?'expedition':'hub')}${heading('The contents',pending.pity?'Pity activated · Epic or better guaranteed':'Turn over each find')}
-       <div class="pull-row">${rendered}</div><div class="row reveal-actions" id="reveal-actions"></div>`,'opening reveals');
+    const single=pending.pulls.length===1;
+    set(`${top(pack.name+' pack',p.run?'expedition':'hub')}
+      <section class="reveal-stage ${single?'single':''} ${cinematic?'dealing':''}" ${packPalette(pack)}>
+        <div class="reveal-aura" aria-hidden="true"></div>
+        ${heading(single?(pending.kind==='hero'?'Recruit':'Equipment'):'Pack rewards',pending.pity?'Pity reward · Epic or better':null)}
+        <div class="pull-row">${rendered}</div>
+        <p class="sr-only" id="reveal-status" role="status"></p>
+        <div class="row reveal-actions" id="reveal-actions"></div>
+      </section>`,'opening reveals');
     revealControls();
+    if(cinematic && single && !packDone(pending)) {
+      const stage=root.querySelector('.reveal-stage');
+      cue('deal');
+      stage.querySelector('.pull').focus({preventScroll:true});
+      setTimeout(()=>{if(stage.isConnected && p.reveal===pending) reveal(0);},
+        matchMedia('(prefers-reduced-motion: reduce)').matches?0:390);
+    }
   }
   function revealControls() {
-    const block=document.getElementById('reveal-actions');
-    if(!block || !p.reveal) return;
-    const done=(p.reveal.revealed||[]).length===5;
-    const id=p.reveal.pack;
-    block.innerHTML=done?`${button('donePack','Back to party','primary')}${p.packs[id]?button('another','Open another','',`data-id="${id}"`):''}${button('finds',p.reveal.kind==='hero'?'View party':'View armory')}`:
-      button('revealAll','Reveal all','primary');
+    const block=document.getElementById('reveal-actions'),pending=p.reveal;
+    if(!block || !pending) return;
+    const id=pending.pack;
+    const back=state.packReturn==='packs'?'shop':state.packReturn==='gear'?'equipment':currentTab(state.packReturn);
+    block.innerHTML=packDone(pending)?`${button('donePack','Back to '+back,'primary')}${p.packs[id]?button('another','Open another','',`data-id="${id}"`):''}${button('finds',pending.kind==='hero'?'View recruits':'View armory')}`:
+      pending.pulls.length>1?button('revealAll','Reveal all','primary'):'';
   }
-  function reveal(i,voice=true) {
-    const pending=p.reveal,pull=pending?.pulls[i];
-    if(!pull || state.screen!=='opening' || pending.revealed?.includes(i)) return;
-    (pending.revealed??=[]).push(i);
-    const el=root.querySelector(`.pull[data-i="${i}"]`);
-    el.classList.add('shown');el.disabled=true;el.setAttribute('aria-label',(pending.kind==='hero'?A.HEROES:A.GEAR)[pull.id].name);
-    if(voice) { cue('flip');cue(A.RARITIES[pull.rarity].name.toLowerCase()); }
-    if(pull.rarity>=2) {
-      const r=B.UI.rectInStage(el);
-      B.UI.burst(r.x+r.w/2,r.y+r.h/2,[A.RARITIES[pull.rarity].color,'#f9e5b4'],14);
-    }
+  function reveal(i,animate=true) {
+    const pending=p.reveal,pull=pending?.pulls[i],el=root.querySelector(`.pull[data-i="${i}"]`);
+    if(!pull || !el || state.screen!=='opening' || pending.revealed.includes(i)) return;
+    pending.revealed.push(i);
+    const restore=document.activeElement===el;
+    const item=(pending.kind==='hero'?A.HEROES:A.GEAR)[pull.id];
+    el.classList.add('shown');
+    el.disabled=true;
+    el.setAttribute('aria-label',item.name);
+    el.querySelector('.pull-front').setAttribute('aria-hidden','false');
+    const level=A.RARITIES[pull.rarity];
+    document.getElementById('reveal-status').textContent=level.name+' '+item.name+'. '+pullLabel(pull);
+    if(animate) {
+      cue('flip');
+      const aura=el.closest('.reveal-stage');
+      aura.style.setProperty('--reward-light',level.color);
+      aura.dataset.tier=pull.rarity;
+      aura.classList.remove('dealing');
+      el.classList.add('turning');
+      setTimeout(()=>{
+        if(!el.isConnected) return;
+        cue(level.name.toLowerCase());
+        aura.classList.add('struck');
+        const r=B.UI.rectInStage(el);
+        B.UI.burst(r.x+r.w/2,r.y+r.h*.42,[level.color,'#f9e5b4','#fff7e3'],8+pull.rarity*7,{spread:pull.rarity>=2?240:140});
+      },matchMedia('(prefers-reduced-motion: reduce)').matches?0:225);
+    } else cue(level.name.toLowerCase());
     save();revealControls();
+    if(restore) root.querySelector('[data-act="donePack"]')?.focus({preventScroll:true});
   }
-  function revealAll(quick=false) {
+  function revealAll(animate=true) {
     const pending=p.reveal;
-    if(!pending) return;
-    const list=pending.pulls.map((_,i)=>i).filter(i=>!pending.revealed?.includes(i));
-    list.forEach((i,n)=>setTimeout(()=>{
-      if(p.reveal===pending && state.screen==='opening') reveal(i,!quick || n===list.length-1);
-    },n*(quick?60:175)));
+    pending?.pulls.forEach((_,i)=>reveal(i,animate));
   }
   function closePack(to) {
-    if((p.reveal?.revealed||[]).length<5) return;
+    if(!p.reveal || !packDone(p.reveal)) return;
     p.reveal=null;save();
     if(to==='opening') openPack(state.pack);
     else show(to);
@@ -521,8 +567,8 @@
           ${icon({battle:'skirmish',elite:'elite',treasure:'cache',camp:'camp',event:'shrine',boss:'boss'}[n.type]||item.icon)}<span>${item.name}</span></button>`;
     }).join('');
     set(`${top('Dungeon route','hub',true)}${heading('The Hollow Vault','Choose a lit room. The route changes with each expedition.')}
-      <div class="map-panel panel"><div class="floors">${r.rooms.map((_,i)=>`<span class="${r.floor===i?'current':''}">${i===7?'Boss':i+1}</span>`).join('')}</div>
-        <div class="course"><svg aria-hidden="true" viewBox="0 0 940 344" preserveAspectRatio="none">${bridges}</svg>${blocks}</div></div>
+      <div class="map-scroll"><div class="map-panel panel"><div class="floors">${r.rooms.map((_,i)=>`<span class="${r.floor===i?'current':''}">${i===7?'Boss':i+1}</span>`).join('')}</div>
+        <div class="course"><svg aria-hidden="true" viewBox="0 0 940 344" preserveAspectRatio="none">${bridges}</svg>${blocks}</div></div></div>
       <div class="map-footer"><div class="vitals">${vitals(r.party)}</div>${button('abandon','End expedition','danger small')}</div>`,'dungeon-page');
   }
 
@@ -663,7 +709,7 @@
         [['offer','Accept the ward','Start every remaining battle with 25 Shield per hero.'],['leave','Gather herbs','Recover up to 22 HP per hero now.']]],
     };
     const [name,desc,picture,choices]=messages[t];
-    set(`${top('Room '+(room.floor+1),'hub',true)}<div class="panel result">
+    set(`${top('Room '+(room.floor+1),'hub',true)}<div class="panel result" data-room="${t}">
       ${icon(picture,'large-icon')}<h1>${name}</h1><p>${desc}</p>
       <div class="choice-list">${choices.map(([id,label,detail])=>`<button class="choice" data-act="utility" data-id="${id}"><b>${label}</b><span>${detail}</span></button>`).join('')}</div>
       </div>`,'dungeon-page result-page');
@@ -740,7 +786,7 @@
     resumePack:()=>{if(p.reveal) openPack(p.reveal.pack);},
     quickOpen:()=>{if(p.reveal)return;openPack(state.pack,true);},
     reveal:el=>reveal(Number(el.dataset.i)),
-    revealAll:()=>{cue('menuOpen');revealAll(false);},
+    revealAll:()=>{cue('menuOpen');revealAll();},
     donePack:()=>closePack(state.packReturn),
     another:el=>{state.pack=el.dataset.id;closePack('opening');},
     finds:()=>closePack(p.reveal?.kind==='hero'?'roster':'gear'),
