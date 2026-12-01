@@ -64,14 +64,16 @@
   const byWounds=(a,b)=>(a.hp/a.max-b.hp/b.max) || (a.hp-b.hp);
 
   function pawn(meta,def) {
-    const gear=meta.gear||[],stats=A.stats(def,gear);
+    const gear=meta.gear||[],talents=meta.talents||[],stats=A.stats(def,gear,talents);
+    const learned=A.skillBuild(def,talents);
+    if(talents.length) def={...def,...learned};
     const scale=meta.scale||1;
     const max=int(stats.hp*scale);
     return {
       id:meta.id,uid:meta.uid,side:meta.side,role:def.role,def,plan:meta.plan||'hold',gear,
       x:meta.spot[0],y:meta.spot[1],max,hp:meta.hp??max,power:int(stats.power*scale)+(meta.trained||0)*5,
       range:stats.range,period:stats.period,move:stats.move,guard:stats.guard,heal:stats.heal,skill:stats.skill,scale,
-      triggers:stats.triggers,status:{},shield:stats.triggers.filter(g=>g==='oath').length*36+(meta.ward||0),
+      triggers:stats.triggers,status:{},shield:stats.opening+stats.triggers.filter(g=>g==='oath').length*36+(meta.ward||0),
       attackAt:0,path:null,gait:'idle',stride:0,travelHeading:null,heading:meta.side==='enemy'?4:0,castAt:Math.round(def.charge*.68),attacks:0,phased:false,
     };
   }

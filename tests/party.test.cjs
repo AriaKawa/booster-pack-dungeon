@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'core', 'movement', 'locomotion', 'battle']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'talents', 'core', 'movement', 'locomotion', 'battle']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -237,6 +237,87 @@ test('battle and route progress reload and bank each reward exactly once', () =>
   const gold=p.gold;
   assert(!A.finish(p,r.selected.id,result));
   assert.equal(p.gold,gold);
+});
+
+test('every hero tree gives its own technique and passive, with level and branch prerequisites', () => {
+  const techniques=new Set(),passives=new Set();
+  for(const hero of Object.values(A.HEROES)) {
+    const tree=A.TREES[hero.id],p=A.newProfile();
+    p.heroes[hero.id]=true;
+    assert.equal(tree.length,7);
+    assert(tree.every(perk=>perk.text && !perk.text.includes('undefined')));
+    const technique=tree.find(perk=>perk.id==='technique');
+    techniques.add(technique.name);
+    passives.add(tree.find(perk=>perk.id==='personal').name);
+    const [op,field,increment]=technique.edit;
+    const changed=A.skillBuild(hero,['technique']).steps.find(step=>step[0]===op);
+    const before=hero.steps.find(step=>step[0]===op),column=field==='power'?1:2;
+    assert.equal(changed[column],before[column]+increment);
+    assert(!A.learn(p,hero.id,'training'));
+    p.heroGrowth[hero.id]={xp:25,talents:[]};
+    assert(A.learn(p,hero.id,'focus'));
+    assert(!A.learn(p,hero.id,'training'));
+    assert(!A.learn(p,hero.id,'focus'));
+    assert.equal(A.heroProgress(p,hero.id).points,0);
+    p.heroGrowth[hero.id].xp=490;
+    assert(!A.learn(p,hero.id,'capstone'));
+    for(const id of ['technique','tempo','training','personal','mastery','capstone']) assert(A.learn(p,hero.id,id));
+    assert.equal(A.heroProgress(p,hero.id).points,0);
+    assert.equal(A.skillBuild(hero,A.heroProgress(p,hero.id).talents).charge,hero.charge-12);
+  }
+  assert.equal(techniques.size,50);
+  assert.equal(passives.size,50);
+});
+
+test('floor management carries gear and talents into combat without healing or resetting the run', () => {
+  const p=startBattle(1),r=p.run;
+  const flint=r.party[0], gear=A.GEAR.g0_0;
+  assert(!A.equip(p,'flint',gear.id));
+  assert(!A.buy(p,'armory'));
+  assert(!A.open(p,'armory'));
+  assert(!A.assignParty(p,0,'cinder'));
+  const result=A.simulate(r);
+  assert(A.finish(p,r.selected.id,result));
+  assert.equal(r.mode,'reward');
+  assert.equal(r.recent.heroLevels.length,4);
+  assert.equal(A.heroProgress(p,'flint').level,2);
+  assert.equal(A.heroProgress(p,'moss').xp,30);
+  assert.equal(A.heroProgress(p,'cinder').xp,0);
+  const hp=flint.hp;
+  const gearOwner=A.equipOwner(p,gear.id);
+  assert(A.equip(p,'flint',gear.id));
+  assert(flint.gear.includes(gear.id));
+  assert(!r.party.find(h=>h.id===gearOwner).gear.includes(gear.id));
+  assert(A.learn(p,'flint','training'));
+  assert(flint.talents.includes('training'));
+  assert.equal(flint.hp,hp);
+  const cap=A.stats(A.HEROES.flint,flint.gear,flint.talents).hp;
+  flint.hp=Math.floor(cap/2);
+  const hurt=flint.hp;
+  assert(A.assignParty(p,0,'cinder'));
+  assert.deepEqual(r.party[0].spot,flint.spot);
+  assert(r.party[0].hp<=A.stats(A.HEROES.cinder,r.party[0].gear).hp/2);
+  assert.equal(r.reserve.flint,hurt);
+  assert(A.assignParty(p,0,'flint'));
+  assert.equal(r.party[0].hp,hurt);
+  assert(A.setPlan(p,'flint','break'));
+  assert.equal(r.party[0].plan,'break');
+  assert(A.open(p,'armory',A.rng(77)));
+  const db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  A.save(p,driver);
+  const loaded=A.load(driver);
+  assert.deepEqual(loaded.heroGrowth,p.heroGrowth);
+  assert.deepEqual(loaded.reveal,p.reveal);
+  assert.deepEqual(loaded.run.party,r.party);
+  assert.deepEqual(loaded.run.reserve,r.reserve);
+  loaded.run.mode='map';
+  const next=A.available(loaded.run).find(room=>room.type==='battle');
+  assert(A.enter(loaded,next.id));
+  assert(A.begin(loaded));
+  const queued=A.simulate(loaded.run).frames[0].units.find(u=>u.id==='flint');
+  assert.equal(queued.max,cap);
+  assert.equal(queued.hp,hurt);
+  assert.equal(loaded.run.floor,1);
 });
 
 function expedition(seed,difficulty) {
