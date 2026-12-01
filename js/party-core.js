@@ -31,19 +31,39 @@
     return level;
   };
   A.newProfile = (settings={}) => ({
-    version:1, gold:100, xp:0, shards:0, wins:0, packed:0, cleared:0,
+    version:1, gold:100, xp:0, shards:0, wins:0, beaten:0, packed:0, cleared:0,
     heroes:Object.fromEntries(A.STARTERS.map(id=>[id,true])),
     gear:{g0_0:true,g5_0:true,g9_0:true},
     equips:{wren:{Weapon:'g0_0'},flint:{Armor:'g5_0'},moss:{Charm:'g9_0'}},
     party:A.STARTERS.slice(0,MAX_PARTY), formation:{}, plans:{}, heroGrowth:{},
     packs:{vanguard:1,arcana:1,wilds:1,armory:1}, pity:{hero:0,gear:0}, acquired:emptyAcquisitions(),
-    relics:{[A.STARTER_RELIC]:true}, relic:null,
+    relics:{[A.STARTER_RELIC]:true}, relic:A.STARTER_RELIC,
     settings:{ muted:!!settings.muted, music:settings.music!==false, quick:!!(settings.quick??settings.quickReveal), speed:[1,2,4].includes(settings.speed)?settings.speed:1 },
     run:null, reveal:null,
   });
 
   A.canManage=p=>p.run?.mode!=='battle';
+  A.unlocked=(p,i)=>!!A.DIFFICULTY[i] && (i===0 || p.beaten>=i || A.level(p)>=A.DIFFICULTY[i].level);
 
+  // A saved route must be the eight-floor shape A.route builds; anything else is discarded rather than crashing later.
+  const validRoom=(room,floor)=>room && typeof room==='object' && room.floor===floor && Object.hasOwn(A.ROOMS,room.type) &&
+    Number.isInteger(room.lane) && room.lane>=0 && room.lane<=2 && room.id===floor+'-'+room.lane &&
+    Number.isInteger(room.layout) && room.layout>=0 && room.layout<6 && Number.isFinite(room.seed);
+  const validRoute=r=>Array.isArray(r.rooms) && r.rooms.length===8 &&
+    r.rooms.every((layer,floor)=>Array.isArray(layer) && layer.length>=1 && layer.length<=3 && layer.every(room=>validRoom(room,floor)));
+  function settleRoom(r) {
+    r.visits=Array.isArray(r.visits)?r.visits.filter(id=>typeof id==='string'):[];
+    r.lane=Number.isInteger(r.lane)&&r.lane>=-1&&r.lane<=2?r.lane:-1;
+    for(const key of ['gold','xp','packs','ward','trained']) r[key]=safeInt(r[key]);
+    if(['prepare','battle','event'].includes(r.mode)) {
+      const room=r.rooms[r.floor]?.find(n=>n.id===r.selected?.id);
+      if(!room) r.mode='map';
+      r.selected=room||null;
+    }
+    if(r.mode==='reward' && !(r.recent && typeof r.recent==='object' && Array.isArray(r.recent.packs))) r.mode='map';
+    if(r.mode==='map' && r.floor>=8) r.mode='end';
+    return true;
+  }
   A.load = function (storage=globalThis.localStorage) {
     try {
       const raw=JSON.parse(storage.getItem(A.SAVE)||'null');
@@ -54,6 +74,8 @@
       }
       const p=A.newProfile(raw.settings);
       for (const key of ['gold','xp','shards','wins','packed','cleared']) p[key]=safeInt(raw[key]);
+      // Older saves unlocked difficulty i after i boss wins of any kind; keep those unlocks.
+      p.beaten=Number.isFinite(raw.beaten)?safeInt(raw.beaten,A.DIFFICULTY.length):Math.min(A.DIFFICULTY.length,p.wins);
       for (const [key,data] of [['heroes',A.HEROES],['gear',A.GEAR],['relics',A.RELICS]]) {
         p[key]=Object.fromEntries(Object.keys(data).filter(id=>raw[key]?.[id]===true).map(id=>[id,true]));
       }
@@ -85,9 +107,9 @@
       }
       for (const type of ['hero','gear']) p.pity[type]=safeInt(raw.pity?.[type],7);
       const r=raw.run;
-      if (r && r.rooms?.length===8 && r.floor>=0 && r.floor<=8 && A.DIFFICULTY[r.difficulty] &&
+      if (r && validRoute(r) && Number.isInteger(r.floor) && r.floor>=0 && r.floor<=8 && A.DIFFICULTY[r.difficulty] &&
           ['map','prepare','battle','event','reward','end'].includes(r.mode) && r.party?.length===4 &&
-          r.party.every(h=>A.HEROES[h.id] && A.PLANS[h.plan] && Array.isArray(h.gear))) {
+          r.party.every(h=>A.HEROES[h.id] && A.PLANS[h.plan] && Array.isArray(h.gear)) && settleRoom(r)) {
         const stored=Object.fromEntries(r.party.map(h=>[h.id,h.spot]));
         const legacyDefault=r.mode!=='battle' && r.mode!=='end' && !Object.keys(p.formation).length &&
           OLD_DEPLOY.every(([x,y])=>r.party.some(h=>h.spot?.[0]===x && h.spot?.[1]===y));
@@ -222,6 +244,7 @@
     }
     for(const [key,n] of Object.entries(A.RELICS[relic]?.stats||{})) stats[key]+=n;
     // Speed modifiers are displayed as bonuses, while the sim stores intervals in ticks.
+    stats.hp=Math.round(stats.hp*A.VITALITY);
     stats.period=Math.max(5,role.period*2-stats.period);
     stats.move=Math.max(2,role.move*2-stats.move);
     return stats;
@@ -253,12 +276,16 @@
   const build=(p,id)=>({id,gear:[A.equipped(p,id)].filter(Boolean),
     talents:[...A.heroProgress(p,id).talents],plan:p.plans[id]||'hold'});
   const maxHP=(member,relic)=>A.stats(A.HEROES[member.id],member.gear,member.talents,relic).hp;
+  // Gear, relic and talent changes keep each hero's share of HP, so swapping a build back restores it.
+  const rescale=(hp,before,after)=>hp<=0?0:Math.min(after,Math.max(1,Math.round(hp*after/Math.max(1,before))));
   function syncRunBuild(p) {
     if(!p.run||!A.canManage(p)) return;
+    const relic=p.run.relic;
     p.run.relic=p.relic;
     for(const member of p.run.party) {
+      const before=maxHP(member,relic);
       Object.assign(member,build(p,member.id));
-      member.hp=Math.min(member.hp,maxHP(member,p.run.relic));
+      member.hp=rescale(member.hp,before,maxHP(member,p.run.relic));
     }
   }
   A.assignParty=(p,slot,id)=>{
@@ -305,7 +332,7 @@
     !(run.rooms[run.floor]||[]).some(other=>Math.abs(other.lane-run.lane)<=1));
   A.start = (p,difficulty,seed=Math.floor(Math.random()*2**32)) => {
     const d=A.DIFFICULTY[difficulty];
-    if(p.run || !d || (A.level(p)<d.level && p.wins<difficulty) || p.party.length!==4) return false;
+    if(p.run || !d || !A.unlocked(p,difficulty) || p.party.length!==4) return false;
     const spots=A.formation(p.party,p.formation);
     const party=p.party.map((id,i)=>{
       const member=build(p,id);
@@ -343,7 +370,7 @@
     if(room.type==='boss') ids=[A.select(['queen','stag'],rng),'guardian',A.select(['bonebow','warden','emberling'],rng)];
     else if(room.type==='elite') ids=['knight',A.select(all,rng),...(i>=5?[A.select(all,rng)]:[])];
     else ids=Array.from({length:i<2?3:i<5?4:5},()=>A.select(i===0?all.slice(0,3):all,rng));
-    const scale=A.DIFFICULTY[run.difficulty].mult*(1+i*.036);
+    const scale=A.DIFFICULTY[run.difficulty].mult*(1+i*A.FLOOR_GROWTH);
     const gates=[
       [[13,3],[12,5],[14,7],[15,2],[15,8]],
       [[10,1],[14,4],[12,9],[14,7],[12,2]],
@@ -375,9 +402,10 @@
       packs.push('armory',Object.keys(A.PACKS)[room.seed%3]);
       if(r.difficulty) packs.push('armory');
       p.wins++;
+      p.beaten=Math.max(p.beaten,r.difficulty+1);
     }
     let relic=null;
-    if(room.type==='elite'||room.type==='boss') {
+    if(room.type==='boss'||(room.type==='elite' && A.rng(room.seed^0x5bd1e995)()<A.ELITE_RELIC)) {
       const unowned=Object.keys(A.RELICS).filter(id=>!p.relics[id]);
       if(unowned.length) {
         relic=A.select(unowned,A.rng(room.seed));
@@ -392,33 +420,37 @@
     r.packs+=packs.length;
     if(room.type==='boss') r.won=true;
   }
+  // Room choices. Each campfire and shrine option trades something away.
+  A.ROOM_EFFECTS={recover:.2,rest:.6,train:6,ward:25,wardCost:.15,herbs:.3};
+  A.ELITE_RELIC=.3;
+  const pct=n=>Math.round(n*100)+'%';
+  const restore=(r,share)=>{
+    for(const h of r.party) {
+      const cap=maxHP(h,r.relic);
+      h.hp=Math.min(cap,h.hp+Math.ceil(cap*share));
+    }
+  };
   A.utility = (p,choice) => {
-    const r=p.run;
+    const r=p.run, e=A.ROOM_EFFECTS;
     if(!r || r.mode!=='event') return false;
     const type=r.selected.type;
     let description;
     if(type==='camp' && choice==='heal') {
-      for(const h of r.party) {
-        const cap=maxHP(h,r.relic);
-        h.hp=Math.min(cap,h.hp+Math.ceil(cap*.72));
-      }
-      description='Your party rested and recovered up to 72% of maximum HP.';
+      restore(r,e.rest);
+      description='Each hero recovered up to '+pct(e.rest)+' of max HP.';
     } else if(type==='camp' && choice==='train') {
       r.trained=(r.trained||0)+1;
-      for(const h of r.party) {
-        const cap=maxHP(h,r.relic);
-        h.hp=Math.min(cap,h.hp+Math.ceil(cap*.24));
-      }
-      description='Restored up to 24% HP and gained +5 attack power for the rest of this run.';
+      description='+'+e.train+' attack for each hero for the rest of this run.';
     } else if(type==='treasure' && choice==='open') {
-      description='The cache held an Armory pack and a purse of gold.';
+      description='Armory pack and gold added.';
     } else if(type==='event' && ['offer','leave'].includes(choice)) {
       if(choice==='offer') {
-        r.ward=(r.ward||0)+25;
-        description='The shrine gives each party member +25 starting Shield for the rest of this run.';
+        r.ward=(r.ward||0)+e.ward;
+        for(const h of r.party) h.hp=Math.max(1,h.hp-Math.ceil(maxHP(h,r.relic)*e.wardCost));
+        description='+'+e.ward+' starting Shield in every remaining battle. Each hero lost '+pct(e.wardCost)+' of max HP.';
       } else {
-        for(const h of r.party) h.hp=Math.min(maxHP(h,r.relic),h.hp+22);
-        description='You gathered herbs on the way out. Each party member recovered up to 22 HP.';
+        restore(r,e.herbs);
+        description='Each hero recovered up to '+pct(e.herbs)+' of max HP.';
       }
     } else return false;
     finishRoom(p,description);
@@ -438,9 +470,9 @@
     }
     for(const h of r.party) {
       const cap=maxHP(h,r.relic);
-      h.hp=Math.min(cap,Math.max(0,result.hp[h.id]||0)+Math.ceil(cap*.26));
+      h.hp=Math.min(cap,Math.max(0,result.hp[h.id]||0)+Math.ceil(cap*A.ROOM_EFFECTS.recover));
     }
-    finishRoom(p,r.selected.type==='boss'?'You defeated the dungeon boss.':'Your party took the room and recovered up to 26% HP.');
+    finishRoom(p,r.selected.type==='boss'?'You defeated the dungeon boss.':'Room cleared. Each hero recovered up to '+pct(A.ROOM_EFFECTS.recover)+' of max HP.');
     return true;
   };
 })(globalThis.ArenaParty ||= {});

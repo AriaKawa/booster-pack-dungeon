@@ -230,20 +230,20 @@
 .dungeon-page .choice b {font:400 25px/1 var(--vault-title)}
 .dungeon-page .choice span {color:#b9c9ce}
 
-body:has(#game:is(.hub,.camp-page,.dungeon-page,.opening)) #dialog {
+#dialog {
   border:1px solid #7b929e;border-radius:7px;
-  background:#131f29 var(--carving);
+  background:#131f29;
   box-shadow:inset 0 0 0 3px #283c46,0 16px 45px #030608;
 }
-body:has(#game:is(.hub,.camp-page,.dungeon-page,.opening)) #dialog::backdrop {background:#06090ecc}
-body:has(#game:is(.hub,.camp-page,.dungeon-page,.opening)) .dialog-head h2 {
+#dialog::backdrop {background:#06090ecc}
+#dialog .dialog-head h2 {
   font:400 34px/1 'Vault Small','Segoe UI',sans-serif;color:#eddfbc
 }
-body:has(#game:is(.hub,.camp-page,.dungeon-page,.opening)) #dialog .button {
+#dialog .button {
   background:#192a36;border:1px solid #5c7786;border-radius:5px;clip-path:none;box-shadow:inset 0 1px #8eb0bc40;
   font:400 22px/1 'Vault Small','Segoe UI',sans-serif;
 }
-body:has(#game:is(.hub,.camp-page,.dungeon-page,.opening)) #dialog .button.danger {background:#422630;border-color:#a16b75}
+#dialog .button.danger {background:#422630;border-color:#a16b75}
 
 @media(max-width:750px) {
   .dungeon-page .battle-layout {grid-template-columns:minmax(0,1fr) 190px;gap:10px;padding:10px 11px 16px}

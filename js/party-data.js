@@ -13,6 +13,9 @@
     { name: 'Epic', color: '#cf9ce7', shards: 40, craft: 180 },
     { name: 'Legendary', color: '#f6cb78', shards: 95, craft: 400 },
   ];
+  // Balance knobs. VITALITY multiplies every unit's final max HP so fights last long enough for skills to matter.
+  A.VITALITY = 3;
+  A.RARITY_STATS = .08;
   // Skill effects are [verb, amount, radius/duration if used]. The engine and inspect text use the same data.
   const roster = {
     Tank: [
@@ -25,7 +28,7 @@
       ['copper','Copper Nun',1,'#c28471','Copper Halo',56,[['shieldTeam',29,3],['fury',6,33]]],
       ['cairn','Cairn of Names',2,'#9c91b3','Raise the Cairn',62,[['summon',68],['shieldTeam',24,2]]],
       ['salt','Saltbound Etta',2,'#adb7c8','Quiet Quarantine',58,[['cleanse',0,4],['shieldTeam',38,4],['weak',0,28]]],
-      ['meridian','Meridian Colossus',3,'#edd192','Stand Beyond Time',67,[['shield',105],['taunt',0,38],['thorns',10,44]]]
+      ['meridian','Meridian Colossus',3,'#edd192','Stand Beyond Time',67,[['shield',85],['taunt',0,30],['thorns',10,44]]]
     ],
     Fighter: [
       ['wren','Wren Cinderfoot',0,'#e48469','Crosscut',44,[['dash',0],['hit',51]]],
@@ -73,13 +76,15 @@
       ['penny','Penny Ashsinger',1,'#ca9f75','Marching Song',52,[['furyTeam',8,39],['heal',35]]],
       ['rill','Rill of the Reeds',2,'#9dcbc0','Banks of Mercy',57,[['healTeam',55,5],['guardWeak',58]]],
       ['echo','Echo Shepherd',2,'#b8a3bb','Second Voice',62,[['summon',56],['furyTeam',9,42],['heal',49]]],
-      ['aurora','Aurora, Dawnkeeper',3,'#f0cf82','Light After Night',67,[['revive',58],['healTeam',68,5],['cleanse',0,5]]]
+      ['aurora','Aurora, Dawnkeeper',3,'#f0cf82','Light After Night',67,[['revive',58],['healTeam',52,5],['cleanse',0,5]]]
     ],
   };
   A.HEROES = Object.fromEntries(Object.entries(roster).flatMap(([role, list]) => list.map((entry, index) => {
     const [id,name,rarity,color,skill,charge,steps] = entry;
-    return [id,{id,name,role,rarity,color,skill,charge,steps,index,hp:A.ROLES[role].hp + (index % 4 - 1) * 6,
-      power:A.ROLES[role].power + (index % 3 - 1) * 2}];
+    // Each rarity tier above Common adds a share of base HP and attack.
+    const grade=1+A.RARITY_STATS*rarity;
+    return [id,{id,name,role,rarity,color,skill,charge,steps,index,hp:Math.round((A.ROLES[role].hp + (index % 4 - 1) * 6)*grade),
+      power:Math.round((A.ROLES[role].power + (index % 3 - 1) * 2)*grade)}];
   })));
   A.STARTERS = ['flint','wren','reed','moss','cinder'];
   A.SLOTS = ['Weapon','Armor','Charm'];
@@ -114,7 +119,7 @@
   A.PACKS = {
     vanguard:{id:'vanguard',name:'Vanguard',kind:'hero',color:'#d48e70',light:'#f0c3a2',shape:'blade',price:70,caption:'Tanks and fighters',pool:byRole(['Tank','Fighter'])},
     arcana:{id:'arcana',name:'Arcana',kind:'hero',color:'#a897ce',light:'#dbcaed',shape:'spell',price:70,caption:'Mages and supports',pool:byRole(['Mage','Support'])},
-    wilds:{id:'wilds',name:'Wilds',kind:'hero',color:'#9bba7a',light:'#cfdda2',shape:'bow',price:70,caption:'Rangers and roaming allies',pool:byRole(['Ranger','Support','Fighter'])},
+    wilds:{id:'wilds',name:'Wilds',kind:'hero',color:'#9bba7a',light:'#cfdda2',shape:'bow',price:70,caption:'Rangers, supports and fighters',pool:byRole(['Ranger','Support','Fighter'])},
     armory:{id:'armory',name:'Armory',kind:'gear',color:'#8eb9cf',light:'#c5dfe5',shape:'shield',price:80,caption:'Weapons, armor and charms',pool:Object.keys(A.GEAR)},
   };
   A.STARTER_RELIC='wayfarer';
@@ -126,11 +131,13 @@
     bell:{name:'Marching Bell',icon:'hammer',stats:{power:5},text:'Every hero gains 5 attack.'},
     moss:{name:'Mossbound Idol',icon:'idol',stats:{heal:10,hp:8},text:'Every hero gains 8 maximum HP and 10 healing power.'},
   };
+  // A difficulty opens after a boss win on the one below it, or at the listed player level.
   A.DIFFICULTY = [
     {name:'Delver',mult:1,reward:1,level:1},
-    {name:'Veteran',mult:1.25,reward:1.5,level:3},
-    {name:'Nightmare',mult:1.52,reward:2,level:5},
+    {name:'Veteran',mult:1.45,reward:1.5,level:6},
+    {name:'Nightmare',mult:1.85,reward:2,level:12},
   ];
+  A.FLOOR_GROWTH = .06;
   A.ENEMIES = {
     crawler:{name:'Crypt Crawler',role:'Fighter',hp:73,power:15,color:'#ae9880',skill:'Raking Claw',charge:54,steps:[['hit',23],['bleed',3,22]]},
     guardian:{name:'Graven Guard',role:'Tank',hp:116,power:14,color:'#8097aa',skill:'Stand Firm',charge:57,steps:[['shield',32],['taunt',0,18]]},

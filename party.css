@@ -10,7 +10,7 @@
   --paper:#f7ebd1;
   --quiet:#c2d5cd;
   --danger:#f0a899;
-  --heading:Georgia,'Times New Roman',serif;
+  --heading:'Vault Small','Segoe UI',sans-serif;
   --cut:polygon(0 6px,6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px));
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -150,6 +150,7 @@ select{max-width:100%;padding:5px 8px;background:#162f3b;color:var(--paper);bord
 .dialog-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:14px}
 .dialog-head h2{font-size:28px}
 .dialog-head .close{margin-left:auto}
+#dialog h3{font-size:24px;font-weight:400;margin:14px 0 4px}
 #dialog h3 small{color:var(--quiet);font:13px 'Segoe UI',sans-serif}
 #dialog table{width:100%;border-collapse:collapse;margin:12px 0;text-align:left}
 #dialog td,#dialog th{border-bottom:1px solid var(--rim);padding:5px 4px;font-size:12px}

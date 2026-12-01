@@ -337,12 +337,12 @@ test('every hero tree gives its own technique and passive, with level and branch
     const before=hero.steps.find(step=>step[0]===op),column=field==='power'?1:2;
     assert.equal(changed[column],before[column]+increment);
     assert(!A.learn(p,hero.id,'training'));
-    p.heroGrowth[hero.id]={xp:25,talents:[]};
+    p.heroGrowth[hero.id]={xp:A.heroXPAt(2),talents:[]};
     assert(A.learn(p,hero.id,'focus'));
     assert(!A.learn(p,hero.id,'training'));
     assert(!A.learn(p,hero.id,'focus'));
     assert.equal(A.heroProgress(p,hero.id).points,0);
-    p.heroGrowth[hero.id].xp=490;
+    p.heroGrowth[hero.id].xp=A.heroXPMax;
     assert(!A.learn(p,hero.id,'capstone'));
     for(const id of ['technique','tempo','training','personal','mastery','capstone']) assert(A.learn(p,hero.id,id));
     assert.equal(A.heroProgress(p,hero.id).points,0);
@@ -362,26 +362,37 @@ test('floor management carries gear and talents into combat without healing or r
   const result=A.simulate(r);
   assert(A.finish(p,r.selected.id,result));
   assert.equal(r.mode,'reward');
-  assert.equal(r.recent.heroLevels.length,4);
-  assert.equal(A.heroProgress(p,'flint').level,2);
+  assert.equal(r.recent.heroLevels.length,0);
+  assert.equal(A.heroProgress(p,'flint').level,1);
   assert.equal(A.heroProgress(p,'moss').xp,30);
   assert.equal(A.heroProgress(p,'cinder').xp,0);
-  const hp=flint.hp;
+  p.heroGrowth.flint.xp=A.heroXPAt(2);
+  const capOf=()=>A.stats(A.HEROES.flint,flint.gear,flint.talents,r.relic).hp;
+  flint.hp=Math.floor(capOf()*.75);
+  const hp=flint.hp, plate=flint.gear[0], before=capOf();
   const gearOwner=A.equipOwner(p,gear.id);
   assert(A.equip(p,'flint',gear.id));
   assert(flint.gear.includes(gear.id));
   assert(!r.party.find(h=>h.id===gearOwner).gear.includes(gear.id));
-  const afterSwap=Math.min(hp,A.stats(A.HEROES.flint,flint.gear).hp);
+  const afterSwap=Math.round(hp*capOf()/before);
   assert.equal(flint.hp,afterSwap);
+  // Swapping the original armor back restores the same HP: gear changes never cost HP.
+  assert(A.equip(p,'flint',plate));
+  assert.equal(flint.hp,hp);
+  assert(A.equip(p,'flint',gear.id));
+  const swapped=flint.hp, swappedCap=capOf();
   assert(A.learn(p,'flint','training'));
   assert(flint.talents.includes('training'));
-  assert.equal(flint.hp,afterSwap);
-  const cap=A.stats(A.HEROES.flint,flint.gear,flint.talents).hp;
+  assert.equal(flint.hp,Math.round(swapped*capOf()/swappedCap));
+  assert(A.equipRelic(p,null));
+  assert(A.equipRelic(p,A.STARTER_RELIC));
+  assert(Math.abs(flint.hp-Math.round(swapped*capOf()/swappedCap))<=1);
+  const cap=capOf();
   flint.hp=Math.floor(cap/2);
   const hurt=flint.hp;
   assert(A.assignParty(p,0,'cinder'));
   assert.deepEqual(r.party[0].spot,flint.spot);
-  assert(r.party[0].hp<=A.stats(A.HEROES.cinder,r.party[0].gear).hp/2);
+  assert(r.party[0].hp<=A.stats(A.HEROES.cinder,r.party[0].gear,[],r.relic).hp/2);
   assert.equal(r.reserve.flint,hurt);
   assert(A.assignParty(p,0,'flint'));
   assert.equal(r.party[0].hp,hurt);
@@ -423,14 +434,18 @@ test('legacy loadouts keep one equipped item and retain replaced gear in invento
 });
 
 test('one relic affects every hero, survives a reload, and new ones drop after elites', () => {
-  const p=A.newProfile();
+  const p=A.newProfile(),eliteOdds=A.ELITE_RELIC;
   assert(p.relics.wayfarer);
+  assert.equal(p.relic,'wayfarer');
   assert(!A.equipRelic(p,'hearth'));
   assert(!A.equipRelic(p,'constructor'));
   assert(A.equipRelic(p,'wayfarer'));
   assert(A.start(p,0,7));
   assert.equal(p.run.relic,'wayfarer');
-  for(const h of p.run.party) assert.equal(h.hp,A.stats(A.HEROES[h.id],h.gear,h.talents).hp+16);
+  for(const h of p.run.party) {
+    assert.equal(h.hp,A.stats(A.HEROES[h.id],h.gear,h.talents,'wayfarer').hp);
+    assert(h.hp>A.stats(A.HEROES[h.id],h.gear,h.talents).hp);
+  }
   p.relics.hearth=true;
   assert(A.equipRelic(p,'hearth'));
   assert.equal(p.run.relic,'hearth');
@@ -445,7 +460,9 @@ test('one relic affects every hero, survives a reload, and new ones drop after e
   assert(units.filter(u=>u.side==='party').every(u=>u.shield===22));
   assert(units.filter(u=>u.side==='enemy').every(u=>u.shield===0));
   const won={won:true,hp:Object.fromEntries(p.run.party.map(h=>[h.id,h.hp]))};
+  A.ELITE_RELIC=1;
   assert(A.finish(p,room.id,won));
+  A.ELITE_RELIC=eliteOdds;
   assert(!A.finish(p,room.id,won));
   const drop=p.run.recent.relic;
   assert(drop && drop!=='wayfarer' && drop!=='hearth' && p.relics[drop]);
@@ -457,17 +474,20 @@ test('one relic affects every hero, survives a reload, and new ones drop after e
   assert.deepEqual(loaded.run.relicDrops,[drop]);
 });
 
-function expedition(seed,difficulty) {
-  const p=A.newProfile();
+// Plays a whole expedition, spending skill points as they arrive and resting when the party is hurt.
+function expedition(seed,difficulty,p=A.newProfile()) {
   if(difficulty) p.xp=A.xpAt(A.DIFFICULTY[difficulty].level);
-  A.start(p,difficulty,seed);
+  assert(A.start(p,difficulty,seed));
   const r=p.run;
   while(r.mode==='map') {
+    for(const id of p.party) for(const perk of A.TREES[id]) A.learn(p,id,perk.id);
+    const share=r.party.reduce((sum,h)=>sum+h.hp/A.stats(A.HEROES[h.id],h.gear,h.talents,r.relic).hp,0)/4;
     const available=A.available(r);
-    const chosen=['camp','treasure','event','battle'].map(type=>available.find(node=>node.type===type)).find(Boolean)||available[0];
+    const order=share<.55?['camp','treasure','event','battle']:['treasure','battle','event','camp'];
+    const chosen=order.map(type=>available.find(node=>node.type===type)).find(Boolean)||available[0];
     assert(A.enter(p,chosen.id));
     if(r.mode==='event') {
-      assert(A.utility(p,{camp:'heal',treasure:'open',event:'offer'}[chosen.type]));
+      assert(A.utility(p,{camp:share<.7?'heal':'train',treasure:'open',event:share<.6?'leave':'offer'}[chosen.type]));
     } else {
       assert(A.begin(p));
       assert(A.finish(p,chosen.id,A.simulate(r)));
@@ -476,18 +496,83 @@ function expedition(seed,difficulty) {
   }
   return p;
 }
+const maxedStarters=()=>{
+  const p=A.newProfile();
+  for(const id of p.party) p.heroGrowth[id]={xp:A.heroXPMax,talents:[]};
+  return p;
+};
 
 test('eight-room campaign can end in victory or defeat, and harder runs pay more', () => {
   const wins0=Array.from({length:30},(_,i)=>expedition(i+1,0)).filter(p=>p.run.won);
-  const wins2=Array.from({length:30},(_,i)=>expedition(i+1,2)).filter(p=>p.run.won);
-  assert(wins0.length>15);
-  assert(wins0.length>wins2.length);
-  assert(wins0.every(p=>p.wins===1 && p.run.floor===8 && p.run.packs>=2));
+  const veteran=Array.from({length:30},(_,i)=>expedition(i+1,1,maxedStarters())).filter(p=>p.run.won);
+  const nightmare=Array.from({length:30},(_,i)=>expedition(i+1,2,maxedStarters())).filter(p=>p.run.won);
+  // A new player usually clears Delver; the free commons alone should not clear Nightmare.
+  assert(wins0.length>=15 && wins0.length<30);
+  assert(veteran.length>nightmare.length);
+  assert(nightmare.length<=8);
+  assert(wins0.every(p=>p.wins===1 && p.beaten===1 && p.run.floor===8 && p.run.packs>=2));
   const losing=startBattle(2);
   losing.run.party.forEach((h,i)=>{h.hp=i===0?1:0;});
   const d=A.simulate(losing.run);
   assert.equal(d.won,false);
   assert(A.finish(losing,losing.run.selected.id,d));
   assert.equal(losing.gold,100);
-  console.log('starter party wins out of 30 · Delver '+wins0.length+' · Nightmare '+wins2.length);
+  console.log('wins out of 30 · fresh starters Delver '+wins0.length+' · maxed starters Veteran '+veteran.length+' · Nightmare '+nightmare.length);
+});
+
+test('difficulties open after beating the one below or at the listed player level', () => {
+  const p=A.newProfile();
+  assert(A.unlocked(p,0) && !A.unlocked(p,1) && !A.unlocked(p,2));
+  assert(!A.start(p,1,1));
+  p.beaten=1;
+  assert(A.unlocked(p,1) && !A.unlocked(p,2));
+  p.beaten=0;p.xp=A.xpAt(A.DIFFICULTY[2].level);
+  assert(A.unlocked(p,2));
+  const legacy=A.load({getItem:key=>key===A.SAVE?JSON.stringify({version:1,wins:2}):null});
+  assert.equal(legacy.beaten,2);
+  assert(A.unlocked(legacy,2));
+});
+
+test('campfires and shrines trade one benefit against another', () => {
+  const setup=type=>{
+    const p=A.newProfile();
+    assert(A.start(p,0,3));
+    p.run.party.forEach(h=>{h.hp=Math.floor(A.stats(A.HEROES[h.id],h.gear,h.talents,p.run.relic).hp/2);});
+    p.run.selected={...p.run.rooms[0][0],type};
+    p.run.mode='event';
+    return p;
+  };
+  const hp=p=>p.run.party.map(h=>h.hp);
+  const rest=setup('camp'),before=hp(rest);
+  assert(A.utility(rest,'heal'));
+  assert(hp(rest).every((n,i)=>n>before[i]));
+  const train=setup('camp');
+  assert(A.utility(train,'train'));
+  assert.deepEqual(hp(train),before);
+  assert.equal(train.run.trained,1);
+  const ward=setup('event');
+  assert(A.utility(ward,'offer'));
+  assert(hp(ward).every((n,i)=>n<before[i] && n>=1));
+  assert.equal(ward.run.ward,A.ROOM_EFFECTS.ward);
+  const herbs=setup('event');
+  assert(A.utility(herbs,'leave'));
+  assert(hp(herbs).every((n,i)=>n>before[i]));
+});
+
+test('corrupt saved routes are dropped or reset instead of crashing the game', () => {
+  const p=A.newProfile();
+  assert(A.start(p,0,9));
+  assert(A.enter(p,A.available(p.run)[0].id));
+  const store=value=>({getItem:key=>key===A.SAVE?JSON.stringify(value):null});
+  const copy=()=>JSON.parse(JSON.stringify(p));
+  const noSelection=copy();noSelection.run.selected=null;
+  const loaded=A.load(store(noSelection));
+  assert.equal(loaded.run.mode,'map');
+  assert(A.available(loaded.run).length);
+  const brokenFloor=copy();brokenFloor.run.rooms[2]='x';
+  assert.equal(A.load(store(brokenFloor)).run,null);
+  const badLayout=copy();badLayout.run.rooms[0][0].layout=99;
+  assert.equal(A.load(store(badLayout)).run,null);
+  const reward=copy();reward.run.mode='reward';delete reward.run.recent;
+  assert.equal(A.load(store(reward)).run.mode,'map');
 });

@@ -171,10 +171,10 @@
   function help() {
     modal('How to play',`<div class="guide">
       <p><b>Recruit.</b> Open Vanguard, Arcana and Wilds packs to unlock heroes. Armory packs hold gear. Each pack contains one Rare-or-better reward. Common recruits and equipment can be crafted with shards.</p>
-      <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend skill points. Heroes earn XP from cleared rooms. Each hero can equip one item. Equip a relic to buff the whole party and earn more from elites and bosses.</p>
-      <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the teal area. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
-      <p><b>Bring something home.</b> Bank rewards from every cleared room. Pick a campfire to recover. The boss drops bonus packs. Duplicates become shards you can trade for a specific hero or item.</p>
-      <p class="quiet">Controls · click a hero then a spot in the teal area · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
+      <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend skill points. Heroes earn XP from cleared rooms. Each hero can equip one item. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
+      <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
+      <p><b>Bring something home.</b> Bank rewards from every cleared room. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicates become shards you can trade for a specific hero or item.</p>
+      <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
     </div>`);
   }
   function hub() {
@@ -188,14 +188,14 @@
       <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('packs','Packs','pack',countPacks())}${item('party','Party','cards')}${item('gear','Armory','shield')}</nav>`,'hub');
   }
   function difficulty() {
-    set(`${top('Expedition')}${heading('Choose your descent','Eight rooms. One party. Every cleared room pays out.')}
+    set(`${top('Expedition')}${heading('Choose difficulty','Eight rooms. Rewards from cleared rooms are kept.')}
     <div class="difficulty-grid">${A.DIFFICULTY.map((d,i)=>{
-      const locked=A.level(p)<d.level && p.wins<i;
+      const locked=!A.unlocked(p,i);
       return `<article class="panel difficulty ${locked?'locked':''}" data-depth="${i}">
         <div class="difficulty-emblem">${sprite(['guardian','knight','stag'][i],true)}</div>
         <h2>${d.name}</h2>
-        <p>${['A forgiving first expedition.','Tougher enemies and better loot.','The vault at its most dangerous.'][i]}</p>
-        ${badge(icon('gold','icon inline-icon')+d.reward+'× rewards')}${button('start',locked?'Unlock at level '+d.level:'Enter','primary',`data-i="${i}" ${locked?'disabled':''}`)}
+        <p>${i?'Enemies +'+Math.round((d.mult-1)*100)+'%.':'Base enemy strength.'}${locked?' Beat '+A.DIFFICULTY[i-1].name+' or reach level '+d.level+'.':''}</p>
+        ${badge(icon('gold','icon inline-icon')+d.reward+'× rewards')}${button('start',locked?'Locked':'Enter','primary',`data-i="${i}" ${locked?'disabled':''}`)}
       </article>`;
     }).join('')}</div><p class="difficulty-hint">${p.party.map(id=>html(A.HEROES[id].name)).join(' · ')}</p>`,'camp-page');
   }
@@ -255,7 +255,7 @@
     }
     set(`${top(pack.name+' pack',p.run?'expedition':'hub')}
       <section class="seal-stage" ${packPalette(pack)}>
-        <header class="seal-copy"><h1>Break the seal</h1><p>${pack.caption}</p></header>
+        <header class="seal-copy"><h1>Open pack</h1><p>${pack.caption}</p></header>
         <div class="seal-display">
           <div class="seal-orbit" aria-hidden="true"></div><div class="seal-impact" aria-hidden="true"></div>
           <button type="button" class="tear-pack" id="tear" aria-label="Tear open ${pack.name} pack" aria-describedby="tear-help">
@@ -495,7 +495,7 @@
   function relics() {
     const nodes=Object.entries(A.RELICS).map(([id,r])=>{
       const owned=p.relics[id],equipped=p.relic===id;
-      return symbol('relicInspect',r.icon,r.name,r.text+' · '+(equipped?'Equipped':owned?'Collected':'Found after elite or boss fights'),
+      return symbol('relicInspect',r.icon,r.name,r.text+' · '+(equipped?'Equipped':owned?'Collected':'Dropped by bosses and some elites'),
         'relic-node '+(equipped?'current':owned?'':'locked'),'data-id="'+id+'"');
     }).join('');
     const active=A.RELICS[p.relic];
@@ -511,7 +511,7 @@
     const owned=p.relics[id],active=p.relic===id;
     modal(html(relic.name),'<div class="inspect">'+icon(relic.icon,'relic-modal-art')+'<p>'+html(relic.text)+'</p></div>'+
       (owned?button('setRelic',active?'Unequip relic':'Equip for the party','primary',
-        'data-id="'+(active?'none':id)+'" '+(!A.canManage(p)?'disabled':'')):'<p>Clear an elite or boss encounter to collect a new relic.</p>'));
+        'data-id="'+(active?'none':id)+'" '+(!A.canManage(p)?'disabled':'')):'<p>Dropped by bosses and some elites.</p>'));
   }
   function modifiers() {
     const id=state.tacticsHero,hero=A.HEROES[id],selected=p.plans[id]||'hold';
@@ -572,7 +572,7 @@
       return `<button class="room-node ${n.type} ${ok?'reachable':''} ${done?'visited':''}" data-act="room" data-id="${n.id}" style="--room-x:${x/9.40}%;--room-y:${y}px" ${ok?'':'disabled'} aria-label="Room ${n.floor+1} · ${item.name}">
           ${icon({battle:'skirmish',elite:'elite',treasure:'cache',camp:'camp',event:'shrine',boss:'boss'}[n.type]||item.icon)}<span>${item.name}</span></button>`;
     }).join('');
-    set(`${top('Dungeon route','hub',true)}${heading('The Hollow Vault','Choose a lit room. The route changes with each expedition.')}
+    set(`${top('Dungeon route','hub',true)}${heading('Choose a room','Lit rooms are reachable.')}
       <div class="map-scroll"><div class="map-panel panel"><div class="floors">${r.rooms.map((_,i)=>`<span class="${r.floor===i?'current':''}">${i===7?'Boss':i+1}</span>`).join('')}</div>
         <div class="course"><svg aria-hidden="true" viewBox="0 0 940 344" preserveAspectRatio="none">${bridges}</svg>${blocks}</div></div></div>
       <div class="map-footer"><div class="vitals">${vitals(r.party)}</div>${button('abandon','End expedition','danger small')}</div>`,'dungeon-page');
@@ -587,7 +587,7 @@
     if(!chosen) state.selected=r.party[0].id;
     set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name,'hub',true)}
       <div class="battle-layout"><section class="arena-section">
-        <header class="arena-caption"><h1>Deploy your party</h1><span>Select a hero, then click a spot in the teal zone. Use arrow keys to fine-tune.</span></header>
+        <header class="arena-caption"><h1>Deploy your party</h1><span>Select a hero, then click a spot in the deployment zone. Use arrow keys to fine-tune.</span></header>
         <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena deployment area" width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
         <footer class="arena-legend"><span><i class="legend-deploy"></i> Deployment</span>${board.walls.size?'<span><i class="legend-wall"></i> Cover</span>':''}${board.hazards.size?'<span><i class="legend-fissure"></i> Fissure</span>':''}</footer>
       </section><aside class="panel battle-side"><h2>Formation</h2><div class="battle-party">${vitals(r.party,state.selected,true)}</div>
@@ -707,16 +707,18 @@
 
   function supportRoom() {
     const room=p.run.selected, t=room.type;
+    const e=A.ROOM_EFFECTS,pct=n=>Math.round(n*100)+'%';
     const messages={
-      camp:['Campfire','Breathe before going deeper. Fallen heroes recover with the party.','camp',
-        [['heal','Rest','Restore up to 72% max HP.'],['train','Train','Restore up to 24% max HP and gain +5 attack this run.']]],
-      treasure:['Supply cache','An intact crate lies behind a broken pillar.','cache',[['open','Open the cache','Take an Armory pack and gold.']]],
-      event:['Strange shrine','A stone compass turns as you approach.','shrine',
-        [['offer','Accept the ward','Start every remaining battle with 25 Shield per hero.'],['leave','Gather herbs','Recover up to 22 HP per hero now.']]],
+      camp:['Campfire','camp',
+        [['heal','Rest','Recover up to '+pct(e.rest)+' max HP.'],['train','Train','+'+e.train+' attack for the rest of this run. No healing.']]],
+      treasure:['Supply cache','cache',[['open','Open the cache','Take an Armory pack and gold.']]],
+      event:['Strange shrine','shrine',
+        [['offer','Accept the ward','+'+e.ward+' Shield at the start of every remaining battle. Lose '+pct(e.wardCost)+' max HP now.'],
+          ['leave','Gather herbs','Recover up to '+pct(e.herbs)+' max HP now.']]],
     };
-    const [name,desc,picture,choices]=messages[t];
+    const [name,picture,choices]=messages[t];
     set(`${top('Room '+(room.floor+1),'hub',true)}<div class="panel result" data-room="${t}">
-      ${icon(picture,'large-icon')}<h1>${name}</h1><p>${desc}</p>
+      ${icon(picture,'large-icon')}<h1>${name}</h1>
       <div class="choice-list">${choices.map(([id,label,detail])=>`<button class="choice" data-act="utility" data-id="${id}"><b>${label}</b><span>${detail}</span></button>`).join('')}</div>
       </div>`,'dungeon-page result-page');
   }
@@ -736,7 +738,7 @@
     set(`${top('Expedition report')}<div class="panel result ${r.won?'victory':'defeat'}">
       ${icon(r.won?'boss':'elite','large-icon')}
       <h1>${r.won?'Dungeon cleared':'Party defeated'}</h1>
-      <p>${r.won?'The vault has fallen. Bonus packs are in your stash.':'Your party regrouped at camp. You keep every reward you earned.'}</p>
+      <p>${r.won?'Boss packs added to your stash.':'Rewards from cleared rooms are kept.'}</p>
       ${found.length?'<div class="row gains">'+found.map(relic=>badge(icon(relic.icon,'icon inline-icon')+html(relic.name),'gold')).join('')+'</div>':''}
       <div class="row gains">${badge(r.floor+' / 8 rooms')}${badge(icon('gold','icon inline-icon')+'+'+r.gold+' gold','gold')}${badge('+'+r.xp+' XP')}${badge(r.packs+' packs')}</div>
       <div class="row">${button('collect','Return to camp','primary')}${button('collectPacks','Open packs')}</div>

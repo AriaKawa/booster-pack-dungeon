@@ -1,6 +1,6 @@
 // Personal skill trees. Technique upgrades modify the same steps used in combat and inspection.
 (function (A) {
-  const thresholds=[0,25,65,120,190,275,375,490];
+  const thresholds=[0,60,170,330,540,800,1110,1470];
   // Character: [signature perk, affected step, field, increment, personal passive, effect, amount].
   const specialties={
     flint:['Wide Shieldwall','shieldTeam','reach',1,'Pavise Drill','opening',24],
@@ -95,6 +95,7 @@
   }));
 
   A.heroXPMax=thresholds.at(-1);
+  A.heroXPAt=level=>thresholds[level-1];
   A.heroLevel=xp=>thresholds.filter(required=>xp>=required).length||1;
   A.heroProgress=(p,id)=>{
     const record=p.heroGrowth[id]||{xp:0,talents:[]};
