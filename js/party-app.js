@@ -72,8 +72,9 @@
   const tipAttrs=(name,description='')=>'aria-label="'+attr(name)+'" data-tip="'+attr(name)+'" data-explain="'+attr(description)+'"';
   const symbol=(action,glyph,name,description='',extra='',attrs='')=>
     button(action,icon(glyph),'manage-icon '+extra,tipAttrs(name,description)+' '+attrs);
-  const currentTab=name=>({roster:'collection',gear:'collection',packs:'party',party:'party',talents:'upgrade',
-    relics:'relics',modifiers:'modifiers'})[name];
+  const managementTabs={roster:'collection',gear:'collection',packs:'party',party:'party',talents:'upgrade',
+    relics:'relics',modifiers:'modifiers'};
+  const currentTab=name=>Object.hasOwn(managementTabs,name)?managementTabs[name]:null;
   function partyStrip(section) {
     return '<div class="manage-party" aria-label="Active party">'+p.party.map((id,i)=>{
       const hero=A.HEROES[id],g=A.heroProgress(p,id),member=p.run?.party[i];
@@ -234,7 +235,11 @@
   function opening() {
     const pending=p.reveal, pack=A.PACKS[pending?.pack||state.pack];
     if(!pack){show('packs');return;}
-    if(pending) { revealPage(pack,pending); return; }
+    if(pending) {
+      if(currentTab(pending.returnTo)) state.packReturn=pending.returnTo;
+      revealPage(pack,pending);
+      return;
+    }
     set(`${top(pack.name+' pack',p.run?'expedition':'hub')}${button('go','‹ Pack shop','small return-packs','data-to="'+state.packReturn+'"')}
       <section class="seal-stage" style="--pack-light:${pack.light};--pack-glow:${pack.color}6a">
         <div class="seal-orbit"></div>
@@ -247,12 +252,19 @@
   function openReward(pack) {
     if(!A.open(p,pack.id)) return false;
     p.reveal.revealed=[];
+    p.reveal.returnTo=state.packReturn;
     save();
     return true;
   }
   function openPack(id,quick=false) {
     if(!A.canManage(p)) return;
-    if(currentTab(state.screen)) state.packReturn=state.screen;
+    if(currentTab(state.screen)) {
+      state.packReturn=state.screen;
+      if(p.reveal) {
+        p.reveal.returnTo=state.packReturn;
+        save();
+      }
+    }
     if(p.reveal){show('opening');return;}
     if(!p.packs[id])return;
     state.pack=id;
@@ -678,9 +690,19 @@
   }
 
   const screens={hub,difficulty,packs:shop,party,opening,roster,gear,talents,relics,modifiers,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
+  function refreshManagement() {
+    const name=state.screen;
+    if(name==='roster'||name==='gear') screens[name](true);
+    else if(currentTab(name)) screens[name]();
+  }
   const customSound=new Set(['sound','optSound','optMusic','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
   const commands={
-    go:el=>show(el.dataset.to), options, help, odds, close:()=>dialog.close(), sound:changeSound,
+    go:el=>{
+      const restore=el.classList.contains('manage-tab')&&el.matches(':focus-visible');
+      show(el.dataset.to);
+      if(restore) root.querySelector('.manage-tab[aria-current="page"]')?.focus({preventScroll:true});
+    },
+    options, help, odds, close:()=>dialog.close(), sound:changeSound,
     optSound:()=>{changeSound();options();},
     optMusic:()=>{
       p.settings.music=!p.settings.music;B.music.enabled=p.settings.music;
@@ -696,13 +718,7 @@
     pickManagementHero:el=>{
       const id=el.dataset.id,restore=el.matches(':focus-visible');
       state.slot=Number(el.dataset.i);state.skillHero=id;state.gearHero=id;state.tacticsHero=id;
-      if(state.screen==='gear') gear();
-      else if(state.screen==='talents') talents();
-      else if(state.screen==='modifiers') modifiers();
-      else if(state.screen==='roster') roster(true);
-      else if(state.screen==='packs') shop();
-      else if(state.screen==='party') party();
-      else if(state.screen==='relics') relics();
+      refreshManagement();
       if(restore) root.querySelector('.manage-hero[data-id="'+id+'"]')?.focus({preventScroll:true});
     },
     skillSummary:el=>showTip(el),
@@ -731,8 +747,8 @@
     assign:el=>{
       const id=el.dataset.id;
       if(!A.assignParty(p,state.slot,id)) return;
-      state.gearHero=state.skillHero=id;
-      save();dialog.close();roster(true);flash('Assigned '+A.HEROES[id].name);
+      state.gearHero=state.skillHero=state.tacticsHero=id;
+      save();dialog.close();refreshManagement();flash('Assigned '+A.HEROES[id].name);
     },
     equipHero:el=>{state.gearHero=el.dataset.id;state.gearSlot='All';show('gear');},
     skillHero:el=>{
@@ -744,7 +760,9 @@
     loadoutSlot:el=>{state.gearHero=el.dataset.hero;state.gearSlot=el.dataset.id;show('gear');},
     learn:el=>{
       if(A.learn(p,el.dataset.hero,el.dataset.id)) {
+        const restore=el.matches(':focus-visible');
         cue('buff');save();talents();flash('Skill learned');
+        if(restore) root.querySelector('[data-act="learn"][data-id="'+el.dataset.id+'"]')?.focus({preventScroll:true});
       } else cue('deny');
     },
     gearFilter:el=>{state.gearSlot=el.dataset.id;gear();},
@@ -824,7 +842,9 @@
   function change(event) {
     const el=event.target;
     if(el.dataset.plan && A.setPlan(p,el.dataset.plan,el.value)) {
-      cue('click');save();roster(true);detailsHero(el.dataset.plan);
+      const restore=el.matches(':focus-visible');
+      cue('click');save();refreshManagement();detailsHero(el.dataset.plan);
+      if(restore) dialog.querySelector('[data-plan]')?.focus({preventScroll:true});
     }
     if(el.dataset.pref==='speed') {p.settings.speed=Number(el.value);cue('click');save();}
   }
