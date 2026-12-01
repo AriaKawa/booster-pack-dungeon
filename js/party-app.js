@@ -94,12 +94,14 @@
       'data-to="'+screen+'"'+(currentTab(screen)===currentTab(section)?' aria-current="page"':''))).join('');
     const balances='<div class="manage-currencies">'+wallet()+'</div>';
     const go=p.run?.mode==='prepare'?'Battle':p.run?'Continue':'Delve';
+    const back=p.run?.mode==='map'
+      ? symbol('go','compass','View dungeon route','','manage-back','data-to="map"')
+      : symbol(p.run?'delve':'go','compass',p.run?'Return to expedition':'Return to camp','','manage-back',p.run?'':'data-to="hub"');
     set('<div class="manage-shell"><header class="manage-header"><nav aria-label="Party management">'+tabs+'</nav>'+
       button('options','<span aria-hidden="true">⚙</span>','manage-icon manage-options',tipAttrs('Options','Sound and replay settings.'))+'</header>'+
       '<aside class="pack-shop" aria-label="Pack shop">'+packShop()+'</aside>'+
       '<section class="manage-frame '+currentTab(section)+'"><div class="manage-status">'+balances+
-      symbol(p.run?'delve':'go','compass',p.run?'Return to expedition':'Return to camp','','manage-back',p.run?'':'data-to="hub"')+
-      '</div><div class="manage-content '+section+'-content">'+body+'</div><footer class="manage-footer">'+
+      back+'</div><div class="manage-content '+section+'-content">'+body+'</div><footer class="manage-footer">'+
       partyStrip(section)+button('partyAdvance',go,'primary manage-advance')+'</footer></section></div>','management-page');
   }
   function collectionTools(section) {
@@ -493,7 +495,7 @@
   function runScreen() {
     const r=p.run;
     if(!r){show('difficulty');return;}
-    show(r.mode);
+    show(r.mode==='map'?'talents':r.mode);
   }
   const roomAt=(room)=>[62+room.floor*116,83+room.lane*105];
   const routeLink=(a,b,layer)=>Math.abs(a.lane-b.lane)<=1 || b.type==='boss' || !layer.some(q=>Math.abs(q.lane-a.lane)<=1);
@@ -674,7 +676,7 @@
       ${recent.packs.length?`<p>${recent.packs.map(id=>A.PACKS[id].name+' pack').join(' · ')} added to your stash.</p>`:''}
       ${relic?'<div class="row gains">'+icon(relic.icon)+badge(html(relic.name),'gold')+button('go','Relics','small','data-to="relics"')+'</div>':''}
       ${recent.heroLevels?.length?'<p class="hero-levels">'+recent.heroLevels.map(id=>html(A.HEROES[id].name)).join(' · ')+' leveled up.</p>':''}
-      <div class="row">${button('nextRoom','Back to route','primary')}${button('go','Manage party','','data-to="party"')}</div></div>`,'dungeon-page result-page');
+      <div class="row">${button('go','Upgrade party','primary','data-to="talents"')}${button('nextRoom','Back to route','small')}</div></div>`,'dungeon-page result-page');
   }
   function endView() {
     const r=p.run;
@@ -713,6 +715,7 @@
     partyAdvance:()=>{
       if(p.run?.mode==='prepare'){commands.fight();return;}
       if(p.run?.mode==='reward'){commands.nextRoom();return;}
+      if(p.run?.mode==='map'){show('map');return;}
       runScreen();
     },
     pickManagementHero:el=>{
@@ -816,7 +819,7 @@
       const choice=el.dataset.id;
       if(A.utility(p,choice)){cue(choice==='heal'?'heal':choice==='open'?'coin':'buff');save();runScreen();}
     },
-    nextRoom:()=>{if(p.run?.mode==='reward'){p.run.mode='map';save();runScreen();}},
+    nextRoom:()=>{if(p.run?.mode==='reward'){p.run.mode='map';save();show('map');}},
     collect:()=>{if(p.run?.mode==='end'){p.run=null;save();show('hub');}},
     collectPacks:()=>{if(p.run?.mode==='end'){p.run=null;save();show('packs');}},
     abandon:()=>modal('End this expedition?',`<p>Your banked rewards stay in your collection. The expedition closes.</p>${button('confirmAbandon','End expedition','danger')}`),
