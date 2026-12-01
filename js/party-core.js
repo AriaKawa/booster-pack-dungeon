@@ -223,7 +223,7 @@
     const perk=A.TREES[hero]?.find(node=>node.id===id);
     if(!perk||!p.heroes[hero]||!A.canManage(p)) return false;
     const {xp,level,points,talents}=A.heroProgress(p,hero);
-    if(points<1||level<perk.level||talents.includes(id)||!perk.needs.every(req=>talents.includes(req))) return false;
+    if(A.perkBlock(hero,perk,talents,level,points)) return false;
     p.heroGrowth[hero]={xp,talents:A.validTalents(hero,xp,[...talents,id])};
     syncRunBuild(p);
     return true;
@@ -264,6 +264,7 @@
     }
     for(const [key,n] of Object.entries(A.RELICS[relic]?.stats||{})) stats[key]+=n;
     if(A.RELICS[relic]?.trigger) stats.triggers.push(A.RELICS[relic].trigger);
+    if(hero.passive?.trigger) stats.triggers.push(hero.passive.trigger);
     for(const [key,n] of Object.entries(extra||{})) stats[key]+=n;
     // Speed modifiers are displayed as bonuses, while the sim stores intervals in ticks.
     stats.hp=Math.round(stats.hp*A.VITALITY);
@@ -408,7 +409,9 @@
     p.acquired=emptyAcquisitions();
     const r=p.run, room=r.selected, multiplier=A.DIFFICULTY[r.difficulty].reward;
     const [baseGold,baseXp]=rewardAmounts[room.type];
-    const gold=Math.round((baseGold+room.floor*2)*multiplier),xp=Math.round(baseXp*multiplier);
+    // A hero with a gold passive (the Goblin King) raises every room's payout while in the party.
+    const greed=Math.max(0,...r.party.map(h=>A.HEROES[h.id]?.passive?.gold||0));
+    const gold=Math.round((baseGold+room.floor*2)*multiplier*(1+greed)),xp=Math.round(baseXp*multiplier);
     const previous=A.level(p);
     p.gold+=gold; p.xp+=xp; p.cleared++; r.gold+=gold; r.xp+=xp;
     const heroLevels=[];

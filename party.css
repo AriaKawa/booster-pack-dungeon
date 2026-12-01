@@ -547,3 +547,22 @@ button:disabled.button{opacity:.5}
   .hero-card{width:100%}
   .synergies{position:static;translate:none;margin:8px auto 0}
 }
+
+/* Hero kits: ability and passive text, tree labels and the capstone choice. */
+.kit-summary{position:absolute;left:12px;top:44px;width:min(300px,34%);display:grid;gap:8px;z-index:2;pointer-events:none}
+.kit-part,.hero-card-part,.dialog-kit-part{border-left:2px solid #5d7480;padding-left:8px}
+.kit-part h3,.hero-card-part h3,.dialog-kit-part h3{font:400 19px/1.05 'Vault Small',sans-serif;color:#e4cb86;margin:0}
+.kit-part h3 small,.hero-card-part h3 small,.dialog-kit-part h3 small{font:11px 'Segoe UI',sans-serif;color:var(--quiet);margin-left:4px}
+.kit-part p{font-size:12px;margin:2px 0 0;color:#d4dfda}
+.hero-card-part{margin-top:7px}
+.hero-card-part p{margin:2px 0 0}
+.dialog-kit-part{margin:10px 0}
+.dialog-kit-part h3{font-size:22px}
+.dialog-kit-part p{margin:3px 0 0}
+.tree-label{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;font:15px/1 'Vault Small',sans-serif;
+  color:#8fa3a8;letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
+.upgrade-board .excluded{opacity:.38;filter:grayscale(1)}
+.upgrade-links path.choice{stroke-dasharray:4 4}
+@media(max-width:780px){
+  .kit-summary{position:static;width:auto;margin:6px 8px}
+}

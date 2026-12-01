@@ -7,16 +7,24 @@ function test(label, fn) {
   console.log('ok - ' + label);
 }
 
-test('50 individual kits across five roles and 120 distinct items', () => {
+test('56 heroes each have an Ability, a Passive or both, and 120 distinct items', () => {
   const heroes=Object.values(A.HEROES), gear=Object.values(A.GEAR);
-  assert.equal(heroes.length,50);
+  assert.equal(heroes.length,56);
   assert.equal(gear.length,120);
-  assert.equal(new Set(heroes.map(h=>h.skill)).size,50);
+  assert.equal(new Set(heroes.map(A.kitName)).size,56);
   assert.equal(new Set(gear.map(g=>g.name)).size,120);
+  const passiveOnly=heroes.filter(h=>!h.steps.length);
+  assert.equal(passiveOnly.length,10);
   for (const h of heroes) {
-    assert(h.steps.length && A.skillText(h.steps).length>15);
+    const {ability,passive}=A.kitText(h);
+    assert(ability||passive, h.id);
+    if(ability) assert(ability.text.length>12 && ability.cooldown>0, h.id);
+    if(passive) assert(passive.text.length>12, h.id);
+    assert(!JSON.stringify([ability,passive]).match(/undefined|NaN/), h.id);
     assert(A.xpAt(1)===0 && A.stats(h).period>0);
   }
+  const legends=['gravesteel','dolly','ratking','necro','druid','goblinking'];
+  assert(legends.every(id=>A.HEROES[id].rarity===3 && A.HEROES[id].passive && A.HEROES[id].sheet==='Legends'));
 });
 
 test('each pack grants exactly one Rare+ reward and awards it once', () => {
@@ -295,7 +303,7 @@ test('free deployment is saved and existing integer positions stay valid', () =>
   assert.deepEqual(reloaded.formation[fighter.id],prior);
 });
 
-test('all 50 hero kits execute in the sim', () => {
+test('all 56 hero kits execute in the sim', () => {
   const ids=Object.keys(A.HEROES);
   for(let i=0;i<ids.length;i+=4) {
     const party=ids.slice(i,i+4);
@@ -322,34 +330,75 @@ test('battle and route progress reload and bank each reward exactly once', () =>
   assert.equal(p.gold,gold);
 });
 
-test('every hero tree gives its own technique and passive, with level and branch prerequisites', () => {
-  const techniques=new Set(),passives=new Set();
+test('every hero has its own tree of stats, passives and ability changes, ending in a capstone choice', () => {
+  const names=new Set();
   for(const hero of Object.values(A.HEROES)) {
-    const tree=A.TREES[hero.id],p=A.newProfile();
+    const tree=A.TREES[hero.id],ids=tree.map(n=>n.id);
+    for(const id of ['b1','b2','b3','b4','a1','a2','c1','c2']) assert(ids.includes(id),hero.id+' '+id);
+    assert(tree.every(perk=>perk.text && !/undefined|NaN/.test(perk.text)),hero.id);
+    tree.forEach(perk=>names.add(perk.name));
+    // Ability upgrades change the kit (or its passive for passive-only heroes).
+    const before=JSON.stringify(A.kit(hero)),after=JSON.stringify(A.kit(hero,['a1']));
+    assert.notEqual(before,after,hero.id+' a1 changes nothing');
+    const p=A.newProfile();
     p.heroes[hero.id]=true;
-    assert.equal(tree.length,7);
-    assert(tree.every(perk=>perk.text && !perk.text.includes('undefined')));
-    const technique=tree.find(perk=>perk.id==='technique');
-    techniques.add(technique.name);
-    passives.add(tree.find(perk=>perk.id==='personal').name);
-    const [op,field,increment]=technique.edit;
-    const changed=A.skillBuild(hero,['technique']).steps.find(step=>step[0]===op);
-    const before=hero.steps.find(step=>step[0]===op),column=field==='power'?1:2;
-    assert.equal(changed[column],before[column]+increment);
-    assert(!A.learn(p,hero.id,'training'));
+    assert(!A.learn(p,hero.id,'b1'));
     p.heroGrowth[hero.id]={xp:A.heroXPAt(2),talents:[]};
-    assert(A.learn(p,hero.id,'focus'));
-    assert(!A.learn(p,hero.id,'training'));
-    assert(!A.learn(p,hero.id,'focus'));
-    assert.equal(A.heroProgress(p,hero.id).points,0);
+    assert(A.learn(p,hero.id,'b1'));
+    assert(!A.learn(p,hero.id,'a1'));
     p.heroGrowth[hero.id].xp=A.heroXPMax;
-    assert(!A.learn(p,hero.id,'capstone'));
-    for(const id of ['technique','tempo','training','personal','mastery','capstone']) assert(A.learn(p,hero.id,id));
+    assert(!A.learn(p,hero.id,'c1'));
+    for(const id of ['a1','b2','a2','b3','b4','c2']) assert(A.learn(p,hero.id,id),hero.id+' '+id);
+    assert(!A.learn(p,hero.id,'c1'),'capstones are exclusive');
     assert.equal(A.heroProgress(p,hero.id).points,0);
-    assert.equal(A.skillBuild(hero,A.heroProgress(p,hero.id).talents).charge,hero.charge-12);
+    assert.deepEqual(A.validTalents(hero.id,A.heroXPMax,['b1','a1','b2','a2','b3','b4','c1','c2']).filter(id=>id[0]==='c'),['c1']);
   }
-  assert.equal(techniques.size,50);
-  assert.equal(passives.size,50);
+  assert(names.size>=56*7);
+});
+
+test('the Necromancer’s choices decide what it raises, and raised dead fight for the party', () => {
+  const necro=A.HEROES.necro;
+  assert.equal(A.kit(necro).raiseKind,'skeleton');
+  assert.equal(A.kit(necro,['a1x']).raiseKind,'archer');
+  assert.equal(A.kit(necro,['a1x','c1']).raiseKind,'colossus');
+  assert.equal(A.kit(necro,['a1x']).hooks[0].steps[0][2],'archer');
+  assert.deepEqual(A.validTalents('necro',A.heroXPMax,['b1','a1','a1x']),['b1','a1']);
+  const p=A.newProfile();
+  p.heroes.necro=true;
+  assert(A.assignParty(p,2,'necro'));
+  const run=startBattle(5,0,p).run,record=A.simulate(run);
+  const raised=record.frames.flatMap(f=>f.units).filter(u=>u.look&&u.side==='party');
+  assert(raised.length>0 && raised.every(u=>u.id==='skeleton'));
+});
+
+test('passives fire: stances switch, dolls return once, and the Goblin King raises room gold', () => {
+  const run=(ids,seed=3)=>{
+    const p=A.newProfile();
+    ids.forEach((id,i)=>{p.heroes[id]=true;A.assignParty(p,i,id);});
+    return startBattle(seed,1,p);
+  };
+  const sword=run(['gravesteel','wren','reed','moss']),rec=A.simulate(sword.run);
+  const forms=new Set(rec.frames.map(f=>f.units.find(u=>u.id==='gravesteel').stance));
+  assert(forms.has('guard') && forms.has('edge'));
+  const brawler=run(['flint','yarrow','reed','moss']);
+  assert(A.simulate(brawler.run).frames.flatMap(f=>f.events).some(e=>e.type==='passive'&&e.name==='Haymaker'));
+  // Find fights where Dolly takes a lethal hit: she returns exactly once, at half HP.
+  let returned=0;
+  for(let seed=1;seed<=12;seed++) {
+    const dolly=run(['dolly','wren','reed','moss'],seed);
+    dolly.run.party[0].hp=1;
+    const rec=A.simulate(dolly.run),events=rec.frames.flatMap(f=>f.events);
+    const back=events.filter(e=>e.type==='heal'&&e.from==='p0'&&e.to==='p0'&&e.n>100);
+    assert(back.length<=1);
+    if(back.length) {returned++;assert.equal(back[0].n,Math.round(rec.frames[0].units[0].max*.5));}
+  }
+  assert(returned>0);
+  const plain=startBattle(4,1),king=run(['goblinking','wren','reed','moss'],4);
+  king.run.selected=plain.run.selected;
+  const won={won:true,hp:{}};
+  A.finish(plain,plain.run.selected.id,{...won,hp:Object.fromEntries(plain.run.party.map(h=>[h.id,h.hp]))});
+  A.finish(king,king.run.selected.id,{...won,hp:Object.fromEntries(king.run.party.map(h=>[h.id,h.hp]))});
+  assert(Math.abs(king.run.recent.gold-plain.run.recent.gold*1.25)<=1);
 });
 
 test('floor management carries gear and talents into combat without healing or resetting the run', () => {
@@ -381,8 +430,8 @@ test('floor management carries gear and talents into combat without healing or r
   assert.equal(flint.hp,hp);
   assert(A.equip(p,'flint',gear.id));
   const swapped=flint.hp, swappedCap=capOf();
-  assert(A.learn(p,'flint','training'));
-  assert(flint.talents.includes('training'));
+  assert(A.learn(p,'flint','b1'));
+  assert(flint.talents.includes('b1'));
   assert.equal(flint.hp,Math.round(swapped*capOf()/swappedCap));
   assert(A.equipRelic(p,null));
   assert(A.equipRelic(p,A.STARTER_RELIC));

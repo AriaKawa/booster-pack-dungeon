@@ -23,7 +23,9 @@
     return skill?3.7:3.2;
   }
   const impactDelay=(event,from)=>from&&['strike','skill'].includes(event.kind)?reachTime(from,event.kind==='skill'):0;
-  const def=(from)=>from&&(from.side==='enemy'?A.ENEMIES:A.HEROES)[from.id];
+  // Raised creatures are not heroes; give them a plain profile from their creature type.
+  const def=(from)=>from&&((from.side==='enemy'?A.ENEMIES:A.HEROES)[from.id]||
+    {role:from.role,index:0,color:'#d8e0c8',rarity:0,steps:A.CREATURES?.[from.id]?.steps||[]});
   const dot=(d,color,x,y,size=1)=>{d.fillStyle=color;d.beginPath();d.arc(x,y,size*.55,0,Math.PI*2);d.fill();};
   function line(d,color,ax,ay,bx,by,thick=1) {
     d.strokeStyle=color;d.lineWidth=thick;d.lineCap='round';
@@ -61,7 +63,9 @@
   }
   function getProfile(unit) {
     const data=def(unit);
-    const skill=unit.side==='enemy'?signedEnemy[unit.id]:signatures[data.role][data.index];
+    // Legends and raised creatures sit outside the role tables; they use a skill texture chosen per kit.
+    const legend={gravesteel:'slash',dolly:'rune',ratking:'poison',necro:'summon',druid:'heal',goblinking:'impact'};
+    const skill=unit.side==='enemy'?signedEnemy[unit.id]:legend[unit.id]||signatures[data.role]?.[data.index]||basics[unit.role];
     return {basic:basics[unit.role],skill,color:data.color,rare:data.rarity||0,
       style:mode(unit),group:data.steps.some(([op])=>AREA.has(op)),
       self:data.steps.every(([op])=>CENTER.has(op)||['cleanse','fury','haste','taunt','thorns','healSelf'].includes(op)),

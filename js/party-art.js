@@ -59,15 +59,17 @@
   }
 
   function unitSprite(d,u,pose,dy=0,fade=1) {
-    const scale=u.boss?48:u.echo?31:39;
+    const scale=u.size||(u.boss?48:u.look?(u.look.enemy?33:28):u.echo?31:39);
     d.save();
     d.globalAlpha=fade;
     d.translate(u.cx+pose.x,u.cy+pose.y);
     if(u.frame.mirror) d.scale(-1,1);
     if(pose.lit) d.filter='brightness('+(1+pose.lit*.67)+')';
-    if(u.echo) d.filter='hue-rotate(42deg) saturate(.69) brightness(1.04)';
+    // Echoes are tinted copies of their owner; raised dead borrow enemy art, tinted so they read as allies.
+    if(u.echo&&!u.look) d.filter='hue-rotate(42deg) saturate(.69) brightness(1.04)';
+    if(u.look?.enemy) d.filter='hue-rotate(150deg) saturate(.55) brightness(1.15)';
     const baseline=A.locomotion.ground/A.locomotion.cell*scale;
-    A.media.locomote(d,u.id,u.side==='enemy',u.frame,-scale/2,8-baseline+dy,scale,scale);
+    A.media.locomote(d,u.look?.id||u.id,u.look?!!u.look.enemy:u.side==='enemy',u.frame,-scale/2,8-baseline+dy,scale,scale);
     d.restore();
   }
 

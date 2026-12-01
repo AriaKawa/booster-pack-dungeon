@@ -50,6 +50,10 @@
     hasteTeam:(_,t)=>'Haste all allies for '+seconds(t),furyTeam:(n,t)=>'Give all allies +'+n+' damage for '+seconds(t),
     fury:(n,t)=>'Gain +'+n+' damage for '+seconds(t),thorns:(n,t)=>'Reflect '+n+' damage within melee range for '+seconds(t),
     taunt:(_,t)=>'Taunt enemies within 5 paces for '+seconds(t),
+    nova:(n,r)=>'Deal '+n+' damage to enemies within '+paces(r)+' of this hero',
+    entangle:(r,t)=>'Root enemies within '+paces(r)+' of this hero for '+seconds(t),
+    raise:(n,kind)=>'Raise '+n+' '+A.creatureName(kind,n),
+    stance:()=>'Switch between Guard Form and Edge Form',ready:()=>'The ability is ready again',
   };
   for (const effect of ['slow','weak','mark','stun','haste','burn','bleed','poison']) {
     describe[effect]=(n,t)=>(effect==='haste'?'Gain ':'Apply ')+traits[effect]+(n?' ('+n+' HP/s)':'')+' for '+seconds(t);
@@ -65,17 +69,31 @@
 
   function pawn(meta,def) {
     const gear=meta.gear||[],talents=meta.talents||[],stats=A.stats(def,gear,talents,meta.relic,meta.bonus);
-    const learned=A.skillBuild(def,talents);
-    if(talents.length) def={...def,...learned};
+    const kit=A.kit(def,talents);
+    def={...def,...kit};
     const scale=meta.scale||1;
     const max=int(stats.hp*scale);
-    return {
+    const unit={
       id:meta.id,uid:meta.uid,side:meta.side,role:def.role,def,plan:meta.plan||'hold',gear,
       x:meta.spot[0],y:meta.spot[1],max,hp:meta.hp??max,power:int(stats.power*scale)+(meta.trained||0)*A.ROOM_EFFECTS.train,
       range:stats.range,period:stats.period,move:stats.move,guard:stats.guard,heal:stats.heal,skill:stats.skill,scale,
       triggers:stats.triggers,status:{},shield:stats.opening+stats.triggers.filter(g=>g==='oath').length*36+(meta.ward||0),
-      attackAt:0,path:null,gait:'idle',stride:0,travelHeading:null,heading:meta.side==='enemy'?4:0,castAt:Math.round(def.charge*.68),attacks:0,phased:false,
+      attackAt:0,path:null,gait:'idle',stride:0,travelHeading:null,heading:meta.side==='enemy'?4:0,
+      castAt:def.steps.length&&def.charge?Math.round(def.charge*.68):Infinity,attacks:0,phased:false,
+      hooks:kit.hooks.map(hook=>({...hook,done:false})),stance:null,
     };
+    if(kit.stances) setStance(unit,'guard');
+    return unit;
+  }
+  // Swap stance bonuses in place; Guard Form is the starting form.
+  function setStance(u,form) {
+    const sign=(stats,k)=>Object.entries(stats||{}).forEach(([key,n])=>{
+      if(key==='period') u.period=Math.max(5,u.period-n*k);
+      else u[key]+=n*k;
+    });
+    if(u.stance) sign(u.def.stances[u.stance],-1);
+    u.stance=form;
+    sign(u.def.stances[form],1);
   }
 
   function lineup(run) {
@@ -89,7 +107,7 @@
   function snapshot(units) {
     return units.map(u=>({
       id:u.id,uid:u.uid,x:u.x,y:u.y,hp:u.hp,max:u.max,side:u.side,role:u.role,shield:u.shield,boss:!!u.def.boss,
-      echo:!!u.echo,heading:u.heading,travelHeading:u.travelHeading,gait:u.gait,stride:u.stride,status:Object.keys(u.status),castAt:u.castAt,charge:u.def.charge,
+      echo:!!u.echo,look:u.look||null,size:u.size||null,stance:u.stance,heading:u.heading,travelHeading:u.travelHeading,gait:u.gait,stride:u.stride,status:Object.keys(u.status),castAt:u.castAt,charge:u.def.charge,
     }));
   }
   A.preview=(run)=>snapshot(lineup(run));
@@ -108,7 +126,7 @@
     };
     return candidates.reduce((best,e)=>score(e)<score(best)?e:best);
   }
-  const friendly=new Set(['heal','healTeam','healSelf','shield','shieldTeam','guardWeak','cleanse','summon','hasteTeam','furyTeam','haste','fury','taunt','thorns','revive']);
+  const friendly=new Set(['heal','healTeam','healSelf','shield','shieldTeam','guardWeak','cleanse','summon','raise','hasteTeam','furyTeam','haste','fury','taunt','thorns','revive']);
   function wantsSkill(u,target,allies,board) {
     const ops=u.def.steps.map(step=>step[0]);
     if(ops.some(op=>!friendly.has(op))) {
@@ -206,8 +224,32 @@
       const loss=Math.min(b.hp,n-blocked);
       b.hp-=loss;
       emit('hit',{from:a?.uid,to:b.uid,n:loss,blocked,kind});
-      if(!b.hp) emit('death',{from:a?.uid,to:b.uid,kind});
+      if(!b.hp) {
+        const undying=b.hooks?.find(h=>h.on==='undying'&&!h.done);
+        if(undying) {
+          undying.done=true;
+          b.hp=Math.max(1,Math.round(b.max*undying.hp));b.status={};
+          emit('heal',{from:b.uid,to:b.uid,n:b.hp});
+          fire(b,undying,a&&a.hp>0?a:null);
+          return loss;
+        }
+        emit('death',{from:a?.uid,to:b.uid,kind});
+        if(a&&a.hp>0) a.hooks?.filter(h=>h.on==='kill').forEach(h=>fire(a,h,b));
+        if(!b.echo) {
+          for(const v of living(units,b.side)) v.hooks?.filter(h=>h.on==='allyDeath').forEach(h=>fire(v,h));
+          for(const v of living(units).filter(v=>v.side!==b.side)) v.hooks?.filter(h=>h.on==='foeDeath').forEach(h=>fire(v,h,b));
+        }
+      }
       return loss;
+    }
+    // Run a passive hook's steps. Damage steps aim at the given target, or the unit's current target.
+    function fire(u,hook,target) {
+      if(u.hp<=0||!hook.steps?.length) return;
+      const foesNow=foes(u);
+      if(!foesNow.length) return;
+      const aimAt=target||(foesNow.length?targetFor(u,foesNow,board,t):u);
+      emit('passive',{from:u.uid,to:aimAt.uid,on:hook.on,name:hook.name});
+      cast(u,aimAt,hook.steps);
     }
     function relocate(u,other,distance,toward,gait='idle') {
       if(u.hp<=0) return;
@@ -215,7 +257,7 @@
       u.path=null;
     }
     function summon(u,n) {
-      if(units.some(v=>v.owner===u.uid && v.hp>0)) return;
+      if(units.some(v=>v.owner===u.uid && !v.kind && v.hp>0)) return;
       const spot=motion.spawnNear(u,board,blockers(null));
       if(!spot) return;
       const meta={id:u.id,uid:u.uid+'s'+t,side:u.side,spot:[spot.x,spot.y],plan:'hunt'};
@@ -223,6 +265,24 @@
       const unit=pawn(meta,proxy);
       unit.owner=u.uid;unit.echo=true;unit.heading=u.heading;units.push(unit);
       emit('summon',{to:unit.uid});
+    }
+    function raise(u,count,kind) {
+      const type=A.CREATURES[kind||u.def.raiseKind];
+      if(!type) return;
+      const id=kind||u.def.raiseKind;
+      const cap=type.cap+(u.def.creatureCap||0);
+      for(let i=0;i<count;i++) {
+        if(units.filter(v=>v.owner===u.uid&&v.kind===id&&v.hp>0).length>=cap) return;
+        const spot=motion.spawnNear(u,board,blockers(null));
+        if(!spot) return;
+        const boost=u.def.creature||{hp:0,power:0};
+        const proxy={id,name:type.name[0],role:type.role,hp:Math.round((type.hp+u.skill*.5)*u.scale*(1+boost.hp/100)),
+          power:Math.max(1,Math.round(u.power*type.power*(1+boost.power/100))),steps:type.steps||[],charge:type.charge||null,boss:null};
+        const unit=pawn({id,uid:u.uid+'s'+t+'_'+i,side:u.side,spot:[spot.x,spot.y],plan:'hunt'},proxy);
+        Object.assign(unit,{owner:u.uid,echo:true,kind:id,look:type.look,size:type.size||null,heading:u.heading});
+        units.push(unit);
+        emit('summon',{to:unit.uid});
+      }
     }
     function cast(u,target,steps) {
       const amount=(n)=>int((n+u.skill)*u.scale);
@@ -273,6 +333,15 @@
           case 'pull': relocate(target,u,r,true); break;
           case 'push': relocate(target,u,r,false); break;
           case 'summon': summon(u,amount(n)); break;
+          case 'raise': raise(u,n,r); break;
+          case 'nova': around(u,r,u.side==='party'?'enemy':'party').forEach(e=>hit(u,e,amount(n),'skill')); break;
+          case 'entangle': around(u,n,u.side==='party'?'enemy':'party').forEach(e=>status(e,'stun',0,r)); break;
+          case 'ready': u.castAt=Math.min(u.castAt,t+1); break;
+          case 'stance':
+            setStance(u,u.stance==='guard'?'edge':'guard');
+            emit('status',{to:u.uid,status:'stance',n:0});
+            cast(u,target,u.def.stanceSteps[u.stance]||[]);
+            break;
           case 'poisonCloud': case 'burnCloud':
             around(target,2,side).forEach(e=>status(e,op==='poisonCloud'?'poison':'burn',int(n*u.scale),r)); break;
           case 'hasteTeam': case 'furyTeam':
@@ -294,6 +363,7 @@
         if(trigger('echo')) hit(u,target,12*trigger('echo'),'skill');
       }
       if(trigger('leech') && damage) heal(u,int(damage*.2*trigger('leech')),u);
+      for(const hook of u.hooks) if(hook.on==='attack' && u.attacks%hook.n===0 && target.hp>0) fire(u,hook,target);
       const thorn=bonus(target,'thorns',t)+4*target.triggers.filter(x=>x==='thorn').length;
       if(thorn && dist(u,target)<=1) hit(target,u,thorn,'thorns');
     }
@@ -314,7 +384,15 @@
       }
       if(t%7===0 && board.hazards.has(key(Math.round(u.x),Math.round(u.y)))) hit(null,u,6,'hazard');
       if(t%50===0 && u.triggers.includes('renew')) heal(u,14*u.triggers.filter(g=>g==='renew').length,u);
+      if(!u.hp) return;
+      for(const hook of u.hooks) {
+        if(hook.done) continue;
+        if(hook.on==='start') {hook.done=true;fire(u,hook);}
+        else if(hook.on==='low' && u.hp<=u.max*hook.at) {hook.done=true;fire(u,hook);}
+      }
       if(!u.hp || has(u,'stun',t)) return;
+      for(const hook of u.hooks) if(hook.on==='every' && t%hook.every===0) fire(u,hook);
+      if(!u.hp) return;
       const targets=foes(u);
       if(!targets.length) return;
       const target=targetFor(u,targets,board,t);
@@ -335,6 +413,11 @@
         if(inReach(u,chosen,board)) keepDistance(u,chosen,targets,speed);
         emit('skill',{...aim(u,skillFocus(u,chosen,u.def.steps)),name:u.def.skill});
         cast(u,chosen,u.def.steps);
+        if(u.def.twice && u.hp>0) {
+          const again=chosen.hp>0||chosen.side===u.side?chosen:foes(u)[0];
+          if(again) cast(u,again,u.def.steps);
+        }
+        for(const hook of u.hooks) if(hook.on==='cast') fire(u,hook,chosen.hp>0?chosen:null);
         return;
       }
       if(canHit) {

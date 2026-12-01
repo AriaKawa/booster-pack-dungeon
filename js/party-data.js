@@ -15,7 +15,7 @@
   ];
   // Balance knobs. VITALITY multiplies every unit's final max HP so fights last long enough for skills to matter.
   A.VITALITY = 3;
-  A.RARITY_STATS = .08;
+  A.RARITY_STATS = .12;
   // Skill effects are [verb, amount, radius/duration if used]. The engine and inspect text use the same data.
   const roster = {
     Tank: [
@@ -79,13 +79,73 @@
       ['aurora','Aurora, Dawnkeeper',3,'#f0cf82','Light After Night',67,[['revive',58],['healTeam',52,5],['cleanse',0,5]]]
     ],
   };
-  A.HEROES = Object.fromEntries(Object.entries(roster).flatMap(([role, list]) => list.map((entry, index) => {
-    const [id,name,rarity,color,skill,charge,steps] = entry;
+  // Non-human Legendaries drawn on their own sheet. Columns after steps: art cell on the Legends sheet.
+  const legends = [
+    ['gravesteel','Gravesteel, the Living Sword','Tank',3,'#b9c4d8','Turn the Blade',48,[['stance',0]]],
+    ['dolly','Dolly','Mage',3,'#e7b6c8','Pins and Needles',55,[['hit',52],['weak',0,35],['mark',0,35]]],
+    ['ratking','The Rat King','Ranger',3,'#a89a7c','Plague Call',58,[['raise',2,'rat'],['poisonCloud',5,30]]],
+    ['necro','Ossric the Necromancer','Mage',3,'#a7d3a0','Raise Dead',60,[['raise',2,'skeleton']]],
+    ['druid','Thistlemoss, Plant Spirit','Support',3,'#9fd07c','Overgrowth',55,[['healTeam',40,4],['entangle',2,12]]],
+    ['goblinking','The Goblin King','Tank',3,'#b4c46a','Royal Decree',58,[['raise',2,'goblin'],['taunt',0,25],['furyTeam',6,30]]],
+  ];
+  const makeHero=(role,[id,name,rarity,color,skill,charge,steps],index,extra={})=>{
     // Each rarity tier above Common adds a share of base HP and attack.
     const grade=1+A.RARITY_STATS*rarity;
     return [id,{id,name,role,rarity,color,skill,charge,steps,index,hp:Math.round((A.ROLES[role].hp + (index % 4 - 1) * 6)*grade),
-      power:Math.round((A.ROLES[role].power + (index % 3 - 1) * 2)*grade)}];
-  })));
+      power:Math.round((A.ROLES[role].power + (index % 3 - 1) * 2)*grade),...extra}];
+  };
+  A.HEROES = Object.fromEntries([
+    ...Object.entries(roster).flatMap(([role, list]) => list.map((entry, index) => makeHero(role,entry,index))),
+    ...legends.map(([id,name,role,...rest],cell)=>makeHero(role,[id,name,...rest],10+cell,{sheet:'Legends',cell})),
+  ]);
+  // Passives. Heroes marked only have no Ability: their passive is the whole kit.
+  // Hooks: attack (every nth attack), every (ticks), start, kill, low (once below a share of HP),
+  // allyDeath, foeDeath, cast (after the ability) and undying (return once with a share of HP).
+  A.PASSIVES = {
+    briar:{name:'Bramble Hide',only:true,hooks:[{on:'start',steps:[['thorns',12,600]]},{on:'every',every:40,steps:[['nova',20,1.5]]}]},
+    granite:{name:'Bedrock',only:true,hooks:[{on:'low',at:.5,steps:[['shield',160],['cleanse',0,1],['taunt',0,30]]},{on:'every',every:50,steps:[['guardWeak',35]]}]},
+    yarrow:{name:'Haymaker',only:true,hooks:[{on:'attack',n:3,steps:[['hit',34],['stun',0,6]]}]},
+    fen:{name:'Bloodthirst',only:true,trigger:'leech',hooks:[{on:'kill',steps:[['healSelf',50],['fury',8,30]]}]},
+    osprey:{name:'Barbed Shafts',only:true,hooks:[{on:'attack',n:1,steps:[['bleed',4,25]]}]},
+    shell:{name:'Shell Up',only:true,hooks:[{on:'low',at:.55,steps:[['shield',140],['thorns',8,60]]},{on:'attack',n:3,steps:[['guardWeak',25]]}]},
+    fungal:{name:'Spore Cloud',only:true,hooks:[{on:'every',every:30,steps:[['poisonCloud',6,30]]}]},
+    volt:{name:'Static Charge',only:true,hooks:[{on:'attack',n:3,steps:[['chain',34,3]]}]},
+    clove:{name:'Hearth',only:true,hooks:[{on:'every',every:40,steps:[['healTeam',18,3]]}]},
+    penny:{name:'Marching Song',only:true,hooks:[{on:'every',every:60,steps:[['furyTeam',7,35]]}]},
+    meridian:{name:'Timeless',hooks:[{on:'every',every:60,steps:[['shield',40]]}]},
+    hush:{name:'Unseen',hooks:[{on:'kill',steps:[['ready',0]]}]},
+    sundial:{name:'Clockwork',hooks:[{on:'attack',n:4,steps:[['hit',30]]}]},
+    astral:{name:'Constellation',hooks:[{on:'cast',steps:[['haste',0,30]]}]},
+    aurora:{name:'First Light',hooks:[{on:'start',steps:[['shieldTeam',30,9]]}]},
+    gravesteel:{name:'Two Forms',hooks:[]},
+    dolly:{name:'Stitched Together',hooks:[{on:'undying',hp:.5,steps:[]}]},
+    ratking:{name:'Swarm',hooks:[{on:'every',every:50,steps:[['raise',1,'rat']]}]},
+    necro:{name:'Grave Harvest',hooks:[{on:'foeDeath',steps:[['raise',1,'']]}]},
+    druid:{name:'Photosynthesis',hooks:[{on:'every',every:35,steps:[['heal',22]]}]},
+    goblinking:{name:'Tribute',gold:.25,hooks:[{on:'foeDeath',steps:[['shield',25]]}]},
+  };
+  for (const [id,passive] of Object.entries(A.PASSIVES)) {
+    const hero=A.HEROES[id];
+    hero.passive=passive;
+    if(passive.only) { hero.steps=[]; hero.charge=null; hero.skill=null; }
+  }
+  Object.assign(A.HEROES.gravesteel,{
+    stances:{guard:{guard:6},edge:{power:14,period:2}},
+    stanceSteps:{guard:[['shield',60],['taunt',0,25]],edge:[['blast',50,1]]},
+  });
+  A.STANCE_NAMES={guard:'Guard Form',edge:'Edge Form'};
+  // The name shown for a hero's kit: the Ability, or the Passive for passive-only heroes.
+  A.kitName=hero=>hero.skill||hero.passive?.name||'';
+  // Creatures raised by heroes. HP is before the global vitality multiplier; power is a share of the owner's attack.
+  A.CREATURES={
+    rat:{name:['rat','rats'],role:'Fighter',hp:26,power:.28,cap:4,look:{id:'rat',sheet:'Legends',cell:6}},
+    goblin:{name:['goblin','goblins'],role:'Fighter',hp:55,power:.45,cap:2,look:{id:'goblin',sheet:'Legends',cell:7}},
+    sapling:{name:['sapling','saplings'],role:'Support',hp:45,power:.2,cap:2,steps:[['heal',18]],charge:40,look:{id:'sapling',sheet:'Legends',cell:8}},
+    skeleton:{name:['skeleton warrior','skeleton warriors'],role:'Fighter',hp:50,power:.45,cap:4,look:{id:'crawler',enemy:true}},
+    archer:{name:['bone archer','bone archers'],role:'Ranger',hp:38,power:.45,cap:4,look:{id:'bonebow',enemy:true}},
+    colossus:{name:['bone colossus','bone colossi'],role:'Tank',hp:200,power:.8,cap:1,size:46,look:{id:'knight',enemy:true}},
+  };
+  A.creatureName=(kind,n)=>kind&&A.CREATURES[kind]?A.CREATURES[kind].name[n===1?0:1]:(n===1?'raised ally':'raised allies');
   A.STARTERS = ['flint','wren','reed','moss','cinder'];
   A.SLOTS = ['Weapon','Armor','Charm'];
   const bases = [
@@ -149,8 +209,8 @@
   // A difficulty opens after a boss win on the one below it, or at the listed player level.
   A.DIFFICULTY = [
     {name:'Delver',mult:1.05,reward:1,level:1},
-    {name:'Veteran',mult:1.55,reward:1.5,level:6},
-    {name:'Nightmare',mult:1.95,reward:2,level:12},
+    {name:'Veteran',mult:1.45,reward:1.5,level:6},
+    {name:'Nightmare',mult:2.15,reward:2,level:12},
   ];
   A.FLOOR_GROWTH = .06;
   A.ENEMIES = {

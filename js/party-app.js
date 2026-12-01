@@ -171,7 +171,7 @@
   function help() {
     modal('How to play',`<div class="guide">
       <p><b>Recruit.</b> Open Vanguard, Arcana and Wilds packs to unlock heroes. Armory packs hold gear. Each pack contains one Rare-or-better reward. Common recruits and equipment can be crafted with shards.</p>
-      <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend skill points. Heroes earn XP from cleared rooms. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
+      <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend skill points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
       <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicates become shards you can trade for a specific hero or item, or spend to study a hero for XP.</p>
       <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
@@ -238,13 +238,12 @@
   }
   function heroCard(id) {
     const hero=A.HEROES[id],g=A.heroProgress(p,id),member=p.run?.party.find(m=>m.id===id);
-    const s=heroStats(id),skill=A.skillBuild(hero,g.talents);
+    const s=heroStats(id);
     return `<div class="hero-card" ${rarity(hero.rarity)}>
       <h2>${html(hero.name)}</h2>
       <p class="hero-card-tags">${hero.role} · <span class="rarity-name">${A.RARITIES[hero.rarity].name}</span> · Level ${g.level} <small>${g.next?g.xp+'/'+g.next+' XP':'Max level'}</small></p>
       <p>${statLine(s)}${member?' · <b>'+member.hp+'</b> HP now':''}</p>
-      <h3>${html(hero.skill)} <small>${(skill.charge/10).toFixed(1)}s</small></h3>
-      <p class="hero-card-skill">${A.skillText(skill.steps)}</p>
+      ${kitBlock(hero,g.talents,'hero-card')}
       <p class="quiet">${A.PLANS[p.plans[id]||'hold'].name}${g.points?' · <b class="points-ready">'+plural(g.points,'skill point')+' ready</b>':''}</p>
     </div>`;
   }
@@ -337,7 +336,7 @@
       return `<button type="button" class="pull ${flipped?'shown':''}" ${rarity(pull.rarity)} data-act="reveal" data-i="${i}" data-tier="${pull.rarity}" ${flipped?'disabled':''} aria-label="${flipped?attr(item.name):'Reveal '+(pending.kind==='hero'?'recruit':'equipment')}">
         <span class="pull-back" aria-hidden="true">${icon(pack.shape,'reveal-art')}<b>Reveal</b></span>
         <span class="pull-front" aria-hidden="${!flipped}"><span class="pull-rarity">${A.RARITIES[pull.rarity].name}</span>
-          ${itemArt(pull.id,pending.kind)}<b>${html(item.name)}</b><span class="pull-role">${item.role?html(item.role+' · '+item.skill):item.slot}</span>
+          ${itemArt(pull.id,pending.kind)}<b>${html(item.name)}</b><span class="pull-role">${item.role?html(item.role+' · '+A.kitName(item)):item.slot}</span>
           <em>${pullLabel(pull)}</em></span>
       </button>`;
     }).join('');
@@ -438,7 +437,7 @@
     const stats=heroStats(id);
     const study=owned&&growth.xp<A.heroXPMax?button('study','Study +'+A.STUDY.xp+' XP '+icon('shard','icon inline-icon')+A.STUDY.cost,'',
       `data-id="${id}" ${p.shards<A.STUDY.cost||!A.canManage(p)?'disabled':''}`):'';
-    const skill=A.skillBuild(h,growth.talents);
+
     const equipment=A.GEAR[A.equipped(p,id)];
     const swapNote=p.run&&!p.party.includes(id)?'<p class="quiet">'+
       (Object.hasOwn(p.run.reserve||{},id)?'This hero returns with their saved expedition HP.':'This hero enters with the outgoing hero’s current health percentage.')+'</p>':'';
@@ -446,7 +445,7 @@
     modal(html(h.name),`<div class="inspect" ${rarity(h.rarity)}>
       ${sprite(id)}<div><div class="row">${badge(h.role)}${badge(A.RARITIES[h.rarity].name,'rarity')}</div>
       <p><b>${stats.hp}</b> HP · <b>${stats.power}</b> attack · <b>${stats.range}</b> range</p></div></div>
-      <h3>${html(h.skill)} <small>${(skill.charge/10).toFixed(1)}s cooldown</small></h3><p>${A.skillText(skill.steps)}</p>
+      ${kitBlock(h,growth.talents,'dialog-kit')}
       ${owned?`<div class="gear-strip">${badge(equipment?.name||'Empty equipment slot')}</div>
         <label class="stance-label">Tactics <select data-plan="${id}" ${!A.canManage(p)?'disabled':''}>${Object.entries(A.PLANS).map(([k,plan])=>`<option value="${k}" ${(p.plans[id]||'hold')===k?'selected':''}>${plan.name}</option>`).join('')}</select></label>
         <p class="quiet">${A.PLANS[p.plans[id]||'hold'].desc}</p>${swapNote}<div class="row">${choose}${button('equipHero','Manage gear','',`data-id="${id}"`)}${button('skillHero','Skill tree','',`data-id="${id}"`)}${study}</div>`:
@@ -488,39 +487,49 @@
   }
 
 
-  const pointsLayout={innate:[500,184],focus:[330,108],technique:[209,108],tempo:[209,220],
-    training:[670,108],personal:[791,108],mastery:[791,220],capstone:[500,34]};
+  // Tree board coordinates on a 1000x360 grid: ability branch left, body branch right, capstone choice on top.
+  const pointsLayout={innate:[500,250],a1:[350,250],a1x:[200,250],a2:[350,140],b1:[650,250],b2:[800,250],b3:[800,140],b4:[650,140],
+    c1:[420,45],c2:[580,45]};
+  const treeLinks=[['M500 250H350','a1'],['M500 250V296H200V250','a1x'],['M350 250V140','a2'],['M200 250V196H350V140','a2'],
+    ['M500 250H650','b1'],['M650 250H800','b2'],['M800 250V140','b3'],['M800 140H650','b4'],
+    ['M350 140V45H420','c1'],['M650 140V45H580','c2'],['M500 250V315','']];
+  function kitBlock(hero,talents,cls='kit') {
+    const {ability,passive}=A.kitText(hero,talents);
+    return (ability?`<div class="${cls}-part"><h3>${html(ability.name)} <small>Ability · ${(ability.cooldown/10).toFixed(1)}s</small></h3><p>${html(ability.text)}</p></div>`:'')+
+      (passive?`<div class="${cls}-part"><h3>${html(passive.name)} <small>Passive</small></h3><p>${html(passive.text)}</p></div>`:'');
+  }
   function talents() {
     if(!p.heroes[state.skillHero]) state.skillHero=p.party[0];
     const hero=A.HEROES[state.skillHero],g=A.heroProgress(p,hero.id),nodes=A.TREES[hero.id];
-    const build=A.skillBuild(hero,g.talents);
     const at=id=>nodes.find(node=>node.id===id);
-    const iconNames={focus:'spell',technique:A.ROLES[hero.role].mark,tempo:'speed',training:'mail',
-      personal:'lantern',mastery:'elite',capstone:'crown'};
+    const iconFor=node=>node.group==='capstone'?'crown':node.id[0]==='a'?A.ROLES[hero.role].mark:
+      node.hook||node.trigger||node.pedit||node.pfreq||node.pn?'lantern':'mail';
     const locate=id=>'style="--x:'+pointsLayout[id][0]/10+'%;--y:'+pointsLayout[id][1]/3.6+'%"';
-    const canLearn=node=>A.canManage(p)&&g.points>0&&g.level>=node.level&&node.needs.every(id=>g.talents.includes(id));
+    const block=node=>A.perkBlock(hero.id,node,g.talents,g.level,g.points);
+    const ready=node=>A.canManage(p)&&!block(node);
     const card=node=>{
-      const learned=g.talents.includes(node.id);
-      const needs=node.needs.filter(id=>!g.talents.includes(id));
-      const ready=canLearn(node);
-      const status=learned?'Learned':g.level<node.level?'Level '+node.level:needs.length?'Requires '+needs.map(id=>at(id).name).join(' + '):
-        !A.canManage(p)?'Between battles':g.points<1?'Need 1 skill point':'Learn for 1 point';
-      return symbol('learn',iconNames[node.id],node.name,node.text+' · '+status,
-        'talent-node '+(learned?'learned':ready?'available':'locked'),
-        locate(node.id)+' data-id="'+node.id+'" data-hero="'+hero.id+'" '+(!ready||learned?'aria-disabled="true"':''));
+      const why=block(node),learned=why==='learned';
+      const needs=node.needs.flatMap(req=>req.split('|').some(id=>g.talents.includes(id))?[]:[req.split('|').map(id=>at(id)?.name).filter(Boolean).join(' or ')]);
+      const status=learned?'Learned':why==='other'?'Locked by your other choice':why==='level'?'Level '+node.level:
+        why==='needs'?'Requires '+needs.join(' + '):!A.canManage(p)?'Between battles':why==='points'?'Need 1 skill point':'Learn for 1 point';
+      return symbol('learn',iconFor(node),node.name,node.text+(node.group?' · Choose one of two':'')+' · '+status,
+        'talent-node '+(learned?'learned':why==='other'?'excluded':ready(node)?'available':'locked'),
+        locate(node.id)+' data-id="'+node.id+'" data-hero="'+hero.id+'" '+(!ready(node)||learned?'aria-disabled="true"':''));
     };
-    const links=[
-      ['M500 184H397V108H330','focus'],['M330 108H209','technique'],['M209 108V220','tempo'],
-      ['M500 184H603V108H670','training'],['M670 108H791','personal'],['M791 108V220','mastery'],
-      ['M209 108V34H791V108','capstone'],['M500 184V315',''],
-    ];
-    const lines=links.map(([d,id])=>'<path d="'+d+'" class="'+(g.talents.includes(id)?'lit':id&&canLearn(at(id))?'ready':'')+'"/>').join('');
+    // The a1x branch and its link into a2 only exist for heroes with a first-pick choice.
+    const lines=treeLinks.filter(([d,id])=>!id||(at(id)&&(!d.startsWith('M200')||at('a1x'))))
+      .map(([d,id])=>'<path d="'+d+'" class="'+(g.talents.includes(id)?'lit':id&&ready(at(id))?'ready':'')+'"/>').join('')+
+      '<path d="M420 45H580" class="choice'+(g.talents.some(id=>at(id)?.group==='capstone')?' lit':'')+'"/>';
+    const {ability,passive}=A.kitText(hero,g.talents);
     const source=button('hero',sprite(hero.id),'manage-icon talent-node innate',
-      locate('innate')+' data-id="'+hero.id+'" '+tipAttrs(hero.skill,hero.name+' · Level '+g.level+' · '+A.skillText(build.steps),acquired('hero',hero.id)));
-    const points=symbol('skillSummary','spell',g.points+' skill '+(g.points===1?'point':'points'),
+      locate('innate')+' data-id="'+hero.id+'" '+tipAttrs(hero.name,'Level '+g.level+' · '+[ability&&ability.name,passive&&passive.name].filter(Boolean).join(' · '),acquired('hero',hero.id)));
+    const points=symbol('skillSummary','spell',plural(g.points,'skill point'),
       hero.name+' · Level '+g.level+(g.next?' · '+g.xp+'/'+g.next+' XP':' · Max level'),'manage-points');
-    manageScreen('talents',points+'<div class="upgrade-board" aria-label="Skill tree"><svg class="upgrade-links" viewBox="0 0 1000 360" preserveAspectRatio="none" aria-hidden="true">'+
-      lines+'</svg>'+source+nodes.map(card).join('')+gearSocket(hero.id,'tree-equipment')+'</div>');
+    const labels='<span class="tree-label" style="--x:27.5%;--y:86%">Ability</span><span class="tree-label" style="--x:72.5%;--y:86%">Body</span>'+
+      '<span class="tree-label" style="--x:50%;--y:3%">Choose one</span>';
+    manageScreen('talents',points+'<aside class="kit-summary" aria-label="Current kit">'+kitBlock(hero,g.talents)+'</aside>'+
+      '<div class="upgrade-board" aria-label="Skill tree"><svg class="upgrade-links" viewBox="0 0 1000 360" preserveAspectRatio="none" aria-hidden="true">'+
+      lines+'</svg>'+labels+source+nodes.map(card).join('')+gearSocket(hero.id,'tree-equipment')+'</div>');
   }
 
   function relics() {
@@ -685,9 +694,13 @@
         } else if(e.type==='phase') {
           sound('phase');replay.log.unshift(e.name+' enters its second phase');
         } else if(e.type==='summon') {
-          sound('summon');replay.log.unshift('An echo joins the arena');
+          const kind=v?.look?A.creatureName(v.id,1):'echo';
+          sound('summon');replay.log.unshift(kind[0].toUpperCase()+kind.slice(1)+' joins the arena');
+        } else if(e.type==='passive') {
+          if(e.on!=='attack' && e.name) replay.log.unshift(lookup(u)?.name+' · '+e.name);
         } else if(e.type==='death') {
-          sound('death');replay.log.unshift(v?.echo?'An echo fades':lookup(v)?.name+' falls');
+          const fallen=v?.look?A.creatureName(v.id,1):v?.echo?'echo':null;
+          sound('death');replay.log.unshift(fallen?'A '+fallen+' falls':lookup(v)?.name+' falls');
         } else if(e.type==='heal') sound('heal');
         else if(e.type==='block') sound('block');
         else if(e.type==='status') sound(e.status==='poison'?'poison':['mark','stun','weak','slow'].includes(e.status)?'debuff':'buff');
