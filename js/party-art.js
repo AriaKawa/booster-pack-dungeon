@@ -71,7 +71,7 @@
     d.restore();
   }
 
-  A.drawArena=(canvas,board,now,next,fraction,effects,prepare=false,selected=null)=>{
+  A.drawArena=(canvas,board,now,next,fraction,effects,prepare=false,selected=null,freshHeroes=null)=>{
     const d=canvas.getContext('2d');
     d.setTransform(RESOLUTION,0,0,RESOLUTION,0,0);
     d.imageSmoothingEnabled=true;
@@ -103,6 +103,12 @@
       const pose=A.vfx.pose(u,fx,reduced.matches), shadow=u.boss?13:9;
       ellipse(d,'#101b275d',x,y+7.25,shadow,4.1);
       ellipse(d,'#111b2c62',x,y+7.8,shadow*.78,2.6);
+      if(u.side==='party' && !u.echo && freshHeroes?.[u.id]) {
+        const light=d.createRadialGradient(x,y+8,1,x,y+8,20);
+        light.addColorStop(0,'#70f7a9c9');light.addColorStop(.62,'#36e78573');light.addColorStop(1,'#36e78500');
+        ellipse(d,light,x,y+8,20,8);
+        ellipse(d,'#a4ffbaa8',x,y+10,11,1.8);
+      }
       ellipse(d,u.side==='party'?'#c2d5a8a3':'#eab298a3',x,y+11.7,2,1);
       if(selected===u.id&&u.side==='party') {
         d.beginPath();d.ellipse(x,y+7.5,13,6.5,0,0,Math.PI*2);

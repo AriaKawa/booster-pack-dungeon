@@ -333,6 +333,16 @@ kbd{border:1px solid var(--rim);background:var(--ink);padding:1px 4px}
   content:'';position:absolute;top:-5px;left:calc(50% - 3px);width:6px;height:6px;
   rotate:45deg;background:#f3d288;box-shadow:0 0 4px #e5c573
 }
+.management-page [data-acquired]::after,.battle-member[data-acquired]::after{
+  content:'';position:absolute;bottom:4px;left:50%;translate:-50% 0;width:min(62%,50px);height:3px;
+  border-radius:50%;background:#8fffb6;box-shadow:0 -2px 7px 2px #49ef9080,0 0 4px #b2ffc9c0;
+  pointer-events:none;z-index:2;
+}
+.battle-member[data-acquired]{position:relative}
+.battle-member[data-acquired]::after{left:27px;width:25px;bottom:4px}
+@media(max-width:850px){
+  .battle-member[data-acquired]::after{left:22px;width:20px}
+}
 .manage-skill-pip{
   position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;
   background:#d0a6df;box-shadow:0 0 4px #ba8ac8a0

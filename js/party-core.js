@@ -3,6 +3,8 @@
   A.SAVE = 'booster-pack-dungeon-party-v1';
   const CLASSIC = 'booster-pack-dungeon-save-v1';
   const MAX_PARTY = 4;
+  const OLD_DEPLOY = [[2,3],[3,5],[1,7],[1,3]];
+  const emptyAcquisitions=()=>({hero:{},gear:{},pack:{}});
   const safeInt = (n, max=1000000) => Number.isFinite(n) ? Math.min(max, Math.max(0, Math.floor(n))) : 0;
 
   A.rng = function (seed) {
@@ -34,7 +36,7 @@
     gear:{g0_0:true,g5_0:true,g9_0:true},
     equips:{wren:{Weapon:'g0_0'},flint:{Armor:'g5_0'},moss:{Charm:'g9_0'}},
     party:A.STARTERS.slice(0,MAX_PARTY), formation:{}, plans:{}, heroGrowth:{},
-    packs:{vanguard:1,arcana:1,wilds:1,armory:1}, pity:{hero:0,gear:0},
+    packs:{vanguard:1,arcana:1,wilds:1,armory:1}, pity:{hero:0,gear:0}, acquired:emptyAcquisitions(),
     relics:{[A.STARTER_RELIC]:true}, relic:null,
     settings:{ muted:!!settings.muted, music:settings.music!==false, quick:!!(settings.quick??settings.quickReveal), speed:[1,2,4].includes(settings.speed)?settings.speed:1 },
     run:null, reveal:null,
@@ -73,14 +75,23 @@
       }
       p.formation=Object.fromEntries(Object.keys(p.heroes).filter(id=>A.deployPoint(raw.formation?.[id])).map(id=>[id,raw.formation[id]]));
       p.plans=Object.fromEntries(Object.keys(p.heroes).filter(id=>Object.hasOwn(A.PLANS,raw.plans?.[id])).map(id=>[id,raw.plans[id]]));
-      for (const id of Object.keys(A.PACKS)) p.packs[id]=safeInt(raw.packs?.[id],10000);
+      for(const [kind,owned] of [['hero',p.heroes],['gear',p.gear]]) {
+        for(const id of Object.keys(owned)) if(raw.acquired?.[kind]?.[id]===true) p.acquired[kind][id]=true;
+      }
+      for(const id of Object.keys(A.PACKS)) {
+        p.packs[id]=safeInt(raw.packs?.[id],10000);
+        const acquired=safeInt(raw.acquired?.pack?.[id],p.packs[id]);
+        if(acquired) p.acquired.pack[id]=acquired;
+      }
       for (const type of ['hero','gear']) p.pity[type]=safeInt(raw.pity?.[type],7);
       const r=raw.run;
       if (r && r.rooms?.length===8 && r.floor>=0 && r.floor<=8 && A.DIFFICULTY[r.difficulty] &&
           ['map','prepare','battle','event','reward','end'].includes(r.mode) && r.party?.length===4 &&
           r.party.every(h=>A.HEROES[h.id] && A.PLANS[h.plan] && Array.isArray(h.gear))) {
         const stored=Object.fromEntries(r.party.map(h=>[h.id,h.spot]));
-        const spots=A.formation(r.party.map(h=>h.id),stored);
+        const legacyDefault=r.mode!=='battle' && r.mode!=='end' && !Object.keys(p.formation).length &&
+          OLD_DEPLOY.every(([x,y])=>r.party.some(h=>h.spot?.[0]===x && h.spot?.[1]===y));
+        const spots=A.formation(r.party.map(h=>h.id),legacyDefault?{}:stored);
         r.relic=r.mode==='battle'?(Object.hasOwn(p.relics,r.relic)?r.relic:null):p.relic;
         r.relicDrops=Array.isArray(r.relicDrops)?[...new Set(r.relicDrops.filter(id=>Object.hasOwn(p.relics,id)))]:[];
         r.party.forEach((h,i)=>{
@@ -123,6 +134,7 @@
     if (!A.canManage(p) || !pack || p.gold<pack.price) return false;
     p.gold-=pack.price;
     p.packs[id]++;
+    p.acquired.pack[id]=(p.acquired.pack[id]||0)+1;
     return true;
   };
   A.open = function (p,id,random=Math.random) {
@@ -137,18 +149,23 @@
     const entry=catalog[A.select(fresh.length && random()<.7?fresh:candidates,random)];
     const newItem=!owned[entry.id], shards=newItem?0:A.RARITIES[entry.rarity].shards;
     owned[entry.id]=true;
+    if(newItem) p.acquired[pack.kind][entry.id]=true;
     p.shards+=shards;
     p.pity[pack.kind]=entry.rarity>=2?0:p.pity[pack.kind]+1;
     p.packs[id]--;
+    if(p.acquired.pack[id]>1) p.acquired.pack[id]--;
+    else delete p.acquired.pack[id];
     p.packed++;
     return p.reveal={pack:id,kind:pack.kind,pity,pulls:[{id:entry.id,newItem,rarity:entry.rarity,shards}],revealed:[]};
   };
   A.craft = (p,id,kind) => {
     const [catalog,owned]=kind==='hero'?[A.HEROES,p.heroes]:[A.GEAR,p.gear];
+    if(kind!=='hero' && kind!=='gear') return false;
     const item=catalog[id],cost=item && A.RARITIES[item.rarity].craft;
     if(!A.canManage(p) || !item || owned[id] || p.shards<cost) return false;
     p.shards-=cost;
     owned[id]=true;
+    p.acquired[kind][id]=true;
     return true;
   };
   A.equip = (p,hero,id) => {
@@ -215,7 +232,7 @@
     hunt:{name:'Hunt weak targets',desc:'Prioritize nearby wounded foes.'},
     break:{name:'Break the backline',desc:'Favor enemy mages, supports and rangers.'},
   };
-  A.DEPLOY = [[2,3],[3,5],[1,7],[1,3]];
+  A.DEPLOY = [[3.25,4],[3.25,6],[1.75,6],[1.75,4]];
   A.DEPLOY_ZONE = {left:.8,right:4.2,top:.8,bottom:9.2};
   A.deployPoint = point => {
     if(!Array.isArray(point) || point.length!==2 || !point.every(Number.isFinite)) return false;
@@ -339,6 +356,7 @@
   };
   const rewardAmounts={battle:[25,30],elite:[46,46],boss:[110,100],treasure:[46,23],camp:[10,19],event:[29,24]};
   function finishRoom(p,description) {
+    p.acquired=emptyAcquisitions();
     const r=p.run, room=r.selected, multiplier=A.DIFFICULTY[r.difficulty].reward;
     const [baseGold,baseXp]=rewardAmounts[room.type];
     const gold=Math.round((baseGold+room.floor*2)*multiplier),xp=Math.round(baseXp*multiplier);
@@ -414,7 +432,10 @@
   A.finish = (p,roomId,result) => {
     const r=p.run;
     if(!r || r.mode!=='battle' || r.selected.id!==roomId) return false;
-    if(!result.won) { r.won=false; r.mode='end'; return true; }
+    if(!result.won) {
+      p.acquired=emptyAcquisitions();r.won=false;r.mode='end';
+      return true;
+    }
     for(const h of r.party) {
       const cap=maxHP(h,r.relic);
       h.hp=Math.min(cap,Math.max(0,result.hp[h.id]||0)+Math.ceil(cap*.26));

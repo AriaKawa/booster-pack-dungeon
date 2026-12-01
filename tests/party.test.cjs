@@ -61,6 +61,44 @@ test('each eighth unlucky pack guarantees Epic+ and duplicates award shards once
   assert.equal(p.shards-before,A.RARITIES[duplicate.rarity].shards);
 });
 
+test('new recruits, forged gear and bought packs stay marked until the encounter resolves', () => {
+  const p=A.newProfile();
+  assert.deepEqual(p.acquired,{hero:{},gear:{},pack:{}});
+  p.gold=300;p.shards=800;
+  assert(A.buy(p,'vanguard'));
+  assert(A.buy(p,'vanguard'));
+  assert(!A.buy(p,'missing'));
+  assert.equal(p.acquired.pack.vanguard,2);
+  const [recruit]=A.open(p,'vanguard',()=>0).pulls;
+  assert.equal(p.acquired.hero[recruit.id],true);
+  assert.equal(p.acquired.pack.vanguard,1);
+  p.reveal=null;
+  assert(A.craft(p,'g0_1','gear'));
+  assert.equal(p.acquired.gear.g0_1,true);
+  for(const id of Object.keys(A.GEAR)) p.gear[id]=true;
+  const [duplicate]=A.open(p,'armory',()=>0).pulls;
+  assert.equal(duplicate.newItem,false);
+  assert(!p.acquired.gear[duplicate.id]);
+  p.reveal=null;
+  assert(A.assignParty(p,1,recruit.id));
+  assert(A.start(p,0,1));
+  assert(A.enter(p,A.available(p.run)[0].id));
+  assert(A.begin(p));
+  const db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  A.save(p,driver);
+  const loaded=A.load(driver);
+  assert.deepEqual(loaded.acquired,p.acquired);
+  assert(!A.finish(loaded,'wrong',{won:false}));
+  assert.equal(loaded.acquired.hero[recruit.id],true);
+  for(const won of [true,false]) {
+    const current=A.load(driver);
+    const hp=Object.fromEntries(current.run.party.map(member=>[member.id,member.hp]));
+    assert(A.finish(current,current.run.selected.id,{won,hp}));
+    assert.deepEqual(current.acquired,{hero:{},gear:{},pack:{}});
+    assert(current.heroes[recruit.id] && current.gear.g0_1);
+  }
+});
+
 test('equipment can move between heroes and cannot be duplicated', () => {
   const p=A.newProfile();
   assert.equal(A.equipOwner(p,'g0_0'),'wren');
@@ -211,6 +249,30 @@ test('ranged units shoot at the resolved target while backing away', () => {
   assert(Array.from({length:6},(_,i)=>A.board(i)).every(board=>board.walls.size<=2 && board.hazards.size<=1));
 });
 
+test('default deployment is centered and legacy saves preserve manual and live positions', () => {
+  const p=A.newProfile();
+  assert(A.start(p,0,4));
+  const points=p.run.party.map(u=>u.spot),zone=A.DEPLOY_ZONE;
+  const average=axis=>points.reduce((sum,point)=>sum+point[axis],0)/points.length;
+  assert.equal(average(0),(zone.left+zone.right)/2);
+  assert.equal(average(1),(zone.top+zone.bottom)/2);
+  assert(points.every(A.deployPoint));
+  assert(Math.max(...points.map(point=>point[0]))<zone.right-.75);
+  const old=[[2,3],[3,5],[1,7],[1,3]];
+  p.run.party.forEach((u,i)=>u.spot=old[i]);
+  const db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  A.save(p,driver);
+  assert.deepEqual(A.load(driver).run.party.map(u=>u.spot),points);
+  assert(A.enter(p,A.available(p.run)[0].id));
+  p.formation.flint=old[0];
+  A.save(p,driver);
+  assert.deepEqual(A.load(driver).run.party.map(u=>u.spot),old);
+  delete p.formation.flint;
+  assert(A.begin(p));
+  A.save(p,driver);
+  assert.deepEqual(A.load(driver).run.party.map(u=>u.spot),old);
+});
+
 test('free deployment is saved and existing integer positions stay valid', () => {
   const p=A.newProfile();
   p.formation.flint=[4,3];
@@ -220,7 +282,7 @@ test('free deployment is saved and existing integer positions stay valid', () =>
   assert.deepEqual(tank.spot,[4,3]);
   assert(!A.runDeploy(p.run,tank.id,4.21,3));
   assert(A.runDeploy(p.run,tank.id,3.28,4.2));
-  assert(!A.runDeploy(p.run,tank.id,3.35,4.65));
+  assert(!A.runDeploy(p.run,tank.id,3.2,5.5));
   const prior=tank.spot, other=fighter.spot;
   assert(A.runDeploy(p.run,tank.id,...other));
   assert.deepEqual(tank.spot,other);
