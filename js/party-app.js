@@ -107,7 +107,7 @@
       ? symbol('go','compass','View dungeon route','','manage-back','data-to="map"')
       : symbol(p.run?'delve':'go','compass',p.run?'Return to expedition':'Return to camp','','manage-back',p.run?'':'data-to="hub"');
     set('<div class="manage-shell"><header class="manage-header"><nav aria-label="Party management">'+tabs+'</nav>'+
-      button('options','<span aria-hidden="true">⚙</span>','manage-icon manage-options',tipAttrs('Options','Sound and replay settings.'))+'</header>'+
+      button('options','<span aria-hidden="true">⚙</span>','manage-icon manage-options',tipAttrs('Options','Display, gameplay, and audio settings.'))+'</header>'+
       '<aside class="pack-shop" aria-label="Pack shop">'+packShop()+'</aside>'+
       '<section class="manage-frame '+currentTab(section)+'"><div class="manage-status">'+balances+
       back+'</div><div class="manage-content '+section+'-content">'+body+'</div><footer class="manage-footer">'+
@@ -147,9 +147,14 @@
   }
   function modal(title,body) {
     hideTip();
+    dialog.classList.remove('settings-menu');
+    dialog.removeAttribute('aria-labelledby');
     dialog.innerHTML=`<div class="dialog-head"><h2>${title}</h2>${button('close','×','small close','aria-label="Close"')}</div>${body}`;
     if(!dialog.open) dialog.showModal();
   }
+  const settingsTabs={general:'General',graphics:'Graphics',gameplay:'Gameplay',audio:'Audio'};
+  let settingsTab='graphics';
+
   function changeSound() {
     p.settings.muted=!p.settings.muted;
     sfx.muted=p.settings.muted;
@@ -159,15 +164,101 @@
       el.innerHTML=icon(p.settings.muted?'muted':'sound','icon inline-icon');
       el.setAttribute('aria-label',p.settings.muted?'Enable sound':'Mute sound');
     });
+    const preference=dialog.querySelector('[data-pref="audio"]');
+    if(preference) preference.checked=!p.settings.muted;
+  }
+
+  function applyDisplay() {
+    const {brightness,contrast,crt}=p.settings;
+    root.style.filter=brightness===100&&contrast===100?'':`brightness(${brightness/100}) contrast(${contrast/100})`;
+    document.body.classList.toggle('crt-enabled',crt);
+  }
+
+  function displaySlider(key,label) {
+    const [min,max]=A.DISPLAY_RANGE[key],value=p.settings[key];
+    return `<div class="setting-slider">
+      <label for="setting-${key}">${label}</label><output for="setting-${key}">${value}%</output>
+      <input id="setting-${key}" data-pref="${key}" type="range" min="${min}" max="${max}" value="${value}"
+        aria-valuetext="${value}%" style="--filled:${100*(value-min)/(max-min)}%">
+    </div>`;
+  }
+  function settingSwitch(key,label,checked,details='',disabled=false) {
+    return `<label class="setting-switch"><input type="checkbox" data-pref="${key}" aria-label="${label}" ${checked?'checked':''} ${disabled?'disabled':''}
+      ${details?`aria-describedby="setting-help-${key}"`: ''}>
+      <span>${label}${details?`<small id="setting-help-${key}">${details}</small>`:''}</span></label>`;
+  }
+  function selectSettingsTab(key,focus=false) {
+    settingsTab=key;
+    for(const tab of dialog.querySelectorAll('[role="tab"]')) {
+      const active=tab.dataset.id===key;
+      tab.setAttribute('aria-selected',active);
+      tab.tabIndex=active?0:-1;
+      dialog.querySelector('#settings-panel-'+tab.dataset.id).hidden=!active;
+      if(active&&focus) tab.focus({preventScroll:true});
+    }
   }
   function options() {
-    modal('Options',`<div class="option-list">
-      ${button('optSound',`Sound effects and music <b>${p.settings.muted?'Off':'On'}</b>`)}
-      ${button('optMusic',`Music <b>${p.settings.music?'On':'Off'}</b>`)}
-      ${button('optQuick',`Quick pack reveal <b>${p.settings.quick?'On':'Off'}</b>`)}
-      <label>Battle speed <select data-pref="speed"><option value="1" ${p.settings.speed===1?'selected':''}>1×</option><option value="2" ${p.settings.speed===2?'selected':''}>2×</option><option value="4" ${p.settings.speed===4?'selected':''}>4×</option></select></label>
-    </div>`);
+    hideTip();
+    const panels={
+      general:`<dl class="settings-keys">
+        <div><dt>Pause or resume battle</dt><dd><kbd>Space</kbd></dd></div>
+        <div><dt>Mute or unmute</dt><dd><kbd>M</kbd></dd></div>
+        <div><dt>Close settings</dt><dd><kbd>Esc</kbd></dd></div></dl>
+        ${button('help','How to play','settings-plate settings-guide')}`,
+      graphics:`${displaySlider('brightness','Brightness')}${displaySlider('contrast','Contrast')}
+        <div class="settings-switches">${settingSwitch('fullscreen','Fullscreen',!!document.fullscreenElement,
+          document.fullscreenEnabled?'':'Unavailable in this browser.',!document.fullscreenEnabled)}
+        ${settingSwitch('crt','CRT scanlines',p.settings.crt)}</div>
+        <p class="settings-message" role="status"></p>`,
+      gameplay:`<fieldset class="settings-speed"><legend>Battle speed</legend><div>
+        ${[1,2,4].map(speed=>`<label><input data-pref="speed" type="radio" name="setting-speed" value="${speed}" ${speed===p.settings.speed?'checked':''}>
+          <span class="settings-plate">${speed}×</span></label>`).join('')}</div></fieldset>
+        ${settingSwitch('quick','Quick pack reveal',p.settings.quick,'Skip the foil tear and flip.') }`,
+      audio:`<div class="settings-switches">${settingSwitch('audio','Game audio',!p.settings.muted,'Music and sound effects.')}
+        ${settingSwitch('music','Music',p.settings.music,'Background soundtrack.')}</div>`,
+    };
+    const tabs=Object.entries(settingsTabs);
+    dialog.classList.add('settings-menu');
+    dialog.setAttribute('aria-labelledby','settings-title');
+    dialog.innerHTML=`<div class="settings-shell">
+      <h2 id="settings-title">Settings</h2>
+      <nav class="settings-tabs" role="tablist" aria-label="Settings categories">
+        ${tabs.map(([key,label])=>button('settingsTab',label,'settings-tab settings-plate',
+          `id="settings-tab-${key}" data-id="${key}" role="tab" aria-controls="settings-panel-${key}"`)).join('')}
+      </nav>
+      ${tabs.map(([key])=>`<section id="settings-panel-${key}" class="settings-panel" role="tabpanel"
+        aria-labelledby="settings-tab-${key}" hidden>${panels[key]}</section>`).join('')}
+      <footer class="settings-footer">${button('close','Back','settings-plate settings-back')}</footer>
+    </div>`;
+    selectSettingsTab(settingsTab);
+    if(!dialog.open) dialog.showModal();
+    selectSettingsTab(settingsTab,true);
   }
+  function previewDisplay(el) {
+    const key=el.dataset.pref,value=A.displayValue(key,Number(el.value));
+    p.settings[key]=value;
+    el.setAttribute('aria-valuetext',value+'%');
+    el.style.setProperty('--filled',100*(value-el.min)/(el.max-el.min)+'%');
+    el.parentElement.querySelector('output').value=value+'%';
+    applyDisplay();
+  }
+  function syncFullscreen() {
+    const control=dialog.querySelector('[data-pref="fullscreen"]');
+    if(control) control.checked=!!document.fullscreenElement;
+  }
+  async function changeFullscreen(enable) {
+    try {
+      if(enable&&!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      if(!enable&&document.fullscreenElement) await document.exitFullscreen();
+    } catch (_) {
+      const status=dialog.querySelector('.settings-message');
+      if(status) status.textContent='The browser could not change fullscreen.';
+    } finally {
+      syncFullscreen();
+    }
+  }
+  document.addEventListener('fullscreenchange',syncFullscreen);
+  applyDisplay();
   function help() {
     modal('How to play',`<div class="guide">
       <p><b>Recruit.</b> Open Vanguard, Arcana and Wilds packs to unlock heroes. Armory packs hold gear. Each pack contains one Rare-or-better reward. Common recruits and equipment can be crafted with shards.</p>
@@ -870,7 +961,7 @@
     if(name==='roster'||name==='gear') screens[name](true);
     else if(currentTab(name)) screens[name]();
   }
-  const customSound=new Set(['sound','optSound','optMusic','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
+  const customSound=new Set(['sound','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
   const commands={
     go:el=>{
       const restore=el.classList.contains('manage-tab')&&el.matches(':focus-visible');
@@ -878,12 +969,7 @@
       if(restore) root.querySelector('.manage-tab[aria-current="page"]')?.focus({preventScroll:true});
     },
     options, help, odds, close:()=>dialog.close(), sound:changeSound,
-    optSound:()=>{changeSound();options();},
-    optMusic:()=>{
-      p.settings.music=!p.settings.music;B.music.enabled=p.settings.music;
-      cue(p.settings.music?'toggleOn':'toggleOff');save();music();options();
-    },
-    optQuick:()=>{p.settings.quick=!p.settings.quick;save();options();},
+    settingsTab:el=>selectSettingsTab(el.dataset.id,true),
     delve:runScreen,
     enemy:el=>detailsEnemy(Number(el.dataset.i)),
     pickRelic:el=>{if(A.chooseRelic(p,el.dataset.id)){cue('buff');save();show(p.run.mode==='end'?'end':'reward');}else cue('deny');},
@@ -1029,9 +1115,43 @@
       cue('click');save();refreshManagement();detailsHero(el.dataset.plan);
       if(restore) dialog.querySelector('[data-plan]')?.focus({preventScroll:true});
     }
-    if(el.dataset.pref==='speed') {p.settings.speed=Number(el.value);cue('click');save();}
+    const key=el.dataset.pref;
+    if(!key) return;
+    if(key==='audio') {changeSound();return;}
+    if(key==='fullscreen') {
+      cue('click');
+      const status=dialog.querySelector('.settings-message');
+      if(status) status.textContent='';
+      changeFullscreen(el.checked);
+      return;
+    }
+    if(key==='speed') {
+      if(!el.checked || ![1,2,4].includes(Number(el.value))) return;
+      p.settings.speed=Number(el.value);
+    } else if(Object.hasOwn(A.DISPLAY_RANGE,key)) {
+      previewDisplay(el);
+    } else if(['quick','crt','music'].includes(key)) {
+      p.settings[key]=el.checked;
+      if(key==='crt') applyDisplay();
+      if(key==='music') {B.music.enabled=el.checked;music();}
+    } else return;
+    cue(key==='music'?(el.checked?'toggleOn':'toggleOff'):'click');
+    save();
   }
   root.addEventListener('change',change);dialog.addEventListener('change',change);
+  dialog.addEventListener('input',event=>{
+    if(Object.hasOwn(A.DISPLAY_RANGE,event.target.dataset.pref)) previewDisplay(event.target);
+  });
+  dialog.addEventListener('keydown',event=>{
+    const tab=event.target.closest('[role="tab"]');
+    const keys=Object.keys(settingsTabs);
+    if(!tab || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const at=keys.indexOf(tab.dataset.id);
+    const next=event.key==='Home'?0:event.key==='End'?keys.length-1:
+      (at+(event.key==='ArrowRight'?1:-1)+keys.length)%keys.length;
+    cue('click');selectSettingsTab(keys[next],true);
+  });
   document.addEventListener('keydown',event=>{
     if(event.code==='Space' && state.battle && !dialog.open && !event.target.closest('button,select,input')) {
       event.preventDefault();

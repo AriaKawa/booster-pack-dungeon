@@ -1,0 +1,180 @@
+/* The generated slate and button faces sit behind native form controls. */
+#dialog.settings-menu {
+  --setting-text:#f4e6c4;
+  --setting-muted:#aebdb5;
+  --setting-gold:#e0c28a;
+  --setting-font:'Vault Small','Segoe UI',sans-serif;
+  width:min(640px,calc(100vw - 24px));
+  max-height:calc(100dvh - 22px);
+  border:0;
+  border-image:none;
+  border-radius:0;
+  padding:0;
+  background:#101f25 url('assets/arena/settings-slate.webp') center/100% 100% no-repeat;
+  background-blend-mode:normal;
+  box-shadow:0 14px 48px #010608d9;
+  color:var(--setting-text);
+  image-rendering:pixelated;
+}
+#dialog.settings-menu::backdrop {background:#061012c7}
+.settings-shell {
+  display:grid;
+  grid-template-rows:auto auto minmax(250px,1fr) auto;
+  padding:clamp(17px,4vw,29px) clamp(14px,5vw,38px) clamp(17px,4vw,29px);
+  row-gap:14px;
+}
+#settings-title {
+  color:var(--setting-text);
+  font:400 36px/.95 var(--setting-font);
+  text-align:center;
+  text-shadow:0 3px #020a0c;
+}
+.settings-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#dialog.settings-menu .settings-plate {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  place-items:center;
+  min-height:44px;
+  padding:0 5px 4px;
+  border:0;
+  border-image:none;
+  border-radius:0;
+  background:none;
+  box-shadow:none;
+  clip-path:none;
+  color:var(--setting-text);
+  font:400 clamp(17px,3.6vw,24px)/1 var(--setting-font);
+  letter-spacing:.035em;
+  text-align:center;
+  text-shadow:0 2px #11120b;
+  text-transform:uppercase;
+  white-space:nowrap;
+}
+#dialog.settings-menu .settings-plate:is(:hover,:active) {background:none}
+#dialog.settings-menu .settings-plate::before {
+  content:'';
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  background:url('assets/arena/settings-button.webp') center/104% 160% no-repeat;
+  clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px);
+  filter:saturate(.52) brightness(.86);
+}
+#dialog.settings-menu .settings-plate:is(:hover,[aria-selected=true])::before,
+#dialog.settings-menu .settings-speed input:checked + .settings-plate::before {filter:saturate(.8) brightness(1.3)}
+#dialog.settings-menu .settings-tab[aria-selected=true] {color:#fff1bf}
+#dialog.settings-menu .settings-plate:focus-visible,
+#dialog.settings-menu .settings-speed input:focus-visible + span {
+  outline:2px solid #f2d99b;outline-offset:2px;
+}
+.settings-panel {
+  width:min(400px,100%);
+  margin-inline:auto;
+  display:grid;
+  align-content:start;
+  gap:16px;
+  padding-top:11px;
+}
+.settings-panel[hidden] {display:none}
+.setting-slider {
+  display:grid;
+  grid-template-columns:1fr auto;
+  align-items:baseline;
+  column-gap:12px;
+  row-gap:9px;
+  color:var(--setting-text);
+  font:400 24px/1 var(--setting-font);
+}
+.setting-slider output {color:var(--setting-gold);font-size:21px}
+.setting-slider input {
+  grid-column:1/-1;
+  appearance:none;
+  width:100%;
+  height:12px;
+  margin:2px 0 3px;
+  border:1px solid #8c8e78;
+  background:linear-gradient(to right,#b9a36f var(--filled),#28393b var(--filled));
+  box-shadow:inset 0 2px #efe3ab3d,0 3px #040b0d;
+  cursor:pointer;
+}
+.setting-slider input::-webkit-slider-thumb {
+  appearance:none;
+  width:18px;height:24px;border:2px solid #e3cb93;border-radius:0;
+  background:#6f644a;box-shadow:inset 0 2px #b6a886,2px 2px #080e0e;
+}
+.setting-slider input::-moz-range-thumb {
+  width:15px;height:20px;border:2px solid #e3cb93;border-radius:0;
+  background:#6f644a;box-shadow:inset 0 2px #b6a886,2px 2px #080e0e;
+}
+.setting-slider input:focus-visible {outline-color:#f2d99b;outline-offset:6px}
+.settings-switches {display:grid;gap:9px}
+.setting-switch {
+  display:flex;
+  width:fit-content;
+  min-height:31px;
+  align-items:center;
+  gap:12px;
+  color:var(--setting-text);
+  font:400 23px/1 var(--setting-font);
+  cursor:pointer;
+}
+.setting-switch:has(:disabled) {cursor:default;opacity:.66}
+.setting-switch input {
+  appearance:none;
+  position:relative;
+  flex:0 0 auto;
+  width:24px;height:24px;margin:0;
+  border:2px solid #a39e82;
+  background:#182729;
+  box-shadow:inset 0 0 0 2px #26383a,2px 2px #080e11;
+  cursor:inherit;
+}
+.setting-switch input:checked {background:#78663c;border-color:#e2cc92}
+.setting-switch input:checked::before {
+  content:'';position:absolute;inset:2px;
+  background:#fff0b9;
+  clip-path:polygon(0 48%,20% 48%,20% 68%,40% 68%,40% 49%,60% 49%,60% 29%,80% 29%,80% 10%,100% 10%,100% 48%,80% 48%,80% 67%,60% 67%,60% 86%,40% 86%,40% 100%,20% 100%,20% 86%,0 86%);
+}
+.setting-switch small {
+  display:block;color:var(--setting-muted);font:400 13px/1.4 'Segoe UI',sans-serif;
+  margin-top:5px;
+}
+.settings-message {margin:0;color:#f4c68f;font-size:13px}
+.settings-message:empty {display:none}
+.settings-speed {border:0;margin:0;padding:0;min-width:0}
+.settings-speed legend,.settings-keys dt {font:400 24px/1 var(--setting-font)}
+.settings-speed > div {display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:8px}
+.settings-speed label {position:relative;cursor:pointer}
+.settings-speed input {
+  position:absolute;z-index:1;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer;
+}
+.settings-speed label > .settings-plate {pointer-events:none}
+#dialog.settings-menu .settings-speed label:hover > .settings-plate::before {filter:saturate(.8) brightness(1.3)}
+.settings-keys {margin:0;display:grid;gap:7px}
+.settings-keys div {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 0 8px;
+  border-bottom:1px solid #657f794d;
+}
+.settings-keys dd {margin:0}
+.settings-keys kbd {
+  display:inline-block;min-width:38px;text-align:center;
+  border-color:#8b8465;background:#1b292a;color:var(--setting-gold);
+  font:400 20px/1 var(--setting-font);padding:3px 7px;
+}
+.settings-guide {justify-self:start;width:155px}
+.settings-footer {display:flex;justify-content:center}
+.settings-back {width:clamp(126px,27%,172px)}
+#scanlines {display:none;pointer-events:none;position:fixed;inset:0;z-index:7}
+.crt-enabled #scanlines {
+  display:block;
+  background:repeating-linear-gradient(transparent 0 2px,#0510104d 2px 3px,transparent 3px 4px);
+}
+@media(max-width:430px) {
+  .settings-shell {row-gap:11px;grid-template-rows:auto auto minmax(235px,1fr) auto}
+  .settings-tabs {gap:4px}
+  #settings-title {font-size:31px}
+  #dialog.settings-menu .settings-tab {min-height:39px;font-size:clamp(15px,5vw,20px);letter-spacing:0}
+  .settings-panel {gap:13px}
+  .settings-keys dt {font-size:21px}
+}

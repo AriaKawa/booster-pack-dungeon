@@ -30,6 +30,11 @@
     while (p.xp >= A.xpAt(level+1)) level++;
     return level;
   };
+  A.DISPLAY_RANGE={brightness:[70,130],contrast:[75,135]};
+  A.displayValue=(key,value)=>{
+    const [min,max]=A.DISPLAY_RANGE[key];
+    return Number.isFinite(value)?Math.max(min,Math.min(max,Math.round(value))):100;
+  };
   A.newProfile = (settings={}) => ({
     version:1, gold:100, xp:0, shards:0, wins:0, beaten:0, packed:0, cleared:0,
     heroes:Object.fromEntries(A.STARTERS.map(id=>[id,true])),
@@ -38,7 +43,9 @@
     party:A.STARTERS.slice(0,MAX_PARTY), formation:{}, plans:{}, heroGrowth:{},
     packs:{vanguard:1,arcana:1,wilds:1,armory:1}, pity:{hero:0,gear:0}, acquired:emptyAcquisitions(),
     relics:{[A.STARTER_RELIC]:true}, relic:A.STARTER_RELIC,
-    settings:{ muted:!!settings.muted, music:settings.music!==false, quick:!!(settings.quick??settings.quickReveal), speed:[1,2,4].includes(settings.speed)?settings.speed:1 },
+    settings:{muted:!!settings.muted,music:settings.music!==false,quick:!!(settings.quick??settings.quickReveal),
+      speed:[1,2,4].includes(settings.speed)?settings.speed:1,
+      brightness:A.displayValue('brightness',settings.brightness),contrast:A.displayValue('contrast',settings.contrast),crt:settings.crt===true},
     run:null, reveal:null,
   });
 

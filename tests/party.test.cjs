@@ -121,6 +121,16 @@ test('equipment can move between heroes and cannot be duplicated', () => {
   assert(A.stats(A.HEROES.moss,['g0_1']).triggers.includes('burn'));
 });
 
+test('display settings default safely and persist with the existing options', () => {
+  const legacy=A.newProfile({muted:true,quickReveal:true,speed:4});
+  assert.deepEqual(legacy.settings,{muted:true,music:true,quick:true,speed:4,brightness:100,contrast:100,crt:false});
+  const p=A.newProfile({brightness:200,contrast:77.4,crt:true,music:false});
+  const db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  assert(A.save(p,driver));
+  const restored=A.load(driver);
+  assert.deepEqual(restored.settings,{muted:false,music:false,quick:false,speed:1,brightness:130,contrast:77,crt:true});
+});
+
 test('save round-trip preserves a reveal, old five-reward reveals, and the original game save', () => {
   const old='booster-pack-dungeon-save-v1';
   const db=new Map([[old,JSON.stringify({gold:300,settings:{music:false,muted:true}})]]);
