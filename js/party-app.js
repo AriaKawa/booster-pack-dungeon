@@ -623,8 +623,7 @@
     if(!p.heroes[state.skillHero]) state.skillHero=p.party[0];
     const hero=A.HEROES[state.skillHero],g=A.heroProgress(p,hero.id),nodes=A.TREES[hero.id];
     const at=id=>nodes.find(node=>node.id===id);
-    const iconFor=node=>node.group==='capstone'?'crown':node.id[0]==='a'?A.ROLES[hero.role].mark:
-      node.hook||node.trigger||node.pedit||node.pfreq||node.pn?'lantern':'mail';
+    const iconFor=node=>treeIcon(hero,node);
     const locate=id=>'style="--x:'+pointsLayout[id][0]/10+'%;--y:'+pointsLayout[id][1]/3.6+'%"';
     const block=node=>A.perkBlock(hero.id,node,g.talents,g.level,g.points);
     const ready=node=>A.canManage(p)&&!block(node);
@@ -771,56 +770,155 @@
     for(const member of run.party) p.formation[member.id]=member.spot;
     save();
   }
-  function deploymentRoster(side,units) {
-    const enemy=side==='enemy',name=enemy?'Enemy':'Party';
-    const cards=units.filter(unit=>unit.side===side).map((unit,i)=>{
-      const def=(enemy?A.ENEMIES:A.HEROES)[unit.id];
-      const selected=!enemy&&state.selected===unit.id;
-      const fresh=!enemy&&acquired('hero',unit.id);
-      const hp=unit.hp+'/'+unit.max+' HP';
-      const card=`${sprite(unit.id,enemy)}<span class="deployment-unit-info">
-        <b>${html(def.name)}</b><span class="deployment-meter"><i style="width:${100*unit.hp/unit.max}%"></i>
-        <small>${hp}</small></span></span>`;
-      const action=enemy?'enemy':'deployHero';
-      const attributes=enemy?`data-i="${i}"`:`data-id="${unit.id}" aria-pressed="${selected}"`;
-      return button(action,card,'battle-member deployment-unit'+(selected?' selected':''),
-        attributes+' '+tipAttrs(enemy?'Inspect '+def.name:def.name,def.role+' · '+hp,fresh));
+  // ---------- Pre-battle loadout: the arena is the stage, the tray below changes the build ----------
+  const PREP_TABS=[['heroes','cards','Heroes','Swap a hero in from your collection.'],['gear','blade','Gear','Equip one item on the selected hero.'],
+    ['upgrades','spell','Upgrades','Spend upgrade points or study for XP.'],['tactics','compass','Tactics','Choose who the selected hero targets.'],
+    ['relic','idol','Relic','One relic buffs the whole party.']];
+  function treeIcon(hero,node) {
+    return node.group==='capstone'?'crown':node.id[0]==='a'?A.ROLES[hero.role].mark:
+      node.hook||node.trigger||node.pedit||node.pfreq||node.pn?'lantern':'mail';
+  }
+  // Positions over the canvas, in percent of the arena, for a tile coordinate plus a world-pixel offset.
+  const stageAt=(x,y,dy=0,dx=0)=>'left:'+(((x+.5)*26+dx)/(A.W*26)*100)+'%;top:'+(((y+.5)*26+dy)/(A.H*26)*100)+'%';
+  function stageOverlay(units) {
+    let enemyIndex=0;
+    return units.map(u=>{
+      if(u.side==='enemy') {
+        const def=A.ENEMIES[u.id],i=enemyIndex++;
+        return `<button type="button" class="stage-unit enemy" data-act="enemy" data-i="${i}" style="${stageAt(u.x,u.y,-12)};z-index:${10+Math.round(u.y*10)}"
+          ${tipAttrs(def.name,def.role+' · '+u.hp+'/'+u.max+' HP · Click for details')}></button>`;
+      }
+      const hero=A.HEROES[u.id],g=A.heroProgress(p,u.id),gearItem=A.GEAR[A.equipped(p,u.id)];
+      const selected=state.selected===u.id;
+      return `<button type="button" class="stage-unit party ${selected?'selected':''}" data-act="deployHero" data-id="${u.id}" aria-pressed="${selected}"
+          style="${stageAt(u.x,u.y,-12)};z-index:${10+Math.round(u.y*10)}" ${tipAttrs(hero.name,hero.role+' · Level '+g.level+' · '+u.hp+'/'+u.max+' HP · Drag to move')}></button>
+        <button type="button" class="stage-gear ${gearItem?'filled':''}" data-act="prepFocus" data-tab="gear" data-id="${u.id}" style="${stageAt(u.x,u.y,2,17)}"
+          ${tipAttrs(gearItem?gearItem.name:'Empty gear slot',gearItem?gearText(gearItem):'Equip an item on '+hero.name+'.')}>${gearItem?itemArt(gearItem.id,'gear','stage-gear-art'):''}</button>
+        ${g.points?`<button type="button" class="stage-points" data-act="prepFocus" data-tab="upgrades" data-id="${u.id}" style="${stageAt(u.x,u.y,-36)}"
+          ${tipAttrs(plural(g.points,'upgrade point'),'Spend them on '+hero.name+'.')}>▲ ${g.points}</button>`:''}`;
     }).join('');
-    return `<aside class="deployment-roster deployment-${side}" aria-labelledby="deployment-${side}">
-      <header><h2 id="deployment-${side}">${name}</h2>
-        ${enemy?'':button('go',icon('cards'),'deployment-icon',tipAttrs('Manage party')+' data-to="party"')}
-      </header><div class="deployment-units">${cards}</div>
-    </aside>`;
+  }
+  function prepHeroChip(id) {
+    const hero=A.HEROES[id],g=A.heroProgress(p,id),member=p.run.party.find(m=>m.id===id);
+    const cap=A.stats(hero,member.gear,member.talents,p.run.relic).hp;
+    return `<div class="prep-chip" ${rarity(hero.rarity)}>${sprite(id,false,'prep-chip-sprite')}<span><b>${html(hero.name)}</b>
+      <small>${hero.role} · Lv ${g.level}</small><i class="vital"><i class="vital-fill" style="width:${Math.max(0,member.hp/cap*100)}%"></i><small class="vital-text">${member.hp}/${cap}</small></i></span></div>`;
+  }
+  function prepTile(act,id,art,cls,tip,attrs='') {
+    return `<button type="button" class="prep-tile ${cls}" data-act="${act}" data-id="${id}" ${tip} ${attrs}>${art}</button>`;
+  }
+  function prepStrip(tab,id) {
+    const hero=A.HEROES[id],g=A.heroProgress(p,id),r=p.run;
+    if(tab==='heroes') {
+      const bench=Object.keys(p.heroes).filter(h=>!p.party.includes(h))
+        .sort((a,b)=>A.HEROES[b].rarity-A.HEROES[a].rarity||A.heroProgress(p,b).level-A.heroProgress(p,a).level);
+      if(!bench.length) return '<p class="prep-empty">Every hero you own is in the party. Open packs to recruit more.</p>';
+      return bench.map(h=>{
+        const def=A.HEROES[h],lv=A.heroProgress(p,h).level,hp=r.reserve?.[h];
+        return prepTile('benchSwap',h,sprite(h)+`<em>Lv ${lv}</em>`,'hero-tile',
+          tipAttrs('Swap in '+def.name,def.role+' · '+A.RARITIES[def.rarity].name+' · Level '+lv+' · Replaces '+hero.name+(hp!=null?' · '+hp+' HP left':''),acquired('hero',h)),rarity(def.rarity));
+      }).join('');
+    }
+    if(tab==='gear') {
+      const mine=A.equipped(p,id);
+      const owned=Object.keys(p.gear).sort((a,b)=>(b===mine)-(a===mine)||A.GEAR[b].rarity-A.GEAR[a].rarity);
+      if(!owned.length) return '<p class="prep-empty">No equipment yet. Armory packs drop gear.</p>';
+      return owned.map(item=>{
+        const def=A.GEAR[item],owner=A.equipOwner(p,item);
+        const blocked=def.icon==='bow'&&!['Mage','Ranger','Support'].includes(hero.role);
+        const state=item===mine?'Equipped · click to remove':blocked?'Longbows fit Rangers, Mages and Supports':owner?'On '+A.HEROES[owner].name+' · click to move':'Click to equip';
+        return prepTile('prepEquip',item,itemArt(item,'gear','prep-gear-art')+(owner&&owner!==id?sprite(owner,false,'prep-owner'):''),
+          'gear-tile'+(item===mine?' current':'')+(blocked?' blocked':''),tipAttrs(def.name,def.slot+' · '+gearText(def)+' · '+state,acquired('gear',item)),rarity(def.rarity));
+      }).join('');
+    }
+    if(tab==='upgrades') {
+      const nodes=A.TREES[id]||[];
+      const learned=nodes.filter(n=>g.talents.includes(n.id)).length;
+      const open=nodes.filter(n=>!A.perkBlock(id,n,g.talents,g.level,g.points));
+      const xp=g.next?g.xp+'/'+g.next+' XP':'Max level';
+      const tiles=open.map(n=>prepTile('prepLearn',n.id,icon(treeIcon(hero,n)),'node-tile',tipAttrs(n.name,n.text+(n.group?' Choose one of two.':'')+' · Learn for 1 point'))).join('');
+      return `<div class="prep-upgrade-info"><b>${plural(g.points,'upgrade point')}</b><small>Level ${g.level} · ${xp} · ${learned}/${nodes.length} learned</small></div>
+        ${tiles||`<p class="prep-empty">${g.points?'Nothing to learn at this level yet.':'No points to spend. Heroes earn XP from cleared rooms.'}</p>`}
+        <div class="prep-upgrade-actions">${button('prepStudy','Study +'+A.STUDY.xp+' XP '+icon('shard','icon inline-icon')+A.STUDY.cost,'small prep-text-button',`${p.shards<A.STUDY.cost||!g.next?'disabled':''}`)}
+        ${button('skillHero','Full tree','small prep-text-button',`data-id="${id}"`)}</div>`;
+    }
+    if(tab==='tactics') {
+      const plan=p.plans[id]||'hold';
+      return Object.entries(A.PLANS).map(([key,pl])=>`<button type="button" class="prep-plan ${plan===key?'current':''}" data-act="prepPlan" data-id="${key}" aria-pressed="${plan===key}">
+        <b>${html(pl.name)}</b><small>${html(pl.desc)}</small></button>`).join('');
+    }
+    const owned=Object.keys(A.RELICS).filter(rid=>p.relics[rid]);
+    if(!owned.length) return '<p class="prep-empty">No relics yet. Bosses and some elites drop them.</p>';
+    return owned.map(rid=>{
+      const rel=A.RELICS[rid],on=p.relic===rid;
+      return prepTile('prepRelic',rid,icon(rel.icon),'relic-tile'+(on?' current':''),tipAttrs(rel.name,rel.text+(on?' · Equipped · click to remove':' · Click to equip')));
+    }).join('');
   }
   function prepare() {
     const r=p.run,room=r.selected,board=A.board(room.layout);
     if(!r.party.some(member=>member.id===state.selected)) state.selected=r.party[0].id;
-    const units=A.preview(r);
+    if(!PREP_TABS.some(([t])=>t===state.prepTab)) state.prepTab='heroes';
+    const keepScroll=root.querySelector('.prep-strip')?.scrollLeft||0;
+    const units=A.preview(r),tab=state.prepTab;
+    const points=p.party.reduce((n,id)=>n+A.heroProgress(p,id).points,0);
+    const tabs=PREP_TABS.map(([key,glyph,label,desc])=>`<button type="button" class="prep-tab ${key===tab?'current':''}" data-act="prepTab" data-id="${key}"
+      role="tab" aria-selected="${key===tab}" ${tipAttrs(label,desc)}>${icon(glyph)}<span>${label}</span>${key==='upgrades'&&points?`<em>${points}</em>`:''}</button>`).join('');
     set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name)}
-      <div class="deployment-board">
-        ${deploymentRoster('party',units)}
-        <section class="deployment-field" aria-label="Deployment">
-          <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena deployment area"
+      <div class="prep-board">
+        <section class="prep-stage" aria-label="Deployment">
+          <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena deployment area. Drag heroes or use arrow keys to move the selected hero."
             width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
-          <footer class="deployment-controls">
-            ${button('spread',icon('speed'),'deployment-icon',tipAttrs('Spread out'))}
-            ${button('fight','Start battle','primary deployment-start')}
-          </footer>
+          <div class="prep-overlay">${stageOverlay(units)}</div>
+          <span class="stage-label party">Party</span><span class="stage-label enemy">Enemy</span>
+          ${button('spread',icon('speed')+'<span>Reset formation</span>','stage-reset')}
         </section>
-        ${deploymentRoster('enemy',units)}
-      </div>`,'dungeon-page battle-page deployment-page');
-    const canvas=document.getElementById('arena');
-    const draw=()=>A.drawArena(canvas,board,{units:A.preview(r)},null,0,[],
-      {prepare:true,selected:state.selected,freshHeroes:p.acquired.hero});
+        <footer class="prep-tray">
+          <nav class="prep-tabs" role="tablist" aria-label="Loadout">${tabs}</nav>
+          <div class="prep-panel">${prepHeroChip(state.selected)}<div class="prep-strip ${tab}">${prepStrip(tab,state.selected)}</div></div>
+          <div class="prep-go">${button('fight','Battle','primary prep-battle')}</div>
+        </footer>
+      </div>`,'dungeon-page battle-page prep-page');
+    root.querySelector('.prep-strip').scrollLeft=keepScroll;
+    const canvas=document.getElementById('arena'),stage=root.querySelector('.prep-stage'),overlay=root.querySelector('.prep-overlay');
+    const draw=()=>{
+      const now=A.preview(r);
+      A.drawArena(canvas,board,{units:now},null,0,[],{prepare:true,selected:state.selected,freshHeroes:p.acquired.hero});
+      overlay.innerHTML=stageOverlay(now);
+    };
     draw();
     // The arena renders at its on-screen size, so redraw it whenever that changes.
     new ResizeObserver(()=>{if(canvas.isConnected) draw();}).observe(canvas);
-    canvas.addEventListener('click',e=>{
+    const toTile=e=>{
       const box=canvas.getBoundingClientRect();
-      const x=(e.clientX-box.left-canvas.clientLeft)/canvas.clientWidth*A.W-.5;
-      const y=(e.clientY-box.top-canvas.clientTop)/canvas.clientHeight*A.H-.5;
-      if(A.runDeploy(r,state.selected,x,y)) {cue('aim');saveFormation(r);draw();}
+      return [(e.clientX-box.left-canvas.clientLeft)/canvas.clientWidth*A.W-.5,(e.clientY-box.top-canvas.clientTop)/canvas.clientHeight*A.H-.5];
+    };
+    canvas.addEventListener('click',e=>{
+      if(A.runDeploy(r,state.selected,...toTile(e))) {cue('aim');saveFormation(r);draw();}
     });
+    // Drag a hero to move it; a press without movement just selects.
+    let drag=null;
+    stage.addEventListener('pointerdown',e=>{
+      const unit=e.target.closest('.stage-unit.party');
+      if(!unit||e.button!==0) return;
+      state.selected=unit.dataset.id;
+      drag={id:unit.dataset.id,x:e.clientX,y:e.clientY,moved:false};
+      stage.setPointerCapture(e.pointerId);
+      draw();
+    });
+    stage.addEventListener('pointermove',e=>{
+      if(!drag) return;
+      if(!drag.moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5) return;
+      drag.moved=true;stage.classList.add('dragging');
+      if(A.runDeploy(r,drag.id,...toTile(e))) draw();
+    });
+    const drop=()=>{
+      if(!drag) return;
+      if(drag.moved) {cue('aim');saveFormation(r);}
+      stage.classList.remove('dragging');
+      drag=null;
+      refreshPrepTray();
+    };
+    stage.addEventListener('pointerup',drop);stage.addEventListener('pointercancel',drop);
     canvas.addEventListener('keydown',e=>{
       const step={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
       if(!step) return;
@@ -828,7 +926,15 @@
       const hero=r.party.find(h=>h.id===state.selected);
       if(A.runDeploy(r,state.selected,hero.spot[0]+step[0]*.25,hero.spot[1]+step[1]*.25)){cue('aim');saveFormation(r);draw();}
     });
-    state.previewDraw=draw;
+    state.previewDraw=()=>{draw();refreshPrepTray();};
+  }
+  // Re-render only the tray so the arena keeps its canvas and focus.
+  function refreshPrepTray() {
+    const panel=root.querySelector('.prep-panel');
+    if(!panel||!p.run) return;
+    const keep=panel.querySelector('.prep-strip').scrollLeft;
+    panel.innerHTML=prepHeroChip(state.selected)+'<div class="prep-strip '+state.prepTab+'">'+prepStrip(state.prepTab,state.selected)+'</div>';
+    panel.querySelector('.prep-strip').scrollLeft=keep;
   }
   const lookup=(u)=>(u?.side==='enemy'?A.ENEMIES:A.HEROES)[u?.id];
   function fightView() {
@@ -1127,11 +1233,36 @@
     },
     deployHero:el=>{
       state.selected=el.dataset.id;
-      root.querySelectorAll('.battle-member[data-act=deployHero]').forEach(node=>{
-        node.classList.toggle('selected',node===el);node.setAttribute('aria-pressed',String(node===el));
-      });
       state.previewDraw?.();
       document.getElementById('arena').focus();
+    },
+    prepTab:el=>{state.prepTab=el.dataset.id;prepare();},
+    prepFocus:el=>{state.selected=el.dataset.id;state.prepTab=el.dataset.tab;prepare();},
+    benchSwap:el=>{
+      const slot=p.party.indexOf(state.selected);
+      if(slot>=0&&A.assignParty(p,slot,el.dataset.id)){cue('buff');state.selected=el.dataset.id;save();prepare();flash(A.HEROES[el.dataset.id].name+' joins the party');}
+      else cue('deny');
+    },
+    prepEquip:el=>{
+      const id=el.dataset.id,on=A.equipped(p,state.selected)===id;
+      if(on?A.unequip(p,state.selected,id):A.equip(p,state.selected,id)){cue(on?'click':'block');save();prepare();}
+      else cue('deny');
+    },
+    prepLearn:el=>{
+      if(A.learn(p,state.selected,el.dataset.id)){
+        const box=B.UI.rectInStage(el);
+        cue('treeLearn');save();prepare();
+        B.UI.burst(box.x+box.w/2,box.y+box.h/2,['#ffe49a','#e88b3c','#fff6d8','#b9d45a'],20,{spread:100,size:3,speed:3});
+      } else cue('treeLocked');
+    },
+    prepStudy:()=>{
+      if(A.study(p,state.selected)){cue('shards');save();prepare();flash('Studied +'+A.STUDY.xp+' XP');}
+      else cue('deny');
+    },
+    prepPlan:el=>{if(A.setPlan(p,state.selected,el.dataset.id)){cue('click');save();refreshPrepTray();}else cue('deny');},
+    prepRelic:el=>{
+      const id=p.relic===el.dataset.id?null:el.dataset.id;
+      if(A.equipRelic(p,id)){cue('buff');save();prepare();}else cue('deny');
     },
     spread:()=>{
       if(p.run?.mode!=='prepare') return;
