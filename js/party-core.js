@@ -294,9 +294,13 @@
   };
   A.DEPLOY = [[3.25,4],[3.25,6],[1.75,6],[1.75,4]];
   A.DEPLOY_ZONE = {left:.8,right:4.2,top:.8,bottom:9.2};
-  A.deployPoint = point => {
+  A.deploymentZone=side=>{
+    const zone=A.DEPLOY_ZONE;
+    return side==='enemy'?{...zone,left:A.W-1-zone.right,right:A.W-1-zone.left}:zone;
+  };
+  A.deployPoint = (point,side='party') => {
     if(!Array.isArray(point) || point.length!==2 || !point.every(Number.isFinite)) return false;
-    const [x,y]=point,{left,right,top,bottom}=A.DEPLOY_ZONE;
+    const [x,y]=point,{left,right,top,bottom}=A.deploymentZone(side);
     return x>=left && x<=right && y>=top && y<=bottom;
   };
   const formationDistance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
@@ -400,6 +404,16 @@
     } else member.spot=point;
     return true;
   };
+  // Old saves can have an active battle whose replay used these original positions.
+  const oldEnemyGates=[
+    [[13,3],[12,5],[14,7],[15,2],[15,8]],
+    [[10,1],[14,4],[12,9],[14,7],[12,2]],
+    [[12,7],[10,9],[14,4],[12,2],[15,9]],
+    [[13,2],[11,9],[14,6],[11,1],[15,4]],
+    [[9,1],[13,4],[11,9],[15,8],[14,2]],
+    [[12,3],[8,9],[14,6],[12,1],[15,9]],
+  ];
+  const enemyRank={Tank:3.25,Fighter:3.35,Ranger:1.65,Mage:1.75,Support:1.85};
   A.encounter = function (run) {
     const room=run.selected, i=room.floor, rng=A.rng(room.seed);
     const all=['crawler','bonebow','guardian','emberling','warden','hound'];
@@ -408,15 +422,16 @@
     else if(room.type==='elite') ids=['knight',A.select(all,rng),...(i>=5?[A.select(all,rng)]:[])];
     else ids=Array.from({length:i<2?3:i<5?4:5},()=>A.select(i===0?all.slice(0,3):all,rng));
     const scale=A.DIFFICULTY[run.difficulty].mult*(1+i*A.FLOOR_GROWTH);
-    const gates=[
-      [[13,3],[12,5],[14,7],[15,2],[15,8]],
-      [[10,1],[14,4],[12,9],[14,7],[12,2]],
-      [[12,7],[10,9],[14,4],[12,2],[15,9]],
-      [[13,2],[11,9],[14,6],[11,1],[15,4]],
-      [[9,1],[13,4],[11,9],[15,8],[14,2]],
-      [[12,3],[8,9],[14,6],[12,1],[15,9]],
-    ];
-    return ids.map((id,n)=>({id,side:'enemy',uid:'e'+n,spot:gates[room.layout][n],scale}));
+    const useOldGates=run.mode==='battle'&&!run.mirroredEnemyDeployment;
+    const centreY=(A.DEPLOY_ZONE.top+A.DEPLOY_ZONE.bottom)/2;
+    const spacing=ids.length<=3?2.12:1.55;
+    const hundredths=value=>Math.round(value*100)/100;
+    return ids.map((id,n)=>{
+      const across=enemyRank[A.ENEMIES[id].role]+(rng()-.5)*.48;
+      const y=centreY+(n-(ids.length-1)/2)*spacing+(rng()-.5)*.44;
+      const spot=useOldGates?oldEnemyGates[room.layout][n]:[hundredths(A.W-1-across),hundredths(y)];
+      return {id,side:'enemy',uid:'e'+n,spot,scale};
+    });
   };
   const rewardAmounts={battle:[25,30],elite:[46,46],boss:[110,100],treasure:[46,23],camp:[10,19],event:[29,24]};
   function finishRoom(p,description) {
@@ -510,6 +525,7 @@
   };
   A.begin = (p) => {
     if(p.run?.mode!=='prepare') return false;
+    p.run.mirroredEnemyDeployment=true;
     p.run.mode='battle';
     return true;
   };

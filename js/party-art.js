@@ -53,12 +53,17 @@
       A.media.terrain(d,'fissure',x-13.5,y-12,27,24);
     }
     if(prepare) {
-      const {left,right,top,bottom}=A.DEPLOY_ZONE;
-      const x=centre(left),y=centre(top),w=(right-left)*TILE,h=(bottom-top)*TILE;
-      const veil=d.createLinearGradient(x,y,x+w,y);
-      veil.addColorStop(0,'#c6ae9837');veil.addColorStop(1,'#c6ae9814');
-      shape(d,veil,x,y,w,h,7);
-      d.strokeStyle='#e5bb7a99';d.lineWidth=.8;d.stroke();
+      for(const side of ['party','enemy']) {
+        const enemy=side==='enemy',{left,right,top,bottom}=A.deploymentZone(side);
+        const x=centre(left),y=centre(top),w=(right-left)*TILE,h=(bottom-top)*TILE;
+        const veil=d.createLinearGradient(enemy?x+w:x,y,enemy?x:x+w,y);
+        veil.addColorStop(0,enemy?'#d78b7739':'#c6ae9837');
+        veil.addColorStop(1,enemy?'#d78b7716':'#c6ae9814');
+        shape(d,veil,x,y,w,h,7);
+        d.strokeStyle=enemy?'#df9b829f':'#e5bb7a99';
+        d.lineWidth=.95;
+        d.stroke();
+      }
     }
     cache.set(cacheKey,canvas);
     return canvas;

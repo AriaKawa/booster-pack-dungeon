@@ -635,3 +635,100 @@ html,body{background:#120c08}
 #game .route-legend{padding:4px 8px 6px}
 #game.dungeon-page .result.choosing .scene{display:none}
 #game.dungeon-page .result.detailed .scene{width:min(240px,60%)}
+
+/* Both sides share the same formation cards around the deployment arena. */
+#game.deployment-page .deployment-board {
+  --deployment-side:clamp(140px,13vw,224px);
+  display:grid;
+  grid-template-columns:var(--deployment-side) minmax(0,1fr) var(--deployment-side);
+  align-items:start;
+  gap:clamp(8px,1vw,16px);
+  width:100%;
+  padding:9px clamp(8px,1vw,16px) 12px;
+}
+.deployment-roster {
+  --side-ink:#dec087;
+  --side-fill:#b3c782;
+  --side-line:#826949;
+  min-width:0;
+  padding:8px;
+  border:1px solid color-mix(in srgb,var(--side-line) 60%,#241911);
+  border-radius:7px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--side-line) 21%,#1f160e),#18110b);
+  box-shadow:inset 0 1px #f5dfb014,0 6px 15px #0a0705a0;
+}
+.deployment-enemy {--side-ink:#ecaf9b;--side-fill:#cd795f;--side-line:#8e5547}
+.deployment-roster header {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  min-height:34px;padding:0 3px 5px;margin:0 0 7px;
+  border-bottom:1px solid color-mix(in srgb,var(--side-line) 65%,transparent);
+}
+.deployment-roster h2 {
+  margin:0;color:var(--side-ink);text-shadow:0 2px #130c07;
+  font:400 clamp(26px,3vw,35px)/.95 'Vault Small','Segoe UI',sans-serif;
+  letter-spacing:.055em;text-transform:uppercase;
+}
+.deployment-units {display:grid;gap:6px}
+#game.deployment-page .deployment-unit {
+  display:grid;
+  grid-template-columns:clamp(30px,3vw,43px) minmax(0,1fr);
+  align-items:center;
+  gap:5px;
+  min-height:59px;
+  min-width:0;
+  padding:4px 5px;
+  border-radius:5px;
+  border:1px solid color-mix(in srgb,var(--side-line) 62%,#281d14);
+  color:#f0dfbd;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--side-line) 27%,#231910),#21170f);
+  box-shadow:inset 0 1px #f5dfb018;
+}
+#game.deployment-page .deployment-unit:is(:hover,:focus-visible,.selected) {
+  border-color:var(--side-ink);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--side-line) 48%,#231910),#2c2015);
+}
+#game.deployment-page .deployment-unit:focus-visible {outline-offset:2px}
+#game.deployment-page .deployment-unit .sprite {width:100%;height:40px}
+.deployment-unit-info {display:grid;align-items:center;gap:3px;grid-template-rows:minmax(29px,auto) 12px}
+#game .deployment-unit-info b {
+  overflow-wrap:anywhere;text-wrap:pretty;
+  font:400 clamp(16px,1.35vw,19px)/.9 'Vault Small','Segoe UI',sans-serif;
+}
+.deployment-meter {
+  position:relative;display:block;min-width:0;height:12px;overflow:hidden;
+  border:1px solid #130c07;border-radius:2px;background:#120c08;
+}
+.deployment-meter i {
+  display:block;height:100%;background:linear-gradient(var(--side-fill),color-mix(in srgb,var(--side-fill) 69%,#261910));
+}
+#game .deployment-meter small {
+  position:absolute;inset:0;display:grid;place-items:center;
+  white-space:nowrap;color:#fff6df;text-shadow:1px 1px #130b04,-1px 0 #130b04,0 -1px #130b04;
+  font:700 10px/1 'Segoe UI',sans-serif;
+}
+.deployment-field {min-width:0}
+#game.deployment-page .deployment-field canvas {
+  width:min(100%,max(360px,calc((100dvh - 123px) * 1.545)));
+  height:auto;
+  display:block;
+  margin:0 auto;
+}
+.deployment-controls {display:flex;justify-content:center;align-items:center;gap:9px;margin-top:8px}
+#game.deployment-page .deployment-start {min-width:154px;min-height:39px}
+#game.deployment-page .deployment-icon {
+  display:grid;place-items:center;
+  min-height:29px;min-width:30px;padding:3px;border-radius:5px;
+}
+#game.deployment-page .deployment-icon .icon {width:17px;height:17px}
+@media(max-width:850px) {
+  #game.deployment-page .deployment-board {--deployment-side:clamp(113px,17vw,142px);gap:7px;padding-inline:7px}
+  .deployment-roster {padding:5px}
+}
+@media(max-width:650px) {
+  #game.deployment-page .deployment-board {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .deployment-field {grid-area:1/1/2/-1}
+  .deployment-party {grid-column:1}
+  .deployment-enemy {grid-column:2}
+  #game.deployment-page .deployment-unit {grid-template-columns:32px minmax(0,1fr)}
+  #game.deployment-page .deployment-field canvas {width:100%}
+}

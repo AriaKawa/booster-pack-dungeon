@@ -314,6 +314,35 @@ test('default deployment is centered and legacy saves preserve manual and live p
   assert.deepEqual(A.load(driver).run.party.map(u=>u.spot),old);
 });
 
+test('enemy starts fit the mirrored zone and match preview and replay', () => {
+  const party=A.DEPLOY_ZONE,enemy=A.deploymentZone('enemy');
+  assert.equal(enemy.left,A.W-1-party.right);
+  assert.equal(enemy.right,A.W-1-party.left);
+  assert.equal(enemy.top,party.top);
+  assert.equal(enemy.bottom,party.bottom);
+  for(let seed=0;seed<30;seed++) for(const room of A.route(seed).flat()) {
+    if(!['battle','elite','boss'].includes(room.type)) continue;
+    const run={selected:room,difficulty:seed%3,mode:'prepare'};
+    const spots=A.encounter(run).map(unit=>unit.spot);
+    assert(spots.every(spot=>A.deployPoint(spot,'enemy')&&!A.deployPoint(spot)));
+    assert.equal(new Set(spots.map(spot=>spot.join(','))).size,spots.length);
+    const board=A.board(room.layout);
+    assert(!spots.some(([x,y])=>[board.walls,board.hazards].some(cells=>cells.has(A.tileKey(Math.round(x),Math.round(y))))));
+  }
+  const p=A.newProfile();
+  assert(A.start(p,0,1));
+  assert(A.enter(p,A.available(p.run)[0].id));
+  const planned=A.preview(p.run);
+  assert(!A.runDeploy(p.run,'flint',enemy.left+.4,5));
+  assert(A.begin(p));
+  assert.deepEqual(A.simulate(p.run).frames[0].units,planned);
+  const db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  A.save(p,driver);
+  assert.deepEqual(A.preview(A.load(driver).run),planned);
+  const oldBattle={...p.run,mirroredEnemyDeployment:false,selected:{...p.run.selected,layout:5}};
+  assert.deepEqual(A.encounter(oldBattle).map(unit=>unit.spot),[[12,3],[8,9],[14,6]]);
+});
+
 test('free deployment is saved and existing integer positions stay valid', () => {
   const p=A.newProfile();
   p.formation.flint=[4,3];
