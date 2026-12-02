@@ -63,9 +63,14 @@
     url(sheet,index) {
       const key=sheet+':'+index;
       if(urls.has(key)) return urls.get(key);
+      // Cells are enlarged by a whole number with hard pixels; the browser then fits that smoothly to any
+      // display size, so portraits and icons stay crisp at uneven sizes instead of dropping or doubling pixels.
       const [,w,h]=sheets[sheet],canvas=document.createElement('canvas');
-      canvas.width=w;canvas.height=h;
-      this.draw(canvas.getContext('2d'),sheet,index,0,0,w,h);
+      const up=Math.min(8,Math.max(4,Math.ceil(3*(window.devicePixelRatio||1))));
+      canvas.width=w*up;canvas.height=h*up;
+      const context=canvas.getContext('2d');
+      context.imageSmoothingEnabled=false;
+      this.draw(context,sheet,index,0,0,w*up,h*up);
       const src=canvas.toDataURL();
       urls.set(key,src);
       return src;

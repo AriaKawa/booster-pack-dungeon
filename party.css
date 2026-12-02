@@ -22,6 +22,7 @@ button:focus-visible,canvas:focus-visible,select:focus-visible{outline:2px solid
 h1,h2,h3{font-family:var(--heading);line-height:1.12;color:var(--paper);margin:0}
 p{margin:8px 0;color:var(--quiet)}
 img{image-rendering:pixelated;display:block}
+img[src^="data:image"]{image-rendering:auto}
 #game{position:relative;min-height:100vh;min-height:100dvh;overflow:hidden}
 #notices{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);pointer-events:none;z-index:10}
 .notice{padding:10px 17px;background:var(--deep);border:1px solid var(--light);color:var(--paper);box-shadow:0 3px var(--ink)}

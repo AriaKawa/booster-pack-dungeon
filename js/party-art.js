@@ -7,7 +7,7 @@
   let SCALE=RESOLUTION;
   function fit(canvas) {
     const css=canvas.clientWidth,dpr=window.devicePixelRatio||1;
-    const s=css?Math.min(6,Math.max(1,css*dpr/WIDTH)):RESOLUTION;
+    const s=css?Math.min(10,Math.max(1,css*dpr/WIDTH)):RESOLUTION;
     const w=Math.round(WIDTH*s),h=Math.round(HEIGHT*s);
     if(canvas.width!==w||canvas.height!==h) {canvas.width=w;canvas.height=h;}
     return w/WIDTH;

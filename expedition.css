@@ -666,7 +666,7 @@ html,body{background:#120c08}
 .collection-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:9px}
 .collection-tile{position:relative;aspect-ratio:1;display:grid;place-items:center;padding:0;border:0;border-radius:8px;cursor:pointer;
   background:linear-gradient(#2a1e14,#1b130d);box-shadow:inset 0 0 0 2px #3d2d1e,inset 0 0 0 4px #150f0a}
-.collection-tile img{width:74%;height:82%;object-fit:contain;image-rendering:pixelated}
+.collection-tile img{width:74%;height:82%;object-fit:contain}
 .collection-tile.gear-tile img{width:62%;height:62%}
 .collection-tile.owned{background:radial-gradient(80% 70% at 50% 35%,color-mix(in srgb,var(--rarity) 22%,#2a1e14),#1b130d);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--rarity) 65%,#3d2d1e),inset 0 0 0 4px #150f0a}
 .collection-tile.unowned img{filter:brightness(0);opacity:.92}
@@ -686,7 +686,7 @@ html,body{background:#120c08}
   radial-gradient(1px 1px at 82% 61%,rgba(255,230,180,.35),transparent),radial-gradient(1px 1px at 37% 77%,rgba(255,230,180,.35),transparent),
   radial-gradient(1px 1px at 91% 23%,rgba(255,230,180,.3),transparent),radial-gradient(60% 70% at 55% 55%,rgba(60,40,24,.55),rgba(10,7,5,.4))}
 .tree-art{position:absolute;left:-1%;bottom:-2%;width:min(30%,260px);aspect-ratio:9/10;pointer-events:none;opacity:.22;filter:sepia(.3)}
-.tree-art-sprite{width:100%;height:100%;image-rendering:pixelated}
+.tree-art-sprite{width:100%;height:100%}
 #game .upgrade-board .talent-node{border-radius:0;background:#1a120c;box-shadow:0 0 0 2px #0b0705,inset 0 0 0 3px var(--node,#4a3a2a),inset 0 0 0 5px #0b0705,inset 0 6px 10px rgba(255,220,170,.06)}
 #game .upgrade-board .talent-node.locked{--node:#4a3a2a}
 #game .upgrade-board .talent-node.locked img,#game .upgrade-board .talent-node.excluded img{filter:brightness(0) drop-shadow(0 0 1px rgba(255,230,180,.35));opacity:1}
