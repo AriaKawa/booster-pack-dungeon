@@ -771,20 +771,47 @@
     for(const member of run.party) p.formation[member.id]=member.spot;
     save();
   }
+  function deploymentRoster(side,units) {
+    const enemy=side==='enemy',name=enemy?'Enemy':'Party';
+    const cards=units.filter(unit=>unit.side===side).map((unit,i)=>{
+      const def=(enemy?A.ENEMIES:A.HEROES)[unit.id];
+      const selected=!enemy&&state.selected===unit.id;
+      const fresh=!enemy&&acquired('hero',unit.id);
+      const hp=unit.hp+'/'+unit.max+' HP';
+      const card=`${sprite(unit.id,enemy)}<span class="deployment-unit-info">
+        <b>${html(def.name)}</b><span class="deployment-meter"><i style="width:${100*unit.hp/unit.max}%"></i>
+        <small>${hp}</small></span></span>`;
+      const action=enemy?'enemy':'deployHero';
+      const attributes=enemy?`data-i="${i}"`:`data-id="${unit.id}" aria-pressed="${selected}"`;
+      return button(action,card,'battle-member deployment-unit'+(selected?' selected':''),
+        attributes+' '+tipAttrs(enemy?'Inspect '+def.name:def.name,def.role+' · '+hp,fresh));
+    }).join('');
+    return `<aside class="deployment-roster deployment-${side}" aria-labelledby="deployment-${side}">
+      <header><h2 id="deployment-${side}">${name}</h2>
+        ${enemy?'':button('go',icon('cards'),'deployment-icon',tipAttrs('Manage party')+' data-to="party"')}
+      </header><div class="deployment-units">${cards}</div>
+    </aside>`;
+  }
   function prepare() {
-    const r=p.run, room=r.selected, board=A.board(room.layout), names=A.encounter(r), chosen=r.party.find(a=>a.id===state.selected);
-    if(!chosen) state.selected=r.party[0].id;
-    set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name,'hub',true)}
-      <div class="battle-layout"><section class="arena-section">
-        <header class="arena-caption"><h1>Deploy your party</h1><span>Select a hero, then click a spot in the deployment zone. Use arrow keys to fine-tune.</span></header>
-        <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena deployment area" width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
-        <footer class="arena-legend"><span><i class="legend-deploy"></i> Deployment</span>${board.walls.size?'<span><i class="legend-wall"></i> Cover</span>':''}${board.hazards.size?'<span><i class="legend-fissure"></i> Fissure</span>':''}</footer>
-      </section><aside class="panel battle-side"><h2>Formation</h2><div class="battle-party">${vitals(r.party,state.selected,true)}</div>
-        <h3>Synergies</h3>${synergyStrip(r.party.map(h=>h.id),true)}
-        <h3>Enemy lineup</h3><div class="foes">${names.map((e,i)=>`<button type="button" class="foe" data-act="enemy" data-i="${i}" aria-label="Inspect ${attr(A.ENEMIES[e.id].name)}" data-tip="${attr(A.ENEMIES[e.id].name)}" data-explain="Click for stats and skill.">${sprite(e.id,true)}</button>`).join('')}</div>
-        <div class="row">${button('spread','Spread out','small')}${button('fight','Start battle','primary')}</div></aside></div>`,'dungeon-page battle-page');
+    const r=p.run,room=r.selected,board=A.board(room.layout);
+    if(!r.party.some(member=>member.id===state.selected)) state.selected=r.party[0].id;
+    const units=A.preview(r);
+    set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name)}
+      <div class="deployment-board">
+        ${deploymentRoster('party',units)}
+        <section class="deployment-field" aria-label="Deployment">
+          <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena deployment area"
+            width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
+          <footer class="deployment-controls">
+            ${button('spread',icon('speed'),'deployment-icon',tipAttrs('Spread out'))}
+            ${button('fight','Start battle','primary deployment-start')}
+          </footer>
+        </section>
+        ${deploymentRoster('enemy',units)}
+      </div>`,'dungeon-page battle-page deployment-page');
     const canvas=document.getElementById('arena');
-    const draw=()=>A.drawArena(canvas,board,{units:A.preview(r)},null,0,[],true,state.selected,p.acquired.hero);
+    const draw=()=>A.drawArena(canvas,board,{units:A.preview(r)},null,0,[],
+      {prepare:true,selected:state.selected,freshHeroes:p.acquired.hero});
     draw();
     canvas.addEventListener('click',e=>{
       const box=canvas.getBoundingClientRect();
@@ -843,8 +870,10 @@
     function notifications(start,end) {
       for(let i=start;i<=end;i++) for(const e of frames[i].events) {
         const units=frames[i].units,u=units.find(v=>v.uid===e.from),v=units.find(a=>a.uid===e.to);
-        replay.effects.push({event:e,start:i});
-        const at=i+(['hit','death'].includes(e.type)?A.vfx.impactDelay(e,u):0);
+        const impact=['hit','death'].includes(e.type)?A.vfx.impactDelay(e,u):0;
+        const hitVector=e.type==='hit'&&u&&v?[v.x-u.x,v.y-u.y]:null;
+        replay.effects.push({event:e,start:i,impact,hitVector});
+        const at=i+impact;
         const sound=name=>replay.audio.push({name,at});
         if(e.type==='skill') {
           const role=u?.role;
@@ -901,7 +930,9 @@
       if(replay.position!==replay.painted) {
         replay.effects=replay.effects.filter(f=>replay.position-f.start<15).slice(-72);
         A.drawArena(canvas,board,frames[tick],frames[tick+1],replay.position-tick,
-          replay.effects.map(f=>({...f,age:replay.position-f.start})),false,null,p.acquired.hero,frames[tick-1],frames[tick+2]);
+          replay.effects.map(f=>({...f,age:replay.position-f.start})),{
+            freshHeroes:p.acquired.hero,prevFrame:frames[tick-1],afterFrame:frames[tick+2],ownedHeroes:p.heroes,
+          });
         if(replay.hudTick!==tick){hud(frames[tick]);replay.hudTick=tick;}
         replay.painted=replay.position;
       }

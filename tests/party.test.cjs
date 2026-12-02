@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'talents', 'core', 'movement', 'locomotion', 'battle']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'talents', 'core', 'movement', 'locomotion', 'battle', 'vfx']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -267,6 +267,29 @@ test('ranged units shoot at the resolved target while backing away', () => {
   assert(Array.from({length:6},(_,i)=>A.board(i)).every(board=>board.walls.size<=2 && board.hazards.size<=1));
 });
 
+test('hit reactions follow impact timing and keep fallback motion short', () => {
+  const unit={uid:'defender',role:'Fighter',cx:10,cy:3};
+  const from={uid:'shooter',role:'Ranger',cx:18,cy:3};
+  const event={type:'hit',kind:'strike',to:unit.uid,from:from.uid,n:12};
+  const impact=A.vfx.impactDelay(event,from);
+  assert.equal(impact,3.2);
+  const pose=(moment,full=true,reduced=false,edit={})=>A.vfx.pose(unit,[{
+    event:{...event,...edit},age:impact+moment,impact,hitVector:[-2,0],
+  }],reduced,full);
+  assert.equal(pose(-.1).red,0);
+  assert.deepEqual([.2,1.2,2.5].map(time=>pose(time).cel),[0,1,2]);
+  assert(pose(1.2).x<0 && pose(1.2).lean<0 && pose(1.2).freeze);
+  assert.equal(pose(3.6).cel,null);
+  const fallback=pose(.2,false);
+  assert(fallback.cel===null && fallback.freeze && fallback.red>0);
+  assert(Math.abs(fallback.x)<Math.abs(pose(1.2).x));
+  assert.equal(pose(1.5,false).red,0);
+  const reduced=pose(.2,true,true);
+  assert(reduced.cel===null && reduced.red>0 && reduced.x===0 && !reduced.freeze);
+  assert.equal(pose(.2,true,false,{n:0,blocked:12}).red,0);
+  assert.equal(pose(.2,true,false,{kind:'poison'}).cel,null);
+});
+
 test('default deployment is centered and legacy saves preserve manual and live positions', () => {
   const p=A.newProfile();
   assert(A.start(p,0,4));
@@ -289,6 +312,35 @@ test('default deployment is centered and legacy saves preserve manual and live p
   assert(A.begin(p));
   A.save(p,driver);
   assert.deepEqual(A.load(driver).run.party.map(u=>u.spot),old);
+});
+
+test('enemy starts fit the mirrored zone and match preview and replay', () => {
+  const party=A.DEPLOY_ZONE,enemy=A.deploymentZone('enemy');
+  assert.equal(enemy.left,A.W-1-party.right);
+  assert.equal(enemy.right,A.W-1-party.left);
+  assert.equal(enemy.top,party.top);
+  assert.equal(enemy.bottom,party.bottom);
+  for(let seed=0;seed<30;seed++) for(const room of A.route(seed).flat()) {
+    if(!['battle','elite','boss'].includes(room.type)) continue;
+    const run={selected:room,difficulty:seed%3,mode:'prepare'};
+    const spots=A.encounter(run).map(unit=>unit.spot);
+    assert(spots.every(spot=>A.deployPoint(spot,'enemy')&&!A.deployPoint(spot)));
+    assert.equal(new Set(spots.map(spot=>spot.join(','))).size,spots.length);
+    const board=A.board(room.layout);
+    assert(!spots.some(([x,y])=>[board.walls,board.hazards].some(cells=>cells.has(A.tileKey(Math.round(x),Math.round(y))))));
+  }
+  const p=A.newProfile();
+  assert(A.start(p,0,1));
+  assert(A.enter(p,A.available(p.run)[0].id));
+  const planned=A.preview(p.run);
+  assert(!A.runDeploy(p.run,'flint',enemy.left+.4,5));
+  assert(A.begin(p));
+  assert.deepEqual(A.simulate(p.run).frames[0].units,planned);
+  const db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  A.save(p,driver);
+  assert.deepEqual(A.preview(A.load(driver).run),planned);
+  const oldBattle={...p.run,mirroredEnemyDeployment:false,selected:{...p.run.selected,layout:5}};
+  assert.deepEqual(A.encounter(oldBattle).map(unit=>unit.spot),[[12,3],[8,9],[14,6]]);
 });
 
 test('free deployment is saved and existing integer positions stay valid', () => {
