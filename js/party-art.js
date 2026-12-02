@@ -130,6 +130,12 @@
     return context.canvas;
   }
 
+  function idleColumn(u,tick) {
+    if(tick==null || reduced.matches || u.hp<=0) return 0;
+    const phase=(tick*A.TICK+(u.x*.17+u.y*.23))%1.85;
+    if(phase<.37 || phase>1.16) return 0;
+    return phase<.59 || phase>.92?17:18;
+  }
   function unitSprite(d,u,pose,dy=0,fade=1) {
     const scale=(u.size||(u.boss?48:u.look?(u.look.enemy?33:28):u.echo?31:39))*UNIT;
     const frame=pose.freeze?{...u.frame,column:0}:u.frame;
@@ -174,7 +180,7 @@
   }
   const hop=(p,q)=>!p||!q||Math.hypot(p.x-q.x,p.y-q.y)>.6;
   A.drawArena=(canvas,board,now,next,fraction,effects,{
-    prepare=false,selected=null,freshHeroes=null,prevFrame=null,afterFrame=null,ownedHeroes=null,
+    prepare=false,selected=null,freshHeroes=null,prevFrame=null,afterFrame=null,ownedHeroes=null,idleTick=null,
   }={})=>{
     const d=canvas.getContext('2d');
     SCALE=fit(canvas);
@@ -195,6 +201,7 @@
       if(dest===u||hop(before,u)||hop(u,dest)||hop(dest,after)) before=after=null;
       const cx=centre(glide(u.x,dest.x,before?.x,after?.x,fraction)), cy=centre(glide(u.y,dest.y,before?.y,after?.y,fraction));
       const frame=A.locomotion.sample(u,dest,fraction,aiming.get(u.uid));
+      if(frame.column===0 && !aiming.has(u.uid)) frame.column=idleColumn(u,idleTick);
       return {...u,cx,cy,frame};
     }).sort((a,b)=>a.cy-b.cy);
     const keyed=new Map(sample.map(u=>[u.uid,u]));

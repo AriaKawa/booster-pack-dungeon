@@ -1067,6 +1067,7 @@
         A.drawArena(canvas,board,frames[tick],frames[tick+1],replay.position-tick,
           replay.effects.map(f=>({...f,age:replay.position-f.start})),{
             freshHeroes:p.acquired.hero,prevFrame:frames[tick-1],afterFrame:frames[tick+2],ownedHeroes:p.heroes,
+            idleTick:replay.position,
           });
         if(replay.hudTick!==tick){hud(frames[tick]);replay.hudTick=tick;}
         replay.painted=replay.position;

@@ -7,6 +7,7 @@
     ui:[4,26,26], hud:[4,26,26], effects:[4,48,48],
   };
   const motionSheets=['Tank','Fighter','Ranger','Mage','Support','Legends','enemies'];
+  const actorRevision='crisp-ink1';
   const images={},urls=new Map();
   const indices=(names)=>Object.fromEntries(names.split(' ').map((name,i)=>[name,i]));
   const icons=indices('shield blade bow spell cross hammer mail coat mantle ring lantern idol compass chest crown flame');
@@ -25,12 +26,15 @@
 
   A.media={
     load() {
-      return Promise.all(Object.keys(sheets).map(name=>loadSheet([name,name.toLowerCase()+'.png'])));
+      return Promise.all(Object.keys(sheets).map(name=>{
+        const revision=motionSheets.includes(name)?'?v='+actorRevision:'';
+        return loadSheet([name,name.toLowerCase()+'.png'+revision]);
+      }));
     },
     animationsReady:()=>animationsReady,
     loadAnimations() {
       if(!animationLoad) {
-        const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v=kits1']);
+        const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+actorRevision]);
         requests.push(['floor','floor.webp?v=floor1'],['pillar','prop-pillar.png?v=floor1'],['rubble','prop-rubble.png?v=floor1'],['fissure','prop-fissure.png?v=floor1']);
         animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{animationsReady=true;}).catch(error=>{
           animationLoad=null;
