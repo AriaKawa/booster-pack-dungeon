@@ -751,7 +751,8 @@
         <h3>Enemy lineup</h3><div class="foes">${names.map((e,i)=>`<button type="button" class="foe" data-act="enemy" data-i="${i}" aria-label="Inspect ${attr(A.ENEMIES[e.id].name)}" data-tip="${attr(A.ENEMIES[e.id].name)}" data-explain="Click for stats and skill.">${sprite(e.id,true)}</button>`).join('')}</div>
         <div class="row">${button('spread','Spread out','small')}${button('fight','Start battle','primary')}</div></aside></div>`,'dungeon-page battle-page');
     const canvas=document.getElementById('arena');
-    const draw=()=>A.drawArena(canvas,board,{units:A.preview(r)},null,0,[],true,state.selected,p.acquired.hero);
+    const draw=()=>A.drawArena(canvas,board,{units:A.preview(r)},null,0,[],
+      {prepare:true,selected:state.selected,freshHeroes:p.acquired.hero});
     draw();
     canvas.addEventListener('click',e=>{
       const box=canvas.getBoundingClientRect();
@@ -810,8 +811,10 @@
     function notifications(start,end) {
       for(let i=start;i<=end;i++) for(const e of frames[i].events) {
         const units=frames[i].units,u=units.find(v=>v.uid===e.from),v=units.find(a=>a.uid===e.to);
-        replay.effects.push({event:e,start:i});
-        const at=i+(['hit','death'].includes(e.type)?A.vfx.impactDelay(e,u):0);
+        const impact=['hit','death'].includes(e.type)?A.vfx.impactDelay(e,u):0;
+        const hitVector=e.type==='hit'&&u&&v?[v.x-u.x,v.y-u.y]:null;
+        replay.effects.push({event:e,start:i,impact,hitVector});
+        const at=i+impact;
         const sound=name=>replay.audio.push({name,at});
         if(e.type==='skill') {
           const role=u?.role;
@@ -868,7 +871,9 @@
       if(replay.position!==replay.painted) {
         replay.effects=replay.effects.filter(f=>replay.position-f.start<15).slice(-72);
         A.drawArena(canvas,board,frames[tick],frames[tick+1],replay.position-tick,
-          replay.effects.map(f=>({...f,age:replay.position-f.start})),false,null,p.acquired.hero,frames[tick-1],frames[tick+2]);
+          replay.effects.map(f=>({...f,age:replay.position-f.start})),{
+            freshHeroes:p.acquired.hero,prevFrame:frames[tick-1],afterFrame:frames[tick+2],ownedHeroes:p.heroes,
+          });
         if(replay.hudTick!==tick){hud(frames[tick]);replay.hudTick=tick;}
         replay.painted=replay.position;
       }

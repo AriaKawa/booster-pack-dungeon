@@ -64,18 +64,69 @@
     return canvas;
   }
 
+  const {cell,ground}=A.locomotion;
+  const hurtCels=new Map();
+  const hurtShapes=[[.08,4],[.23,12],[.12,7]];
+  function spriteBuffer() {
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=cell;
+    const context=canvas.getContext('2d');
+    context.imageSmoothingEnabled=false;
+    return context;
+  }
+  const idleSprite=spriteBuffer(),tinted=spriteBuffer();
+
+  function hurtCel(u,index) {
+    const view=u.frame.view,key=u.id+':'+view+':'+index;
+    if(hurtCels.has(key)) return hurtCels.get(key);
+    idleSprite.clearRect(0,0,cell,cell);
+    A.media.locomote(idleSprite,u.id,false,{view,column:0},0,0,cell,cell);
+    const context=spriteBuffer();
+    const [dip,bend]=hurtShapes[index],solid=u.role==='Tank'?.84:1;
+    const side=view===0?1:view===1||view===4?.65:0;
+    // Move the upper body in pixel steps while keeping the feet on the same floor line.
+    for(let y=0;y<cell;y++) {
+      const rise=Math.max(0,ground-y);
+      const fromY=y+rise-Math.round(rise/(1-dip*solid));
+      if(fromY<0) continue;
+      const offset=-Math.round(bend*side*solid*(rise/ground)**1.4);
+      context.drawImage(idleSprite.canvas,0,fromY,cell,1,offset,y,cell,1);
+    }
+    hurtCels.set(key,context.canvas);
+    return context.canvas;
+  }
+
   function unitSprite(d,u,pose,dy=0,fade=1) {
     const scale=u.size||(u.boss?48:u.look?(u.look.enemy?33:28):u.echo?31:39);
+    const frame=pose.freeze?{...u.frame,column:0}:u.frame;
+    const draw=(context,x,y,size)=>{
+      if(pose.cel!=null) context.drawImage(hurtCel(u,pose.cel),x,y,size,size);
+      else A.media.locomote(context,u.look?.id||u.id,u.look?!!u.look.enemy:u.side==='enemy',frame,x,y,size,size);
+    };
+    // Echoes are tinted copies of their owner; raised dead borrow enemy art, tinted so they read as allies.
+    const shade=u.look?.enemy?'hue-rotate(150deg) saturate(.55) brightness(1.15)':
+      u.echo&&!u.look?'hue-rotate(42deg) saturate(.69) brightness(1.04)':'none';
+    const baseline=ground/cell*scale;
     d.save();
     d.globalAlpha=fade;
-    d.translate(u.cx+pose.x,u.cy+pose.y);
+    d.translate(u.cx+pose.x,u.cy+pose.y+8+dy);
+    if(pose.lean) d.rotate(pose.lean);
     if(u.frame.mirror) d.scale(-1,1);
-    if(pose.lit) d.filter='brightness('+(1+pose.lit*.67)+')';
-    // Echoes are tinted copies of their owner; raised dead borrow enemy art, tinted so they read as allies.
-    if(u.echo&&!u.look) d.filter='hue-rotate(42deg) saturate(.69) brightness(1.04)';
-    if(u.look?.enemy) d.filter='hue-rotate(150deg) saturate(.55) brightness(1.15)';
-    const baseline=A.locomotion.ground/A.locomotion.cell*scale;
-    A.media.locomote(d,u.look?.id||u.id,u.look?!!u.look.enemy:u.side==='enemy',u.frame,-scale/2,8-baseline+dy,scale,scale);
+    if(pose.red) {
+      tinted.clearRect(0,0,cell,cell);
+      tinted.save();
+      tinted.filter=shade;
+      draw(tinted,0,0,cell);
+      tinted.filter='none';
+      tinted.globalCompositeOperation='source-atop';
+      tinted.fillStyle='rgba(244, 55, 42, '+pose.red+')';
+      tinted.fillRect(0,0,cell,cell);
+      tinted.restore();
+      d.drawImage(tinted.canvas,-scale/2,-baseline,scale,scale);
+    } else {
+      d.filter=shade;
+      draw(d,-scale/2,-baseline,scale);
+    }
     d.restore();
   }
 
@@ -88,7 +139,9 @@
     return .5*(2*a+(b-before)*f+(2*before-5*a+4*b-after)*t2+(3*a-before-3*b+after)*t3);
   }
   const hop=(p,q)=>!p||!q||Math.hypot(p.x-q.x,p.y-q.y)>.6;
-  A.drawArena=(canvas,board,now,next,fraction,effects,prepare=false,selected=null,freshHeroes=null,prevFrame=null,afterFrame=null)=>{
+  A.drawArena=(canvas,board,now,next,fraction,effects,{
+    prepare=false,selected=null,freshHeroes=null,prevFrame=null,afterFrame=null,ownedHeroes=null,
+  }={})=>{
     const d=canvas.getContext('2d');
     d.setTransform(RESOLUTION,0,0,RESOLUTION,0,0);
     d.imageSmoothingEnabled=true;
@@ -113,15 +166,17 @@
     const fx=effects.filter(A.vfx.active).map(item=>({...item,from:keyed.get(item.event.from),to:keyed.get(item.event.to)}));
     for(const u of sample) {
       const x=u.cx,y=u.cy;
+      const animate=u.side==='party'&&!u.echo&&ownedHeroes?.[u.id]===true;
+      const pose=A.vfx.pose(u,fx,reduced.matches,animate);
       if(u.hp<=0) {
         const death=fx.find(item=>item.event.type==='death'&&item.event.to===u.uid);
         if(death) {
-          const time=Math.max(0,death.age-A.vfx.impactDelay(death.event,death.from));
-          if(time<5) unitSprite(d,u,{x:0,y:0,lit:0},time*.4,1-time/5);
+          const time=Math.max(0,A.vfx.hitAge(death));
+          if(time<5) unitSprite(d,u,pose,time*.4,1-time/5);
         }
         continue;
       }
-      const pose=A.vfx.pose(u,fx,reduced.matches), shadow=u.boss?13:9;
+      const shadow=u.boss?13:9;
       ellipse(d,'#251e125d',x,y+7.25,shadow,4.1);
       ellipse(d,'#2a211362',x,y+7.8,shadow*.78,2.6);
       if(u.side==='party' && !u.echo && freshHeroes?.[u.id]) {

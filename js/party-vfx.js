@@ -23,6 +23,30 @@
     return skill?3.7:3.2;
   }
   const impactDelay=(event,from)=>from&&['strike','skill'].includes(event.kind)?reachTime(from,event.kind==='skill'):0;
+  const hitAge=item=>item.age-(item.impact??impactDelay(item.event,item.from));
+
+  function hurtPose(result,unit,item,reduced,animate) {
+    const moment=hitAge(item);
+    const full=animate&&!reduced&&['strike','skill'].includes(item.event.kind);
+    const duration=full?3.5:1.45;
+    if(moment<0||moment>=duration) return;
+    const priority=(full?4:0)-moment;
+    if(priority<=result.hurtPriority) return;
+    result.hurtPriority=priority;
+    const vector=item.hitVector||(item.from?[unit.cx-item.from.cx,unit.cy-item.from.cy]:[1,0]);
+    const distance=Math.hypot(...vector);
+    const dx=distance>.01?vector[0]/distance:1,dy=distance>.01?vector[1]/distance:0;
+    result.red=(1-limit(moment/(full?1.65:duration)))*(reduced?.28:full?.38:.69);
+    result.freeze=!reduced&&(full||moment<.95);
+    result.cel=full?(moment<.57?0:moment<1.9?1:2):null;
+    const recovery=1-moment/duration;
+    const kick=full?Math.sin(Math.PI*(moment+.35)/(duration+.35))*4.9:
+      reduced?0:(Math.floor(moment*4)%2?-.65:1.35)*recovery;
+    const weight=unit.role==='Tank'?.83:1;
+    result.hurtX=dx*kick*weight;
+    result.hurtY=dy*kick*.68*weight;
+    result.lean=full?dx*kick*.027:0;
+  }
   // Raised creatures are not heroes; give them a plain profile from their creature type.
   const def=(from)=>from&&((from.side==='enemy'?A.ENEMIES:A.HEROES)[from.id]||
     {role:from.role,index:0,color:'#d8e0c8',rarity:0,steps:A.CREATURES?.[from.id]?.steps||[]});
@@ -130,10 +154,11 @@
       if(!reduced)sparks(d,x,y,skill?size*.72:17,p.color,after/5.4,skill?9:5);
     }
   }
-  function pointEffect(d,e,age,from,to,reduced,slot=0) {
+  function pointEffect(d,item,reduced,slot=0) {
+    const {event:e,age}=item,to=item.to||item.from;
     if(!to)return;
     const x=to.cx;let y=to.cy-7;
-    const time=age-(['hit','death'].includes(e.type)?impactDelay(e,from):0);
+    const time=['hit','death'].includes(e.type)?hitAge(item):age;
     if(time<0)return;
     const kind={
       hit:e.blocked&&!e.n?'guard':['poison','burn','bleed','hazard','thorns'].includes(e.kind)?({burn:'fire',poison:'poison',bleed:'burst',hazard:'fire',thorns:'guard'})[e.kind]:'impact',
@@ -166,10 +191,10 @@
 
   A.vfx={
     active(record) { return record.age<(life[record.event.type]||0); },
-    profile:getProfile, impactDelay,
+    profile:getProfile, impactDelay, hitAge,
     aimDuration:e=>e.type==='skill'?3.4:2.65,
-    pose(unit,fx,reduced) {
-      const result={x:0,y:0,lit:0};
+    pose(unit,fx,reduced,animate=false) {
+      const result={x:0,y:0,red:0,cel:null,freeze:false,lean:0,hurtX:0,hurtY:0,hurtPriority:-Infinity};
       for(const item of fx){
         const e=item.event,a=item.age;
         if(e.from===unit.uid && item.to && item.to!==unit && (e.type==='attack'||e.type==='skill') && a<3.4) {
@@ -180,14 +205,9 @@
           const kick=reduced?0:(mode(unit)==='melee'?Math.sin(limit(a/3.4)*Math.PI)*4.1:-Math.sin(limit(a/3.4)*Math.PI)*1.2);
           result.x+=dx/d*kick;result.y+=dy/d*kick;
         }
-        if(e.to===unit.uid&&e.type==='hit'&&e.n>0) {
-          const moment=a-impactDelay(e,item.from);
-          if(moment>=0&&moment<2.05) {
-            result.x+=reduced?0:Math.sin(moment*6.4)*.8;
-            result.lit=Math.max(result.lit,(1-moment/2.05)*(reduced?.17:.42));
-          }
-        }
+        if(e.to===unit.uid&&e.type==='hit'&&e.n>0) hurtPose(result,unit,item,reduced,animate);
       }
+      result.x+=result.hurtX;result.y+=result.hurtY;
       return result;
     },
     draw(d,records,reduced) {
@@ -202,7 +222,7 @@
       for(const item of records) {
         const e=item.event,a=item.age;
         if(e.type==='attack'||e.type==='skill') {attack(d,e,a,item.from,item.to,reduced);continue;}
-        pointEffect(d,e,a,item.from,item.to||item.from,reduced,slots.get(item)||0);
+        pointEffect(d,item,reduced,slots.get(item)||0);
       }
     }
   };

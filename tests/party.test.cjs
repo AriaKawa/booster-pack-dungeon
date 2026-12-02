@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'talents', 'core', 'movement', 'locomotion', 'battle']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'talents', 'core', 'movement', 'locomotion', 'battle', 'vfx']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -265,6 +265,29 @@ test('ranged units shoot at the resolved target while backing away', () => {
   assert(directedSkills>0);
   assert.equal(A.board(0).walls.size,0);
   assert(Array.from({length:6},(_,i)=>A.board(i)).every(board=>board.walls.size<=2 && board.hazards.size<=1));
+});
+
+test('hit reactions follow impact timing and keep fallback motion short', () => {
+  const unit={uid:'defender',role:'Fighter',cx:10,cy:3};
+  const from={uid:'shooter',role:'Ranger',cx:18,cy:3};
+  const event={type:'hit',kind:'strike',to:unit.uid,from:from.uid,n:12};
+  const impact=A.vfx.impactDelay(event,from);
+  assert.equal(impact,3.2);
+  const pose=(moment,full=true,reduced=false,edit={})=>A.vfx.pose(unit,[{
+    event:{...event,...edit},age:impact+moment,impact,hitVector:[-2,0],
+  }],reduced,full);
+  assert.equal(pose(-.1).red,0);
+  assert.deepEqual([.2,1.2,2.5].map(time=>pose(time).cel),[0,1,2]);
+  assert(pose(1.2).x<0 && pose(1.2).lean<0 && pose(1.2).freeze);
+  assert.equal(pose(3.6).cel,null);
+  const fallback=pose(.2,false);
+  assert(fallback.cel===null && fallback.freeze && fallback.red>0);
+  assert(Math.abs(fallback.x)<Math.abs(pose(1.2).x));
+  assert.equal(pose(1.5,false).red,0);
+  const reduced=pose(.2,true,true);
+  assert(reduced.cel===null && reduced.red>0 && reduced.x===0 && !reduced.freeze);
+  assert.equal(pose(.2,true,false,{n:0,blocked:12}).red,0);
+  assert.equal(pose(.2,true,false,{kind:'poison'}).cel,null);
 });
 
 test('default deployment is centered and legacy saves preserve manual and live positions', () => {
