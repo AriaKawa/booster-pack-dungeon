@@ -820,7 +820,7 @@ html,body{background:#120c08}
   text-shadow:0 2px 0 #120c08,0 0 12px rgba(0,0,0,.7)}
 .prep-side.enemy h2{color:#f0b49d}
 .prep-cards{min-height:0;flex:1;display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding:2px 2px 4px;scrollbar-width:thin;scrollbar-color:#6b5236 transparent}
-.prep-card{position:relative;flex:none;box-sizing:border-box;display:grid;gap:7px;padding:8px;border-radius:12px;text-align:left;
+.prep-card{position:relative;flex:1 1 0;min-height:0;max-height:200px;box-sizing:border-box;display:grid;gap:7px;padding:8px;container-type:size;border-radius:12px;text-align:left;
   background:linear-gradient(#2b1e14,#1b130d);box-shadow:inset 0 0 0 2px #5d4630,inset 0 0 0 4px #120c08,inset 5px 0 0 0 var(--rarity,#8a6a3e),0 6px 16px rgba(0,0,0,.45)}
 .prep-card.party.selected{background:linear-gradient(#3d2a18,#22170e);box-shadow:inset 0 0 0 2px #ffd98a,inset 0 0 0 4px #120c08,inset 5px 0 0 0 var(--rarity,#8a6a3e),0 0 18px rgba(255,190,90,.35)}
 .prep-card-main,.prep-card.enemy{width:100%;display:flex;align-items:center;gap:10px;padding:0;border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;text-align:left}
@@ -834,7 +834,6 @@ html,body{background:#120c08}
 #game .prep-card .vital{height:15px}
 #game .vital.enemy .vital-fill{background:linear-gradient(#ef9c84,#b65a44)}
 /* Gear, upgrade and tactic slots under each hero */
-.prep-slots{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px}
 .prep-slot{position:relative;height:clamp(38px,3vw,46px);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;border:0;border-radius:8px;cursor:pointer;
   font:400 15px/1 'Vault Small',sans-serif;color:var(--t-muted);background:#160f0a;box-shadow:inset 0 0 0 2px #4d3a28,inset 0 0 0 4px #0b0705}
 .prep-slot:hover{color:var(--t-parchment);box-shadow:inset 0 0 0 2px #e6c25a,inset 0 0 0 4px #0b0705,0 0 10px rgba(240,190,90,.35)}
@@ -843,10 +842,6 @@ html,body{background:#120c08}
 .prep-slot.gear.filled{background:radial-gradient(70% 70% at 50% 40%,#3a2a1b,#160f0a)}
 .prep-slot.gear .prep-slot-art{width:100%;height:100%;object-fit:contain}
 .prep-slot.gear .prep-slot-empty{width:22px;height:22px;opacity:.28}
-.prep-slot.upgrades.ready{color:#2a1a0c;background:linear-gradient(#ffe49a,#e8a443);box-shadow:inset 0 0 0 2px #2a1a0c,0 0 12px rgba(255,200,90,.6);animation:prep-ready 1.4s ease-in-out infinite}
-@keyframes prep-ready{50%{box-shadow:inset 0 0 0 2px #2a1a0c,0 0 20px rgba(255,210,110,.95)}}
-.prep-slot.tactic{justify-content:flex-start;min-width:0}
-.prep-slot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .prep-relic{flex:none;width:100%;min-width:0;height:44px;display:flex;align-items:center;gap:8px;padding:0 10px 0 6px;border:0;border-radius:10px;cursor:pointer;text-align:left;
   background:#160f0a;box-shadow:inset 0 0 0 2px #4d3a28,inset 0 0 0 4px #0b0705;color:var(--t-muted)}
 .prep-relic img{width:28px;height:28px;flex:none}
@@ -869,9 +864,6 @@ html,body{background:#120c08}
 .stage-unit.enemy{cursor:help}
 .stage-unit:focus-visible{outline:2px solid #ffe49a;outline-offset:2px}
 .prep-stage.dragging,.prep-stage.dragging *{cursor:grabbing}
-#game .stage-reset{position:absolute;left:12px;bottom:12px;z-index:900;display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:14px;
-  background:rgba(20,13,8,.82);box-shadow:inset 0 0 0 1px rgba(217,176,106,.35)}
-#game .stage-reset img{width:16px;height:16px}
 /* The tray */
 .prep-tray{grid-column:1/-1;grid-row:2;justify-self:center;width:min(100%,1500px);min-width:0;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
   align-items:center;gap:16px;padding:8px 12px 8px 16px;border-radius:14px;background:linear-gradient(#2e2015,#1a120c);
@@ -889,11 +881,6 @@ html,body{background:#120c08}
 .prep-tab em{position:absolute;top:-4px;right:2px;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;display:grid;place-items:center;font-style:normal;
   font:15px/1 'Vault Small',sans-serif;color:#2a1a0c;background:linear-gradient(#ffe49a,#e8a443);box-shadow:0 0 0 2px #2a1a0c,0 0 10px rgba(255,200,90,.7)}
 .prep-panel{height:100%;display:flex;align-items:center;gap:12px;min-width:0;padding-left:16px;box-shadow:-2px 0 0 #120c08,-3px 0 0 #4d3a28}
-.prep-chip{flex:none;display:flex;align-items:center;gap:8px}
-.prep-chip-sprite{width:46px;height:50px;flex:none}
-.prep-chip>span{display:grid;gap:4px;min-width:0}
-.prep-chip small{font-size:11px;color:var(--t-muted);white-space:nowrap}
-.prep-chip b{font:400 17px/1 'Vault Small',sans-serif;color:var(--t-parchment);white-space:nowrap}
 .prep-strip{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:6px 3px;scrollbar-width:thin;scrollbar-color:#6b5236 transparent}
 .prep-strip.upgrades,.prep-strip.tactics{overflow:visible}
 .prep-tile{position:relative;flex:none;width:64px;height:64px;display:grid;place-items:center;padding:5px;border:0;border-radius:8px;cursor:pointer;
@@ -927,8 +914,6 @@ body:has(#game.prep-page) #notices{bottom:auto;top:76px}
 @media(max-width:1180px) and (min-width:901px){
   #game.prep-page{--prep-side:190px;--prep-tray:96px}
   .prep-tab{width:52px}.prep-tab span{display:none}.prep-tab-disc{width:50px;height:50px}
-  .prep-chip>span{display:none}
-  .prep-slot.tactic span{display:none}.prep-slot.tactic{justify-content:center}
   .prep-plan small{display:none}
   #game .prep-battle{min-width:130px;font-size:26px}
 }
@@ -936,9 +921,7 @@ body:has(#game.prep-page) #notices{bottom:auto;top:76px}
   #game.prep-page{--prep-tray:96px}
   .prep-side{gap:6px}.prep-cards{gap:6px}
   .prep-card{gap:5px;padding:6px 7px}
-  .prep-card-sprite{width:44px;height:48px}
   .prep-card-text{gap:4px}
-  .prep-slot,.prep-slot.gear{height:34px}.prep-slot.gear{width:34px}
   .prep-side-head{min-height:34px}.prep-relic{height:40px}
   .prep-tab-disc{width:50px;height:50px}.prep-tab-disc img{width:25px;height:25px}
   #game .prep-battle{min-height:60px}
@@ -946,9 +929,7 @@ body:has(#game.prep-page) #notices{bottom:auto;top:76px}
 @media(max-height:680px) and (min-width:901px){
   #game.prep-page{--prep-tray:90px}
   .prep-card{gap:4px;padding:5px 7px}
-  .prep-card-sprite{width:38px;height:42px}
   .prep-card-text>small{display:none}
-  .prep-slot,.prep-slot.gear{height:30px}.prep-slot.gear{width:30px}
   .prep-relic{height:36px}
   .prep-tab-disc{width:46px;height:46px}
 }
@@ -960,11 +941,57 @@ body:has(#game.prep-page) #notices{bottom:auto;top:76px}
   .prep-side{width:100%;justify-self:stretch}
   .prep-side.party{grid-row:2}.prep-side.enemy{grid-row:3}
   .prep-cards{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));overflow:visible}
-  .prep-slot.tactic span{display:none}.prep-slot.tactic{justify-content:center}
+  .prep-card{height:84px;max-height:none}
   .prep-tray{grid-row:4;grid-template-columns:minmax(0,1fr);gap:8px}
   .prep-tabs{justify-content:space-between}.prep-tab{flex:1;width:auto}
   .prep-panel{flex-direction:column;align-items:stretch;padding-left:0;box-shadow:none}
   .prep-strip.upgrades,.prep-strip.tactics{flex-wrap:wrap}
   #game .prep-battle{width:100%}
-  #game .stage-reset span{display:none}
 }
+/* Party and enemy cards share their column: fewer cards are drawn bigger, more cards smaller. */
+.prep-card.party{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.prep-card .prep-card-sprite{height:min(82cqh,150px);width:auto;aspect-ratio:46/50}
+.prep-card-text b{font-size:clamp(15px,min(15cqh,9cqw),26px)}
+.prep-card-text>small{font-size:clamp(11px,min(10cqh,6cqw),15px)}
+#game .prep-card .vital{height:clamp(13px,13cqh,20px)}
+.prep-card .prep-slot.gear{width:clamp(36px,min(52cqh,22cqw),64px);height:clamp(36px,min(52cqh,22cqw),64px)}
+.prep-panel{padding-left:4px;box-shadow:none}
+.prep-page.launching :is(.prep-side,.prep-tray,.top){opacity:0;transition:opacity .25s}
+/* ===== The fight: only the arena, with stats and replay controls behind a corner button ===== */
+#game.fight-page{overflow:hidden}
+.fight-stage{height:100dvh;box-sizing:border-box;display:grid;place-items:center;padding:16px}
+.fight-arena{position:relative;width:min(calc(100vw - 32px),calc((100dvh - 32px) * 17 / 11))}
+#game .fight-arena .arena{display:block;width:100%;max-width:none;margin:0;border:0;border-radius:0;box-shadow:0 0 0 3px #0b0705,0 0 0 5px #5d4630,0 0 0 7px #0b0705,0 18px 40px rgba(0,0,0,.6)}
+.fight-arena.growing{transition:transform 2.1s cubic-bezier(.22,.7,.2,1)}
+.fight-count{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;
+  font:400 clamp(90px,13vw,210px)/1 'Vault Small',sans-serif;color:#ffe49a;text-shadow:0 6px 0 #2a1a0c,0 0 40px rgba(255,170,60,.7)}
+.fight-count.show{animation:fight-count .7s ease-out both}
+@keyframes fight-count{0%{opacity:0;transform:scale(1.6)}25%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.9)}}
+#game .fight-stats-toggle{position:absolute;top:14px;right:14px;z-index:5;display:flex;align-items:center;gap:6px;height:38px;padding:0 14px;font-size:16px;
+  background:rgba(20,13,8,.85);box-shadow:inset 0 0 0 2px #8a6a42,inset 0 0 0 4px #120c08,0 4px 12px rgba(0,0,0,.5)}
+#game .fight-stats-toggle img{width:20px;height:20px}
+#game .fight-stats-toggle.current{box-shadow:inset 0 0 0 2px #ffd98a,inset 0 0 0 4px #120c08,0 0 14px rgba(255,190,90,.4)}
+.fight-stats{position:absolute;top:62px;right:14px;z-index:5;width:min(520px,calc(100% - 28px));box-sizing:border-box;padding:10px 12px;border-radius:12px;
+  background:rgba(20,13,8,.92);box-shadow:inset 0 0 0 2px #7a5e3c,inset 0 0 0 4px #120c08,0 14px 30px rgba(0,0,0,.6)}
+.fight-stats[hidden]{display:none}
+.fight-stats table{width:100%;border-collapse:collapse}
+.fight-stats th,.fight-stats td{padding:4px 6px;text-align:left;font-weight:400}
+.fight-stats thead th{font:400 14px/1 'Vault Small',sans-serif;color:var(--t-muted);letter-spacing:.03em}
+.fight-stats tbody th{display:flex;align-items:center;gap:6px;font:400 15px/1 'Vault Small',sans-serif;color:var(--t-parchment);white-space:nowrap}
+.fight-stats tbody th .sprite{width:30px;height:32px;flex:none}
+.fight-stats tbody tr.fell{opacity:.5}
+.fight-stats td{position:relative;width:24%;font:400 16px/1 'Vault Small',sans-serif;color:var(--t-text)}
+.fight-stats td b{position:relative;font-weight:400}
+.fight-stats td small{margin-left:5px;font:12px/1 sans-serif;color:var(--t-muted)}
+.fight-bar{position:absolute;left:2px;top:50%;height:22px;translate:0 -50%;width:calc(var(--w) - 4px);min-width:2px;border-radius:4px;opacity:.35}
+.fight-bar.dealt{background:#e8893a}.fight-bar.support{background:#7fc6a4}.fight-bar.taken{background:#8a9ad8}
+.fight-controls{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:8px;box-shadow:0 -1px 0 rgba(217,176,106,.2)}
+.fight-controls #battle-clock{margin-right:auto;font:400 16px/1 'Vault Small',sans-serif;color:var(--t-muted)}
+@media(max-width:600px){.fight-stage{padding:8px}.fight-arena{width:calc(100vw - 16px)}.fight-stats td small{display:none}}
+.prep-card.enemy{max-height:280px}
+.prep-card.enemy .prep-card-sprite{height:min(84cqh,210px)}
+@media(max-width:900px){.prep-card.enemy{height:84px}}
+.prep-card .prep-card-sprite{height:min(82cqh,150px,32cqw)}
+.prep-card.enemy .prep-card-sprite{height:min(84cqh,210px,40cqw)}
+.prep-card-text b{white-space:normal;overflow:visible;line-height:1.05;font-size:clamp(13px,min(15cqh,7.5cqw),26px)}
+.prep-card .prep-slot.gear{width:clamp(34px,min(52cqh,20cqw),64px);height:clamp(34px,min(52cqh,20cqw),64px)}

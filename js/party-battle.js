@@ -169,11 +169,11 @@
   }
 
   // Per-hero totals for the post-battle report. Echo damage counts for the hero that summoned it.
-  A.battleReport=(record,run)=>{
+  A.battleReport=(record,run,upTo=record.frames.length-1)=>{
     const owner=uid=>typeof uid==='string'&&uid.startsWith('p')?uid.split('s')[0]:null;
     const rows=run.party.map((member,i)=>({id:member.id,uid:'p'+i,dealt:0,taken:0,support:0,kills:0,fell:false}));
     const row=uid=>rows.find(r=>r.uid===owner(uid));
-    for(const frame of record.frames) for(const e of frame.events) {
+    for(const frame of record.frames.slice(0,upTo+1)) for(const e of frame.events) {
       if(e.type==='hit') {
         const from=row(e.from);if(from&&e.to?.[0]==='e') from.dealt+=e.n;
         const to=rows.find(r=>r.uid===e.to);if(to) to.taken+=e.n+(e.blocked||0);

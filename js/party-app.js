@@ -68,7 +68,7 @@
   function top(title,back='hub',withParty=false) {
     const level=A.level(p);
     return `<header class="top">
-      ${back==='expedition'?button('delve','‹ Expedition','small'):button('go','‹ Camp','small','data-to="hub"')}<strong>${title}</strong>
+      ${back===null?'':back==='expedition'?button('delve','‹ Expedition','small'):button('go','‹ Camp','small','data-to="hub"')}<strong>${title}</strong>
       ${withParty?button('go','Party'+(partyPoints()?'<i class="skill-notice">'+partyPoints()+'</i>':''),'small party-jump','data-to="party" aria-label="Manage party"'):''}
       <div class="currencies"><span title="Player level">Lv <b>${level}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
       ${button('sound',icon(p.settings.muted?'muted':'sound','icon inline-icon'),'small audio',`aria-label="${p.settings.muted?'Enable sound':'Mute sound'}" title="Mute (M)"`)}
@@ -771,6 +771,7 @@
     save();
   }
   // ---------- Pre-battle loadout: party on the left, the arena in the middle, enemies on the right ----------
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const PREP_TABS=[['heroes','cards','Heroes','Swap a hero in from your collection.'],['gear','blade','Gear','Equip one item on the selected hero.'],
     ['upgrades','spell','Upgrades','Spend upgrade points or study for XP.'],['tactics','compass','Tactics','Choose who the selected hero targets.'],
     ['relic','idol','Relic','One relic buffs the whole party.']];
@@ -798,20 +799,15 @@
   function prepPartyCard(member) {
     const id=member.id,hero=A.HEROES[id],g=A.heroProgress(p,id);
     const cap=A.stats(hero,member.gear,member.talents,p.run.relic).hp;
-    const gearItem=A.GEAR[A.equipped(p,id)],plan=A.PLANS[p.plans[id]||'hold'],selected=state.selected===id;
+    const gearItem=A.GEAR[A.equipped(p,id)],selected=state.selected===id;
     return `<article class="prep-card party ${selected?'selected':''}" ${rarity(hero.rarity)}>
       <button type="button" class="prep-card-main" data-act="prepSelect" data-id="${id}" aria-pressed="${selected}"
         ${tipAttrs(hero.name,hero.role+' · '+A.RARITIES[hero.rarity].name+' · Level '+g.level+(g.next?' · '+g.xp+'/'+g.next+' XP':''))}>
         ${sprite(id,false,'prep-card-sprite')}<span class="prep-card-text"><b>${html(hero.name)}</b><small>${hero.role} · Lv ${g.level}</small>
         <i class="vital"><i class="vital-fill" style="width:${Math.max(0,member.hp/cap*100)}%"></i><small class="vital-text">${member.hp}/${cap}</small></i></span></button>
-      <div class="prep-slots">
-        <button type="button" class="prep-slot gear ${gearItem?'filled':''}" data-act="prepFocus" data-tab="gear" data-id="${id}"
-          ${tipAttrs(gearItem?gearItem.name:'Empty gear slot',gearItem?gearText(gearItem):'Equip an item on '+hero.name+'.')}>${gearItem?itemArt(gearItem.id,'gear','prep-slot-art'):icon('blade','prep-slot-empty')}</button>
-        <button type="button" class="prep-slot upgrades ${g.points?'ready':''}" data-act="prepFocus" data-tab="upgrades" data-id="${id}"
-          ${tipAttrs(g.points?plural(g.points,'upgrade point')+' to spend':'Upgrades','Level '+g.level+(g.next?' · '+g.xp+'/'+g.next+' XP':' · Max level'))}>${icon('spell')}<span>${g.points?'+'+g.points:'Lv '+g.level}</span></button>
-        <button type="button" class="prep-slot tactic" data-act="prepFocus" data-tab="tactics" data-id="${id}"
-          ${tipAttrs('Tactic: '+plan.name,plan.desc)}>${icon('compass')}<span>${html(plan.name)}</span></button>
-      </div></article>`;
+      <button type="button" class="prep-slot gear ${gearItem?'filled':''}" data-act="prepFocus" data-tab="gear" data-id="${id}"
+        ${tipAttrs(gearItem?gearItem.name:'Empty gear slot',gearItem?gearText(gearItem):'Equip an item on '+hero.name+'.')}>${gearItem?itemArt(gearItem.id,'gear','prep-slot-art'):icon('blade','prep-slot-empty')}</button>
+      </article>`;
   }
   function prepEnemyCards(units) {
     const metas=A.encounter(p.run);
@@ -826,10 +822,6 @@
     const relic=A.RELICS[p.relic];
     return `<button type="button" class="prep-relic ${relic?'filled':''}" data-act="prepFocus" data-tab="relic" data-id="${state.selected}"
       ${tipAttrs(relic?relic.name:'No relic',relic?relic.text:'Equip a relic to buff the whole party.')}>${icon(relic?relic.icon:'idol')}<span><small>Relic</small><b>${relic?html(relic.name):'None'}</b></span></button>`;
-  }
-  function prepHeroChip(id) {
-    const hero=A.HEROES[id];
-    return `<div class="prep-chip" ${rarity(hero.rarity)}>${sprite(id,false,'prep-chip-sprite')}<span><small>${PREP_TABS.find(([t])=>t===state.prepTab)[2]} for</small><b>${html(hero.name)}</b></span></div>`;
   }
   function prepTile(act,id,art,cls,tip,attrs='') {
     return `<button type="button" class="prep-tile ${cls}" data-act="${act}" data-id="${id}" ${tip} ${attrs}>${art}</button>`;
@@ -893,7 +885,7 @@
     const keepScroll=root.querySelector('.prep-strip')?.scrollLeft||0;
     const units=A.preview(r),tab=state.prepTab,zone=A.deploymentZone('party');
     const zoneStyle=`left:${zone.left/A.W*100}%;top:${zone.top/A.H*100}%;width:${(zone.right-zone.left+1)/A.W*100}%;height:${(zone.bottom-zone.top+1)/A.H*100}%`;
-    set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name)}
+    set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name,null)}
       <div class="prep-board">
         <aside class="prep-side party" aria-label="Your party">
           <header class="prep-side-head"><h2>Your Party</h2></header>
@@ -905,7 +897,6 @@
             width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
           <div class="prep-zone" style="${zoneStyle}" aria-hidden="true"></div>
           <div class="prep-overlay">${stageOverlay(units)}</div>
-          ${button('spread',icon('speed')+'<span>Reset formation</span>','stage-reset')}
         </section>
         <aside class="prep-side enemy" aria-label="Enemies">
           <header class="prep-side-head"><h2>Enemies</h2></header>
@@ -913,7 +904,7 @@
         </aside>
         <footer class="prep-tray">
           <nav class="prep-tabs" role="tablist" aria-label="Loadout">${prepTabs()}</nav>
-          <div class="prep-panel">${prepHeroChip(state.selected)}<div class="prep-strip ${tab}">${prepStrip(tab,state.selected)}</div></div>
+          <div class="prep-panel"><div class="prep-strip ${tab}">${prepStrip(tab,state.selected)}</div></div>
           ${button('fight','Battle','primary prep-battle')}
         </footer>
       </div>`,'dungeon-page battle-page prep-page');
@@ -975,47 +966,41 @@
     root.querySelector('.prep-side.party .prep-relic').outerHTML=prepRelicSlot();
     root.querySelector('.prep-tabs').innerHTML=prepTabs();
     const keep=panel.querySelector('.prep-strip').scrollLeft;
-    panel.innerHTML=prepHeroChip(state.selected)+'<div class="prep-strip '+state.prepTab+'">'+prepStrip(state.prepTab,state.selected)+'</div>';
+    panel.innerHTML='<div class="prep-strip '+state.prepTab+'">'+prepStrip(state.prepTab,state.selected)+'</div>';
     panel.querySelector('.prep-strip').scrollLeft=keep;
   }
   const lookup=(u)=>(u?.side==='enemy'?A.ENEMIES:A.HEROES)[u?.id];
   function fightView() {
     const r=p.run, room=r.selected, record=A.simulate(r), frames=record.frames;
-    const replay={record,position:0,tick:0,last:0,painted:null,paused:false,finished:false,effects:[],audio:[],log:[]};
+    const replay={record,position:0,tick:0,last:0,painted:null,paused:false,hold:true,finished:false,effects:[],audio:[],log:[]};
     state.battle=replay;
-    set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name)}
-      <div class="battle-layout"><section class="arena-section">
-      <header class="arena-caption"><h1>${room.type==='boss'?'Boss arena':'Arena battle'}</h1><span id="battle-clock">0.0s</span></header>
+    // Nothing but the arena during the fight; stats and replay controls sit behind the button in its corner.
+    set(`<div class="fight-stage"><div class="fight-arena" id="fight-arena">
       <canvas class="arena" id="arena" aria-label="Top-down automatic battle" width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
-      <footer class="replay-controls">
-        ${button('pause','Pause','small','id="pause"')}<div class="row">${[1,2,4].map(s=>button('speed',s+'×',s===p.settings.speed?'small active':'small',`data-i="${s}" aria-pressed="${s===p.settings.speed}"`)).join('')}</div>
-        ${button('skip','Skip replay','small skip')}
-      </footer></section>
-      <aside class="panel battle-side"><h2>In the fight</h2><div class="battle-party" id="live-party"></div><h3>Battle log</h3>
-        <ol class="battle-log" id="battle-log" aria-label="Recent battle events"></ol></aside></div>`,'dungeon-page battle-page');
+      <div class="fight-count" id="fight-count" aria-live="polite"></div>
+      ${button('battleStats',icon('idol')+'<span>Stats</span>','fight-stats-toggle','aria-expanded="false" aria-controls="fight-stats"')}
+      <aside class="fight-stats" id="fight-stats" hidden aria-label="Battle stats">
+        <table><thead><tr><th>Hero</th><th>DPS</th><th>Heal + Shield</th><th>Tanked</th></tr></thead><tbody id="fight-stats-rows"></tbody></table>
+        <footer class="fight-controls"><span id="battle-clock">0.0s</span>
+          ${button('pause','Pause','small','id="pause"')}${[1,2,4].map(s=>button('speed',s+'×',s===p.settings.speed?'small active':'small',`data-i="${s}" aria-pressed="${s===p.settings.speed}"`)).join('')}
+          ${button('skip','Skip','small skip')}</footer>
+      </aside></div></div>`,'dungeon-page battle-page fight-page');
     const canvas=document.getElementById('arena'), board=A.board(room.layout);
     const lastTick=frames.length-1, tailTicks=12;
-    const live=document.getElementById('live-party'), log=document.getElementById('battle-log');
-    const clock=document.getElementById('battle-clock');
-    // The party cards are built once; each step only updates the HP text and bar that changed.
-    live.innerHTML=vitals(r.party.map(h=>({id:h.id,hp:h.hp,gear:h.gear,talents:h.talents})));
-    const cards=r.party.map((h,i)=>{
-      const card=live.children[i],cap=A.stats(A.HEROES[h.id],h.gear,h.talents,r.relic).hp;
-      return {id:h.id,cap,text:card.querySelector('.vital-text'),bar:card.querySelector('.vital-fill'),hp:null};
-    });
-    let shownLog='';
-    function hud(frame) {
-      for(const card of cards) {
-        const unit=frame.units.find(u=>u.id===card.id&&u.side==='party'&&!u.echo);
-        const hp=unit?unit.hp:0;
-        if(hp===card.hp) continue;
-        card.hp=hp;
-        card.text.textContent=hp+'/'+card.cap;
-        card.bar.style.width=Math.max(0,hp/card.cap*100)+'%';
-      }
-      const lines=replay.log.slice(0,5).map(text=>`<li>${html(text)}</li>`).join('');
-      if(lines!==shownLog){log.innerHTML=lines;shownLog=lines;}
-      clock.textContent=(Math.min(lastTick,replay.position)*A.TICK).toFixed(1)+'s';
+    const clock=document.getElementById('battle-clock'),statsPanel=document.getElementById('fight-stats'),statsRows=document.getElementById('fight-stats-rows');
+    // Live totals per hero, refreshed a few times a second while the stats panel is open.
+    replay.refreshStats=()=>{
+      if(statsPanel.hidden) return;
+      const tick=Math.min(lastTick,replay.tick),seconds=Math.max(1,tick*A.TICK);
+      const rows=A.battleReport(record,r,tick);
+      const top=key=>Math.max(1,...rows.map(row=>row[key]));
+      const cell=(n,key,extra='')=>`<td><span class="fight-bar ${key}" style="--w:${n/top(key)*100}%"></span><b>${extra||n}</b></td>`;
+      statsRows.innerHTML=rows.map(row=>`<tr class="${row.fell?'fell':''}"><th>${sprite(row.id)}<span>${html(A.HEROES[row.id].name)}</span></th>
+        ${cell(row.dealt,'dealt',Math.round(row.dealt/seconds)+'<small>'+row.dealt+'</small>')}${cell(row.support,'support')}${cell(row.taken,'taken')}</tr>`).join('');
+      clock.textContent=(tick*A.TICK).toFixed(1)+'s';
+    };
+    function hud() {
+      if(replay.tick-(replay.statsTick??-99)>=3){replay.statsTick=replay.tick;replay.refreshStats();}
     }
     function notifications(start,end) {
       for(let i=start;i<=end;i++) for(const e of frames[i].events) {
@@ -1070,7 +1055,7 @@
       if(state.battle!==replay || replay.finished) return;
       const delta=replay.last?Math.min(70,now-replay.last):0;
       replay.last=now;
-      if(!replay.paused && !document.hidden) replay.position=Math.min(lastTick+tailTicks,replay.position+delta/1000/A.TICK*p.settings.speed);
+      if(!replay.paused && !replay.hold && !document.hidden) replay.position=Math.min(lastTick+tailTicks,replay.position+delta/1000/A.TICK*p.settings.speed);
       const tick=Math.min(lastTick,Math.floor(replay.position));
       if(tick!==replay.tick) {
         notifications(replay.tick+1,tick);
@@ -1090,9 +1075,28 @@
       requestAnimationFrame(replay.draw);
     };
     new ResizeObserver(()=>{replay.painted=null;}).observe(canvas);
-    replay.log.unshift('The battle begins');
     hud(frames[0]);
-    cue(room.type==='boss'?'bossIntro':room.type==='elite'?'eliteIntro':'battleStart');
+    // 3-2-1: the arena grows from where the pre-battle stage was to its full size, then the fight runs.
+    const arena=document.getElementById('fight-arena'),count=document.getElementById('fight-count');
+    const from=state.launchRect;state.launchRect=null;
+    if(from && !reduced.matches) {
+      const to=arena.getBoundingClientRect();
+      arena.style.transformOrigin='0 0';
+      arena.style.transform=`translate(${from.left-to.left}px,${from.top-to.top}px) scale(${from.width/to.width})`;
+      arena.getBoundingClientRect();
+      arena.classList.add('growing');
+      arena.style.transform='';
+    }
+    const steps=reduced.matches?[]:['3','2','1'];
+    const go=()=>{
+      count.textContent='';count.className='fight-count';replay.hold=false;replay.last=0;
+      cue(room.type==='boss'?'bossIntro':room.type==='elite'?'eliteIntro':'battleStart');
+    };
+    steps.forEach((n,k)=>setTimeout(()=>{
+      if(state.battle!==replay) return;
+      count.textContent=n;count.className='fight-count';void count.offsetWidth;count.className='fight-count show';cue('aim');
+    },k*700));
+    setTimeout(()=>{if(state.battle===replay) go();},steps.length*700);
     requestAnimationFrame(replay.draw);
   }
 
@@ -1307,12 +1311,19 @@
       const id=p.relic===el.dataset.id?null:el.dataset.id;
       if(A.equipRelic(p,id)){cue('buff');save();prepare();}else cue('deny');
     },
-    spread:()=>{
-      if(p.run?.mode!=='prepare') return;
-      [[3,2],[4,5],[2,8],[1,5]].forEach((spot,i)=>p.run.party[i].spot=spot);
-      saveFormation(p.run);state.previewDraw?.();
+    fight:()=>{
+      const page=root.querySelector('.prep-page'),stage=root.querySelector('.prep-stage');
+      if(!page||page.classList.contains('launching')) {if(A.begin(p)){save();runScreen();}return;}
+      state.launchRect=stage.getBoundingClientRect();
+      page.classList.add('launching');cue('click');
+      setTimeout(()=>{if(A.begin(p)){save();runScreen();}},reduced.matches?0:260);
     },
-    fight:()=>{if(A.begin(p)){save();runScreen();}},
+    battleStats:()=>{
+      const panel=document.getElementById('fight-stats'),toggle=root.querySelector('.fight-stats-toggle');
+      if(!panel) return;
+      panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));toggle.classList.toggle('current',!panel.hidden);
+      cue('click');state.battle?.refreshStats?.();
+    },
     pause:()=>{
       const replay=state.battle;
       if(!replay || replay.finished) return;
