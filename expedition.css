@@ -145,41 +145,6 @@
   background-image:linear-gradient(#251d12b8,#1a140be8),url('assets/ui/hall.webp');
   background-size:cover;background-position:center;
 }
-.map-scroll {
-  max-width:1156px;margin:0 auto 12px;padding:5px 14px 9px;
-  overflow-x:auto;scrollbar-color:#8a7957 #221b11;
-}
-.dungeon-page .map-panel {
-  max-width:none;min-width:740px;margin:0;padding:12px 13px 8px;
-  background:#251e13e8;border-color:#7d6e5a;
-}
-.dungeon-page .floors {
-  font:400 21px/1 var(--vault-title);
-  color:#b1a99e;border-bottom:1px solid #6e5e478e;
-  padding-bottom:7px;
-}
-.dungeon-page .floors span {padding:5px 3px}
-.dungeon-page .floors .current {border-radius:4px;color:#ffe2a5;background:#3a3122}
-.dungeon-page .course {
-  background:radial-gradient(ellipse,#3a2f1f,transparent 75%);
-}
-.dungeon-page .course path {stroke:#776b5a;stroke-width:1.5;stroke-dasharray:3 5}
-.dungeon-page .course path.lit {stroke:#cbb074;stroke-width:2;stroke-dasharray:none}
-.dungeon-page .room-node {
-  width:clamp(70px,7vw,99px);gap:3px;min-height:57px;
-  border:1px solid #6c5f4c;border-radius:6px;clip-path:none;
-  background:#2d2518;color:#c1b9af;line-height:1.12;
-}
-.dungeon-page .room-node img {width:24px;height:24px}
-.dungeon-page .room-node.boss {border-color:#a07175;background:#342532}
-.dungeon-page .room-node.reachable {
-  border-color:#d1b778;background:#2e3027;color:#fff3cb;
-  box-shadow:inset 0 1px #e1c893ad,0 0 13px #bfaa4930;
-}
-.dungeon-page .room-node.visited {color:#b7d3c0;border-color:#718f7b;background:#30271d}
-.dungeon-page .room-node:disabled:not(.visited) {opacity:.61}
-.dungeon-page .room-node:focus-visible {outline-offset:3px}
-.dungeon-page .map-footer {max-width:1156px;padding:0 14px 18px}
 .dungeon-page .battle-member {
   border:1px solid #695a45;border-radius:5px;background:#271f14;clip-path:none;color:#efe3c5;
 }
@@ -215,10 +180,6 @@
 .dungeon-page .result[data-room="event"] {--result-accent:#bb9cd4}
 .dungeon-page .result.defeat {--result-accent:#f0a492}
 .dungeon-page .result.victory {--result-accent:#f2d397}
-.dungeon-page .result .large-icon {
-  width:83px;height:83px;padding:14px;border:1px solid var(--result-accent);border-radius:50%;
-  background:#2c2315;box-shadow:0 0 0 5px #221b11,0 0 0 6px #68605580;
-}
 .dungeon-page .result h1 {font:400 clamp(41px,6vw,65px)/1 var(--vault-title);color:var(--result-accent)}
 .dungeon-page .result p {margin:0;max-width:55ch;color:#c8c2ba}
 .dungeon-page .result .row:last-child {justify-content:center}
@@ -274,8 +235,6 @@
   .camp-page .difficulty {min-height:255px}
   .camp-page .difficulty p {min-height:0}
   .dungeon-page .battle-layout {grid-template-columns:minmax(0,1fr)}
-  .dungeon-page .map-footer {flex-wrap:wrap}
-  .dungeon-page .map-footer .vitals {flex-basis:100%}
 }
 
 /* Pack tearing and the reward card share one source of light. */
@@ -499,7 +458,6 @@
   .reveal-actions {margin-top:14px}
 }
 .dungeon-page .result.detailed {margin-top:clamp(12px,3vh,30px);gap:9px;padding-top:18px}
-.dungeon-page .result.detailed .large-icon {display:none}
 .dungeon-page .result.detailed h1 {font-size:clamp(36px,4.5vw,48px)}
 .dungeon-page .relic-offer .choice {flex:1 1 160px;min-height:0;padding:9px}
 
@@ -508,14 +466,14 @@
   --t-edge:inset 0 0 0 1px rgba(217,176,106,.2),inset 0 1px 0 rgba(255,224,170,.07);
   --t-surface:radial-gradient(120% 95% at 50% 0%,rgba(92,63,37,.5),rgba(26,17,11,.94) 72%)}
 html,body{background:#120c08}
-#game .panel,#game .manage-frame,#game .pack-shop,#game .battle-side,#game .result,#game .kit-summary-card,#dialog{
+#game .panel,#game .manage-frame,#game .pack-shop,#game .battle-side,#game .result,#dialog{
   clip-path:none;border:0;border-radius:14px;background:var(--t-surface);
   box-shadow:var(--t-edge),0 18px 42px rgba(0,0,0,.5)}
 #game .manage-frame::before{opacity:.16}
-#game .manage-icon,#game .catalog-item,#game .battle-member,#game .manage-booster,#game .choice,#game .gear-slot,#game .synergy,#game .hero-card{
+#game .manage-icon,#game .battle-member,#game .manage-booster,#game .choice,#game .gear-slot,#game .synergy,#game .hero-card{
   clip-path:none;border:0;border-radius:10px;background:rgba(255,214,150,.045);box-shadow:var(--t-edge)}
 #game .hero-card{border-left:3px solid var(--rarity);background:linear-gradient(90deg,rgba(255,214,150,.07),rgba(255,214,150,.02))}
-#game .manage-icon:hover,#game .catalog-item:hover,#game .choice:hover,#game .manage-booster:hover{background:rgba(255,214,150,.1)}
+#game .manage-icon:hover,#game .choice:hover,#game .manage-booster:hover{background:rgba(255,214,150,.1)}
 #game .manage-hero.current,#game .battle-member.selected,#game .manage-icon.current{box-shadow:inset 0 0 0 2px var(--t-brass),0 0 14px rgba(232,139,60,.25)}
 #game .synergy.on{background:rgba(232,139,60,.16);box-shadow:inset 0 0 0 1px rgba(232,170,90,.55)}
 #game .manage-tab{clip-path:none;border:0;border-radius:12px 12px 0 0;background:rgba(36,24,16,.7);box-shadow:inset 0 -2px rgba(217,176,106,.15)}
@@ -771,3 +729,82 @@ html,body{background:#120c08}
   #game .manage-tab{padding:6px 8px 5px;font-size:15px}
   #game .manage-tab[aria-current=page]{padding-bottom:8px}
 }
+/* Alignment pass: tabs sit on the frame line, one status-bar height, content starts at the same top on every tab */
+#game .manage-tab{transform:none;margin-bottom:2px}
+#game .manage-tab:hover{transform:translateY(-2px)}
+#game .manage-tab[aria-current=page]{margin-bottom:0;padding-bottom:12px}
+#game .manage-status{min-height:56px}
+#game .manage-status .manage-back{width:auto;height:40px;min-height:40px;padding:0 14px;font-size:16px}
+#game .points-badge{height:40px}
+.party-column-head h2{text-transform:uppercase;letter-spacing:.04em}
+#game .card-board{inset:6px 18px 12px}
+#game .collection-board{inset:6px 16px 8px}
+#game .kit-summary{top:10px}
+/* Party board: slots grow with the screen, detail and synergies follow directly */
+.party-board{grid-template-rows:auto auto auto;align-content:start;gap:14px}
+.hero-slot-sprite{width:clamp(96px,17vh,150px);height:clamp(104px,18.5vh,163px)}
+.party-board .synergies{justify-content:flex-start;justify-self:start;margin:0}
+.hero-card-tactic small{font:400 13px/1 'Vault Small',sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--t-brass);margin-right:4px}
+.hero-card-tactic{color:var(--t-muted)}
+/* Collection view switch is a segmented control at the start of the filter row */
+#game .collection-switch{position:static;display:flex;gap:0;border-radius:8px;overflow:hidden;box-shadow:var(--t-edge);flex:none}
+#game .collection-view{height:32px;min-height:32px;padding:0 12px;border:0;border-radius:0;display:inline-flex;align-items:center;gap:6px;
+  font:400 17px/1 'Vault Small',sans-serif;background:rgba(0,0,0,.3);color:var(--t-muted);box-shadow:none;clip-path:none}
+#game .collection-view+.collection-view{box-shadow:inset 2px 0 rgba(0,0,0,.45)}
+#game .collection-view img{width:16px;height:16px}
+#game .collection-view:hover{color:var(--t-parchment);background:rgba(255,214,150,.08)}
+#game .collection-view.current{background:linear-gradient(rgba(205,187,152,.3),rgba(205,187,152,.12));color:var(--t-parchment)}
+.filter-divider{width:2px;height:22px;background:rgba(217,176,106,.22);margin:0 4px;flex:none}
+/* Tree gear socket matches the pixel nodes */
+#game .upgrade-board .tree-equipment{border:0;border-radius:0;background:#1a120c;box-shadow:0 0 0 2px #0b0705,inset 0 0 0 3px #8a6a3e,inset 0 0 0 5px #0b0705}
+/* Pack cards: one card, art on top, price along the bottom */
+#game .manage-booster{display:flex;flex-direction:column;overflow:hidden;position:relative}
+#game .manage-booster .manage-foil{order:1;border-radius:0;box-shadow:none;background:transparent}
+#game .manage-booster .pack-buy{order:2;height:30px;border:0;border-radius:0;background:rgba(0,0,0,.32);box-shadow:inset 0 2px rgba(0,0,0,.35);color:#f0c96e}
+#game .manage-booster .pack-buy:hover{background:rgba(232,139,60,.25)}
+#game .manage-booster .pack-buy[aria-disabled=true]{color:#8a7a60;background:rgba(0,0,0,.4)}
+.hero-detail{align-items:stretch}
+.hero-actions{grid-auto-rows:1fr}
+/* Scrolling grids fade out instead of cutting a row in half */
+.collection-board .inventory{padding-bottom:18px;-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+@media(max-width:780px){
+  #game .kit-summary{position:static;width:auto}
+  #game .upgrade-board{position:relative;left:auto;top:auto;transform:none;width:100%;height:300px;min-height:0;margin:4px 0 8px}
+  #game .manage-status{min-height:0}
+  #game .manage-status .manage-back,#game .points-badge{height:32px;min-height:32px}
+  #game .points-badge .points-sprite{width:24px;height:28px}
+  #game .points-badge b{font-size:21px}
+  .collection-board .manage-filters{flex-wrap:wrap;row-gap:6px}
+  .collection-count{margin-left:auto;text-align:right}
+  #game .collection-switch{flex-basis:100%}
+  #game .collection-view{flex:1;justify-content:center}
+  .filter-divider{display:none}
+  .collection-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .collection-board .inventory{-webkit-mask-image:none;mask-image:none}
+}
+/* Phone run header: back and room title on one line, party, wallet and sound on the next */
+@media(max-width:590px){
+  #game .top strong{flex:1 1 calc(100% - 96px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #game .top .currencies{margin-left:auto}
+  .dungeon-page .arena-caption{flex-direction:column;align-items:flex-start;gap:4px;padding:6px 12px 8px}
+  .dungeon-page .arena-caption h1{white-space:nowrap}
+  .dungeon-page .arena-caption span{text-align:left}
+}
+/* Short laptop screens: smaller vignettes and a tighter deploy panel so nothing needs a page scroll */
+@media(min-width:781px) and (max-height:700px){
+  #game.dungeon-page .result{margin-top:max(10px,3vh);margin-bottom:10px}
+  .scene{width:min(340px,100%)}
+  #game.dungeon-page .result.detailed .scene{width:min(180px,50%)}
+  .dungeon-page .battle-side{padding:9px}
+  .dungeon-page .battle-side h2{margin-top:4px;margin-bottom:4px}
+  #game .battle-member{padding:4px 8px 4px 4px}
+  #game .battle-member .sprite{width:34px;height:36px}
+  .dungeon-page .battle-layout{padding-bottom:8px}
+  .arena{width:min(100%,calc((100dvh - 200px) * 1.545))}
+  .dungeon-page .arena-caption span{font-size:12px}
+  #game.dungeon-page .result{gap:6px;padding-top:4px;padding-bottom:12px}
+  #game .battle-report :is(td,th){padding-top:2px;padding-bottom:2px}
+  #game .battle-report .sprite{width:22px;height:24px}
+}
+.dungeon-page .arena-caption h1{white-space:nowrap}
+#game .choice-list .choice{align-content:start;justify-content:flex-start}

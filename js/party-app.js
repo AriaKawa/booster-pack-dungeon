@@ -126,8 +126,8 @@
     }).join('');
     const go=p.run?.mode==='prepare'?'Battle':p.run?'Continue':'Delve';
     const back=p.run?.mode==='map'
-      ? symbol('go','compass','View dungeon route','','manage-back','data-to="map"')
-      : symbol(p.run?'delve':'go','compass',p.run?'Return to expedition':'Return to camp','','manage-back',p.run?'':'data-to="hub"');
+      ? button('go','‹ Route','small manage-back','data-to="map"')
+      : button(p.run?'delve':'go',p.run?'‹ Expedition':'‹ Camp','small manage-back',p.run?'':'data-to="hub"');
     const collection=currentTab(section)==='collection';
     set('<div class="manage-shell"><header class="manage-header"><nav class="manage-tabs" role="tablist" aria-label="Party management">'+tabs+'</nav>'+
       button('options','<span aria-hidden="true">⚙</span>','manage-icon manage-options',tipAttrs('Options','Display, gameplay, and audio settings.'))+'</header>'+
@@ -137,9 +137,9 @@
       (collection||currentTab(section)==='party'?'':partyStrip(section))+button('partyAdvance',go,'primary manage-advance')+'</footer></section></div>','management-page');
   }
   function collectionTools(section) {
-    const pages=[['roster','cards','Recruits'],['gear','blade','Equipment']];
+    const pages=[['roster','cards','Heroes'],['gear','blade','Gear']];
     return '<nav class="collection-switch" aria-label="Collection views">'+pages.map(([page,mark,name])=>
-      symbol('go',mark,name,'',page===section?'current':'','data-to="'+page+'"'+(page===section?' aria-current="page"':''))).join('')+'</nav>';
+      button('go',icon(mark)+name,'collection-view'+(page===section?' current':''),'data-to="'+page+'"'+(page===section?' aria-current="page"':''))).join('')+'</nav>';
   }
   function set(htmlText,cls='') {
     hideTip();
@@ -285,7 +285,7 @@
   function help() {
     modal('How to play',`<div class="guide">
       <p><b>Recruit.</b> Open Vanguard, Arcana and Wilds packs to unlock heroes. Armory packs hold gear. Each pack contains one Rare-or-better reward. Common recruits and equipment can be crafted with shards.</p>
-      <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend skill points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
+      <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
       <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicates become shards you can trade for a specific hero or item, or spend to study a hero for XP.</p>
       <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
@@ -359,7 +359,7 @@
       <p class="hero-card-tags">${hero.role} · <span class="rarity-name">${A.RARITIES[hero.rarity].name}</span> · Level ${g.level} <small>${g.next?g.xp+'/'+g.next+' XP':'Max level'}</small></p>
       <p>${statLine(s)}${member?' · <b>'+member.hp+'</b> HP now':''}</p>
       ${kitBlock(hero,g.talents,'hero-card')}
-      <p class="quiet">${A.PLANS[p.plans[id]||'hold'].name}${g.points?' · <b class="points-ready">'+plural(g.points,'skill point')+' ready</b>':''}</p>
+      <p class="hero-card-tactic"><small>Tactic</small> ${A.PLANS[p.plans[id]||'hold'].name}${g.points?' · <b class="points-ready">'+plural(g.points,'upgrade point')+' ready</b>':''}</p>
     </div>`;
   }
   function party(section='party') {
@@ -548,7 +548,7 @@
         tipAttrs(has?h.name:'Undiscovered '+h.role,has?h.role+' · Level '+A.heroProgress(p,h.id).level+(inParty?' · In party':''):A.RARITIES[h.rarity].name+' · Find in packs or recruit with shards',acquired('hero',h.id))+
         ' '+rarity(h.rarity)+' data-id="'+h.id+'"');
     }).join('');
-    manageScreen('roster',collectionTools('roster')+`<div class="collection-board"><div class="manage-filters">${filters}<span class="collection-count">${owned} / ${Object.keys(A.HEROES).length} recruited</span></div>
+    manageScreen('roster',`<div class="collection-board"><div class="manage-filters">${collectionTools('roster')}<span class="filter-divider"></span>${filters}<span class="collection-count">${owned} / ${Object.keys(A.HEROES).length} recruited</span></div>
       <div class="inventory"><div class="collection-grid">${cards||'<p>No recruits match this filter.</p>'}</div></div></div>`);
     root.querySelector('.inventory').scrollTop=position;
   }
@@ -569,7 +569,7 @@
       ${kitBlock(h,growth.talents,'dialog-kit')}
       ${owned?`<div class="gear-strip">${badge(equipment?.name||'Empty equipment slot')}</div>
         <label class="stance-label">Tactics <select data-plan="${id}" ${!A.canManage(p)?'disabled':''}>${Object.entries(A.PLANS).map(([k,plan])=>`<option value="${k}" ${(p.plans[id]||'hold')===k?'selected':''}>${plan.name}</option>`).join('')}</select></label>
-        <p class="quiet">${A.PLANS[p.plans[id]||'hold'].desc}</p>${swapNote}<div class="row">${choose}${button('equipHero','Manage gear','',`data-id="${id}"`)}${button('skillHero','Skill tree','',`data-id="${id}"`)}${study}</div>`:
+        <p class="quiet">${A.PLANS[p.plans[id]||'hold'].desc}</p>${swapNote}<div class="row">${choose}${button('equipHero','Manage gear','',`data-id="${id}"`)}${button('skillHero','Upgrades','',`data-id="${id}"`)}${study}</div>`:
         button('craftHero','Recruit '+icon('shard','icon inline-icon')+cost,'primary',`data-id="${id}" ${p.shards<cost||!A.canManage(p)?'disabled':''}`)}`);
   }
 
@@ -588,7 +588,7 @@
     }).join('');
     const filters=[['All','cards'],['Weapon','blade'],['Armor','mail'],['Charm','ring']].map(([key,glyph])=>
       symbol('gearFilter',glyph,key,'',state.gearSlot===key?'current':'','data-id="'+key+'"')).join('');
-    manageScreen('gear',collectionTools('gear')+`<div class="collection-board"><div class="manage-filters">${filters}<span class="collection-count">Equipping ${html(A.HEROES[state.gearHero].name)} · ${owned} / ${Object.keys(A.GEAR).length} found</span></div>
+    manageScreen('gear',`<div class="collection-board"><div class="manage-filters">${collectionTools('gear')}<span class="filter-divider"></span>${filters}<span class="collection-count">Equipping ${html(A.HEROES[state.gearHero].name)} · ${owned} / ${Object.keys(A.GEAR).length} found</span></div>
       <div class="inventory"><div class="collection-grid gear-grid">${tiles||'<p>No equipment matches this filter.</p>'}</div></div></div>`);
     root.querySelector('.inventory').scrollTop=scroll;
   }
@@ -632,7 +632,7 @@
       const why=block(node),learned=why==='learned';
       const needs=node.needs.flatMap(req=>req.split('|').some(id=>g.talents.includes(id))?[]:[req.split('|').map(id=>at(id)?.name).filter(Boolean).join(' or ')]);
       const status=learned?'Learned':why==='other'?'Locked by your other choice':why==='level'?'Level '+node.level:
-        why==='needs'?'Requires '+needs.join(' + '):!A.canManage(p)?'Between battles':why==='points'?'Need 1 skill point':'Learn for 1 point';
+        why==='needs'?'Requires '+needs.join(' + '):!A.canManage(p)?'Between battles':why==='points'?'Need 1 upgrade point':'Learn for 1 point';
       const tone=learned?'learned':why==='other'?'excluded':ready(node)?'available':'locked';
       return symbol('learn',iconFor(node),node.name,node.text+(node.group?' Choose one of two.':''),'talent-node '+tone,
         locate(node.id)+' data-id="'+node.id+'" data-hero="'+hero.id+'" data-foot="'+attr(status)+'" data-tone="'+tone+'" '+(!ready(node)||learned?'aria-disabled="true"':''));
@@ -647,12 +647,10 @@
     const {ability,passive}=A.kitText(hero,g.talents);
     const source=button('hero',sprite(hero.id),'manage-icon talent-node innate',
       locate('innate')+' data-id="'+hero.id+'" '+tipAttrs(hero.name,'Level '+g.level+' · '+[ability&&ability.name,passive&&passive.name].filter(Boolean).join(' · '),acquired('hero',hero.id)));
-    const points=symbol('skillSummary','spell',plural(g.points,'skill point'),
-      hero.name+' · Level '+g.level+(g.next?' · '+g.xp+'/'+g.next+' XP':' · Max level'),'manage-points');
-    const labels='<span class="tree-label" style="--x:27.5%;--y:86%">Ability</span><span class="tree-label" style="--x:72.5%;--y:86%">Body</span>'+
+    const labels='<span class="tree-label" style="--x:'+(at('a1x')?27.5:35)+'%;--y:86%">Ability</span><span class="tree-label" style="--x:72.5%;--y:86%">Body</span>'+
       '<span class="tree-label" style="--x:50%;--y:3%">Choose one</span>';
-    manageScreen('talents','<div class="tree-art" aria-hidden="true">'+sprite(hero.id,false,'tree-art-sprite')+'</div>'+points+'<aside class="kit-summary" aria-label="Current kit">'+kitBlock(hero,g.talents)+'</aside>'+
-      '<div class="upgrade-board" aria-label="Skill tree"><svg class="upgrade-links" viewBox="0 0 1000 360" preserveAspectRatio="none" aria-hidden="true">'+
+    manageScreen('talents','<div class="tree-art" aria-hidden="true">'+sprite(hero.id,false,'tree-art-sprite')+'</div>'+'<aside class="kit-summary" aria-label="Current kit">'+kitBlock(hero,g.talents)+'</aside>'+
+      '<div class="upgrade-board" aria-label="Upgrade tree"><svg class="upgrade-links" viewBox="0 0 1000 360" preserveAspectRatio="none" aria-hidden="true">'+
       lines+'</svg>'+labels+source+nodes.map(card).join('')+gearSocket(hero.id,'tree-equipment')+'</div>');
   }
 
@@ -1025,7 +1023,6 @@
       refreshManagement();
       if(restore) root.querySelector('.manage-hero[data-id="'+id+'"]')?.focus({preventScroll:true});
     },
-    skillSummary:el=>showTip(el),
     relicInspect:el=>detailsRelic(el.dataset.id),
     setRelic:el=>{
       if(A.equipRelic(p,el.dataset.id==='none'?null:el.dataset.id)){
