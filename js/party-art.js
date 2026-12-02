@@ -2,6 +2,16 @@
 (function (A) {
   const TILE=26, RESOLUTION=2, WIDTH=A.W*TILE, HEIGHT=A.H*TILE;
   const cache=new Map();
+  // The arena is drawn at the pixels it actually covers on screen, display scaling included, so nothing is
+  // stretched afterwards. SCALE is device pixels per world unit for the canvas being drawn.
+  let SCALE=RESOLUTION;
+  function fit(canvas) {
+    const css=canvas.clientWidth,dpr=window.devicePixelRatio||1;
+    const s=css?Math.min(6,Math.max(1,css*dpr/WIDTH)):RESOLUTION;
+    const w=Math.round(WIDTH*s),h=Math.round(HEIGHT*s);
+    if(canvas.width!==w||canvas.height!==h) {canvas.width=w;canvas.height=h;}
+    return w/WIDTH;
+  }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const tints=['#8a6a42','#7d6a48','#8a5f44','#866e50','#6f5a40','#8c6848'];
 
@@ -19,13 +29,14 @@
     d.fillStyle=color;
     d.beginPath();d.ellipse(x,y,rx,ry,0,0,Math.PI*2);d.fill();
   }
-  function background(board,prepare) {
-    const cacheKey=board.layout+'-'+prepare;
+  function background(board,prepare,res) {
+    const cacheKey=board.layout+'-'+prepare+'-'+res;
     if(cache.has(cacheKey)) return cache.get(cacheKey);
+    if(cache.size>12) cache.clear();
     const canvas=document.createElement('canvas');
-    canvas.width=WIDTH*RESOLUTION;canvas.height=HEIGHT*RESOLUTION;
+    canvas.width=Math.round(WIDTH*res);canvas.height=Math.round(HEIGHT*res);
     const d=canvas.getContext('2d');
-    d.scale(RESOLUTION,RESOLUTION);
+    d.scale(canvas.width/WIDTH,canvas.height/HEIGHT);
     d.imageSmoothingQuality='high';
     A.media.terrain(d,'court',0,0,WIDTH,HEIGHT);
     for(const id of board.walls) {
@@ -80,6 +91,37 @@
     return context;
   }
   const idleSprite=spriteBuffer(),tinted=spriteBuffer();
+  // Pixel art scaled by an uneven amount either blurs (smoothing on) or gets lumpy pixels (smoothing off).
+  // Scale it up by a whole number with no smoothing first, then fit that to the final size: hard pixel
+  // edges, every art pixel the same width.
+  const crisp=document.createElement('canvas').getContext('2d');
+  function sharp(d,paint,x,y,size) {
+    const m=d.getTransform();
+    const upright=Math.abs(m.b)<1e-6&&Math.abs(m.c)<1e-6;
+    // On screen size in device pixels. When a whole multiple of the art is close, use it exactly.
+    let D=Math.abs(m.a)*size;
+    const whole=Math.max(1,Math.round(D/cell))*cell;
+    if(upright) D=Math.abs(D-whole)<=D*.12?whole:Math.round(D);
+    const k=Math.max(1,Math.ceil(D/cell-.02)),n=cell*k;
+    if(crisp.canvas.width<n) crisp.canvas.width=crisp.canvas.height=n;
+    crisp.imageSmoothingEnabled=false;
+    crisp.clearRect(0,0,n,n);
+    paint(crisp,0,0,n);
+    if(!upright) {
+      d.imageSmoothingEnabled=true;d.imageSmoothingQuality='high';
+      d.drawImage(crisp.canvas,0,0,n,n,x,y,size,size);
+      return;
+    }
+    // Keep the feet where they were and land the sprite on whole device pixels.
+    const foot=ground/cell;
+    const ax=m.a*(x+size/2)+m.e,ay=m.d*(y+size*foot)+m.f;
+    const left=Math.round(ax-D/2),top=Math.round(ay-D*foot);
+    d.save();
+    d.setTransform(m.a<0?-1:1,0,0,1,m.a<0?left+D:left,top);
+    d.imageSmoothingEnabled=D!==n;d.imageSmoothingQuality='high';
+    d.drawImage(crisp.canvas,0,0,n,n,0,0,D,D);
+    d.restore();
+  }
 
   function hurtCel(u,index) {
     const view=u.frame.view,key=u.id+':'+view+':'+index;
@@ -127,10 +169,10 @@
       tinted.fillStyle='rgba(244, 55, 42, '+pose.red+')';
       tinted.fillRect(0,0,cell,cell);
       tinted.restore();
-      d.drawImage(tinted.canvas,-scale/2,-baseline,scale,scale);
+      sharp(d,(c,x,y,n)=>c.drawImage(tinted.canvas,x,y,n,n),-scale/2,-baseline,scale);
     } else {
       d.filter=shade;
-      draw(d,-scale/2,-baseline,scale);
+      sharp(d,draw,-scale/2,-baseline,scale);
     }
     d.restore();
   }
@@ -148,10 +190,11 @@
     prepare=false,selected=null,freshHeroes=null,prevFrame=null,afterFrame=null,ownedHeroes=null,
   }={})=>{
     const d=canvas.getContext('2d');
-    d.setTransform(RESOLUTION,0,0,RESOLUTION,0,0);
+    SCALE=fit(canvas);
+    d.setTransform(SCALE,0,0,SCALE,0,0);
     d.imageSmoothingEnabled=true;
-    d.imageSmoothingQuality='low';
-    d.drawImage(background(board,prepare),0,0,WIDTH,HEIGHT);
+    d.imageSmoothingQuality='high';
+    d.drawImage(background(board,prepare,Math.round(SCALE*100)/100),0,0,WIDTH,HEIGHT);
     const aiming=new Map();
     for(const {event,age} of effects) {
       if(event.facing!=null && age<A.vfx.aimDuration(event)) aiming.set(event.from,event.facing);

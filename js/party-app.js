@@ -813,6 +813,8 @@
     const draw=()=>A.drawArena(canvas,board,{units:A.preview(r)},null,0,[],
       {prepare:true,selected:state.selected,freshHeroes:p.acquired.hero});
     draw();
+    // The arena renders at its on-screen size, so redraw it whenever that changes.
+    new ResizeObserver(()=>{if(canvas.isConnected) draw();}).observe(canvas);
     canvas.addEventListener('click',e=>{
       const box=canvas.getBoundingClientRect();
       const x=(e.clientX-box.left-canvas.clientLeft)/canvas.clientWidth*A.W-.5;
@@ -939,6 +941,7 @@
       if(replay.position>=lastTick+tailTicks) {end();return;}
       requestAnimationFrame(replay.draw);
     };
+    new ResizeObserver(()=>{replay.painted=null;}).observe(canvas);
     replay.log.unshift('The battle begins');
     hud(frames[0]);
     cue(room.type==='boss'?'bossIntro':room.type==='elite'?'eliteIntro':'battleStart');
