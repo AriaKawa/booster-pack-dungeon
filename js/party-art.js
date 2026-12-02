@@ -1,5 +1,7 @@
 // Paint the arena and sample the battle replay in world coordinates.
 (function (A) {
+  // Units are drawn a quarter larger than a tile-and-a-half so they read clearly on the full-size arena.
+  const UNIT=1.25;
   const TILE=26, RESOLUTION=2, WIDTH=A.W*TILE, HEIGHT=A.H*TILE;
   const cache=new Map();
   // The arena is drawn at the pixels it actually covers on screen, display scaling included, so nothing is
@@ -38,43 +40,28 @@
     const d=canvas.getContext('2d');
     d.scale(canvas.width/WIDTH,canvas.height/HEIGHT);
     d.imageSmoothingQuality='high';
-    A.media.terrain(d,'court',0,0,WIDTH,HEIGHT);
-    for(const id of board.walls) {
-      const x=centre(id%A.W), y=centre(Math.floor(id/A.W));
-      ellipse(d,'#221b126f',x+1.5,y+7,15,8);
-      A.media.terrain(d,'pillar',x-14,y-18,28,29);
-    }
-    // The painted court and pillars are teal slate; recolour it to warm torchlit stone, keeping its light and shading.
+    A.media.terrain(d,'floor',0,0,WIDTH,HEIGHT);
+    // Each room layout gets a slightly different cast of light; the floor stays a little darker than the units.
     d.save();
-    d.globalCompositeOperation='color';
-    d.globalAlpha=.62;
-    d.fillStyle='#6f5236';d.fillRect(0,0,WIDTH,HEIGHT);
-    d.restore();
-    d.save();
-    d.globalCompositeOperation='soft-light';
-    d.globalAlpha=.3;
+    d.globalCompositeOperation='multiply';
+    d.globalAlpha=.32;
     d.fillStyle=tints[board.layout];d.fillRect(0,0,WIDTH,HEIGHT);
     d.restore();
-
     for(const id of board.hazards) {
       const x=centre(id%A.W), y=centre(Math.floor(id/A.W));
-      const ember=d.createRadialGradient(x,y,1,x,y,23);
-      ember.addColorStop(0,'#f9a96342');ember.addColorStop(1,'#f9a96300');
-      ellipse(d,ember,x,y,23,19);
-      A.media.terrain(d,'fissure',x-13.5,y-12,27,24);
+      const ember=d.createRadialGradient(x,y,1,x,y,24);
+      ember.addColorStop(0,'#ffb05a55');ember.addColorStop(1,'#ffb05a00');
+      ellipse(d,ember,x,y,24,18);
+      A.media.terrain(d,'fissure',x-15,y-9,30,18);
     }
-    if(prepare) {
-      for(const side of ['party','enemy']) {
-        const enemy=side==='enemy',{left,right,top,bottom}=A.deploymentZone(side);
-        const x=centre(left),y=centre(top),w=(right-left)*TILE,h=(bottom-top)*TILE;
-        const veil=d.createLinearGradient(enemy?x+w:x,y,enemy?x:x+w,y);
-        veil.addColorStop(0,enemy?'#d78b7739':'#c6ae9837');
-        veil.addColorStop(1,enemy?'#d78b7716':'#c6ae9814');
-        shape(d,veil,x,y,w,h,7);
-        d.strokeStyle=enemy?'#df9b829f':'#e5bb7a99';
-        d.lineWidth=.95;
-        d.stroke();
-      }
+    // Walls alternate between a broken pillar and a rubble pile, standing on the tile's lower half.
+    for(const id of board.walls) {
+      const x=centre(id%A.W), y=centre(Math.floor(id/A.W)),pillar=(id*7+board.layout)%3!==0;
+      ellipse(d,'#1a10086f',x+1,y+8,15,6);
+      d.filter='brightness(.86) saturate(.9)';
+      if(pillar) A.media.terrain(d,'pillar',x-15,y-16,30,26);
+      else A.media.terrain(d,'rubble',x-16,y-8,32,20);
+      d.filter='none';
     }
     cache.set(cacheKey,canvas);
     return canvas;
@@ -144,7 +131,7 @@
   }
 
   function unitSprite(d,u,pose,dy=0,fade=1) {
-    const scale=u.size||(u.boss?48:u.look?(u.look.enemy?33:28):u.echo?31:39);
+    const scale=(u.size||(u.boss?48:u.look?(u.look.enemy?33:28):u.echo?31:39))*UNIT;
     const frame=pose.freeze?{...u.frame,column:0}:u.frame;
     const draw=(context,x,y,size)=>{
       if(pose.cel!=null) context.drawImage(hurtCel(u,pose.cel),x,y,size,size);
@@ -224,9 +211,9 @@
         }
         continue;
       }
-      const shadow=u.boss?13:9;
-      ellipse(d,'#251e125d',x,y+7.25,shadow,4.1);
-      ellipse(d,'#2a211362',x,y+7.8,shadow*.78,2.6);
+      const shadow=(u.boss?13:9)*UNIT;
+      ellipse(d,'#251e125d',x,y+7.25,shadow,4.1*UNIT);
+      ellipse(d,'#2a211362',x,y+7.8,shadow*.78,2.6*UNIT);
       if(u.side==='party' && !u.echo && freshHeroes?.[u.id]) {
         const light=d.createRadialGradient(x,y+8,1,x,y+8,20);
         light.addColorStop(0,'#70f7a9c9');light.addColorStop(.62,'#36e78573');light.addColorStop(1,'#36e78500');
@@ -235,11 +222,11 @@
       }
       ellipse(d,u.side==='party'?'#c2d5a8a3':'#eab298a3',x,y+11.7,2,1);
       if(selected===u.id&&u.side==='party') {
-        d.beginPath();d.ellipse(x,y+7.5,13,6.5,0,0,Math.PI*2);
+        d.beginPath();d.ellipse(x,y+7.5,13*UNIT,6.5*UNIT,0,0,Math.PI*2);
         d.lineWidth=1.15;d.strokeStyle='#f5d99acc';d.stroke();
       }
       unitSprite(d,u,pose);
-      const bar=y-(u.boss?39:29),width=u.boss?25:19;
+      const bar=y-(u.boss?39:29)*UNIT-2,width=u.boss?27:21;
       shape(d,'#261e12df',x-width/2-.75,bar-.65,width+1.5,3.6,1.6);
       shape(d,u.side==='party'?'#bed3a1':'#e99c88',x-width/2,bar,Math.max(1,width*u.hp/u.max),2.25,1.1);
       if(u.shield>0) shape(d,'#a2d8e3',x-width/2,bar+4,Math.min(width,width*u.shield/u.max),1.2,.6);

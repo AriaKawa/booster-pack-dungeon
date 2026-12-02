@@ -770,7 +770,7 @@
     for(const member of run.party) p.formation[member.id]=member.spot;
     save();
   }
-  // ---------- Pre-battle loadout: the arena is the stage, the tray below changes the build ----------
+  // ---------- Pre-battle loadout: party on the left, the arena in the middle, enemies on the right ----------
   const PREP_TABS=[['heroes','cards','Heroes','Swap a hero in from your collection.'],['gear','blade','Gear','Equip one item on the selected hero.'],
     ['upgrades','spell','Upgrades','Spend upgrade points or study for XP.'],['tactics','compass','Tactics','Choose who the selected hero targets.'],
     ['relic','idol','Relic','One relic buffs the whole party.']];
@@ -780,29 +780,56 @@
   }
   // Positions over the canvas, in percent of the arena, for a tile coordinate plus a world-pixel offset.
   const stageAt=(x,y,dy=0,dx=0)=>'left:'+(((x+.5)*26+dx)/(A.W*26)*100)+'%;top:'+(((y+.5)*26+dy)/(A.H*26)*100)+'%';
+  // Invisible hit areas over the units drawn on the canvas: drag your heroes, click enemies for details.
   function stageOverlay(units) {
     let enemyIndex=0;
     return units.map(u=>{
+      const z='z-index:'+(10+Math.round(u.y*10));
       if(u.side==='enemy') {
         const def=A.ENEMIES[u.id],i=enemyIndex++;
-        return `<button type="button" class="stage-unit enemy" data-act="enemy" data-i="${i}" style="${stageAt(u.x,u.y,-12)};z-index:${10+Math.round(u.y*10)}"
+        return `<button type="button" class="stage-unit enemy" data-act="enemy" data-i="${i}" style="${stageAt(u.x,u.y,-14)};${z}"
           ${tipAttrs(def.name,def.role+' · '+u.hp+'/'+u.max+' HP · Click for details')}></button>`;
       }
-      const hero=A.HEROES[u.id],g=A.heroProgress(p,u.id),gearItem=A.GEAR[A.equipped(p,u.id)];
-      const selected=state.selected===u.id;
+      const hero=A.HEROES[u.id],selected=state.selected===u.id;
       return `<button type="button" class="stage-unit party ${selected?'selected':''}" data-act="deployHero" data-id="${u.id}" aria-pressed="${selected}"
-          style="${stageAt(u.x,u.y,-12)};z-index:${10+Math.round(u.y*10)}" ${tipAttrs(hero.name,hero.role+' · Level '+g.level+' · '+u.hp+'/'+u.max+' HP · Drag to move')}></button>
-        <button type="button" class="stage-gear ${gearItem?'filled':''}" data-act="prepFocus" data-tab="gear" data-id="${u.id}" style="${stageAt(u.x,u.y,2,17)}"
-          ${tipAttrs(gearItem?gearItem.name:'Empty gear slot',gearItem?gearText(gearItem):'Equip an item on '+hero.name+'.')}>${gearItem?itemArt(gearItem.id,'gear','stage-gear-art'):''}</button>
-        ${g.points?`<button type="button" class="stage-points" data-act="prepFocus" data-tab="upgrades" data-id="${u.id}" style="${stageAt(u.x,u.y,-36)}"
-          ${tipAttrs(plural(g.points,'upgrade point'),'Spend them on '+hero.name+'.')}>▲ ${g.points}</button>`:''}`;
+        style="${stageAt(u.x,u.y,-14)};${z}" ${tipAttrs(hero.name,hero.role+' · '+u.hp+'/'+u.max+' HP · Drag to move')}></button>`;
     }).join('');
   }
-  function prepHeroChip(id) {
-    const hero=A.HEROES[id],g=A.heroProgress(p,id),member=p.run.party.find(m=>m.id===id);
+  function prepPartyCard(member) {
+    const id=member.id,hero=A.HEROES[id],g=A.heroProgress(p,id);
     const cap=A.stats(hero,member.gear,member.talents,p.run.relic).hp;
-    return `<div class="prep-chip" ${rarity(hero.rarity)}>${sprite(id,false,'prep-chip-sprite')}<span><b>${html(hero.name)}</b>
-      <small>${hero.role} · Lv ${g.level}</small><i class="vital"><i class="vital-fill" style="width:${Math.max(0,member.hp/cap*100)}%"></i><small class="vital-text">${member.hp}/${cap}</small></i></span></div>`;
+    const gearItem=A.GEAR[A.equipped(p,id)],plan=A.PLANS[p.plans[id]||'hold'],selected=state.selected===id;
+    return `<article class="prep-card party ${selected?'selected':''}" ${rarity(hero.rarity)}>
+      <button type="button" class="prep-card-main" data-act="prepSelect" data-id="${id}" aria-pressed="${selected}"
+        ${tipAttrs(hero.name,hero.role+' · '+A.RARITIES[hero.rarity].name+' · Level '+g.level+(g.next?' · '+g.xp+'/'+g.next+' XP':''))}>
+        ${sprite(id,false,'prep-card-sprite')}<span class="prep-card-text"><b>${html(hero.name)}</b><small>${hero.role} · Lv ${g.level}</small>
+        <i class="vital"><i class="vital-fill" style="width:${Math.max(0,member.hp/cap*100)}%"></i><small class="vital-text">${member.hp}/${cap}</small></i></span></button>
+      <div class="prep-slots">
+        <button type="button" class="prep-slot gear ${gearItem?'filled':''}" data-act="prepFocus" data-tab="gear" data-id="${id}"
+          ${tipAttrs(gearItem?gearItem.name:'Empty gear slot',gearItem?gearText(gearItem):'Equip an item on '+hero.name+'.')}>${gearItem?itemArt(gearItem.id,'gear','prep-slot-art'):icon('blade','prep-slot-empty')}</button>
+        <button type="button" class="prep-slot upgrades ${g.points?'ready':''}" data-act="prepFocus" data-tab="upgrades" data-id="${id}"
+          ${tipAttrs(g.points?plural(g.points,'upgrade point')+' to spend':'Upgrades','Level '+g.level+(g.next?' · '+g.xp+'/'+g.next+' XP':' · Max level'))}>${icon('spell')}<span>${g.points?'+'+g.points:'Lv '+g.level}</span></button>
+        <button type="button" class="prep-slot tactic" data-act="prepFocus" data-tab="tactics" data-id="${id}"
+          ${tipAttrs('Tactic: '+plan.name,plan.desc)}>${icon('compass')}<span>${html(plan.name)}</span></button>
+      </div></article>`;
+  }
+  function prepEnemyCards(units) {
+    const metas=A.encounter(p.run);
+    return units.filter(u=>u.side==='enemy').map((u,i)=>{
+      const def=A.ENEMIES[u.id],s=A.stats(def),k=metas[i]?.scale||1;
+      return `<button type="button" class="prep-card enemy ${def.boss?'boss':''}" data-act="enemy" data-i="${i}" ${tipAttrs(def.name,html(def.skill)+' · Click for details')}>
+        ${sprite(u.id,true,'prep-card-sprite')}<span class="prep-card-text"><b>${html(def.name)}</b><small>${def.boss?'Boss · ':''}${def.role} · ${Math.max(1,Math.round(s.power*k))} ATK</small>
+        <i class="vital enemy"><i class="vital-fill" style="width:${Math.max(0,u.hp/u.max*100)}%"></i><small class="vital-text">${u.hp}/${u.max}</small></i></span></button>`;
+    }).join('');
+  }
+  function prepRelicSlot() {
+    const relic=A.RELICS[p.relic];
+    return `<button type="button" class="prep-relic ${relic?'filled':''}" data-act="prepFocus" data-tab="relic" data-id="${state.selected}"
+      ${tipAttrs(relic?relic.name:'No relic',relic?relic.text:'Equip a relic to buff the whole party.')}>${icon(relic?relic.icon:'idol')}<span><small>Relic</small><b>${relic?html(relic.name):'None'}</b></span></button>`;
+  }
+  function prepHeroChip(id) {
+    const hero=A.HEROES[id];
+    return `<div class="prep-chip" ${rarity(hero.rarity)}>${sprite(id,false,'prep-chip-sprite')}<span><small>${PREP_TABS.find(([t])=>t===state.prepTab)[2]} for</small><b>${html(hero.name)}</b></span></div>`;
   }
   function prepTile(act,id,art,cls,tip,attrs='') {
     return `<button type="button" class="prep-tile ${cls}" data-act="${act}" data-id="${id}" ${tip} ${attrs}>${art}</button>`;
@@ -837,7 +864,7 @@
       const open=nodes.filter(n=>!A.perkBlock(id,n,g.talents,g.level,g.points));
       const xp=g.next?g.xp+'/'+g.next+' XP':'Max level';
       const tiles=open.map(n=>prepTile('prepLearn',n.id,icon(treeIcon(hero,n)),'node-tile',tipAttrs(n.name,n.text+(n.group?' Choose one of two.':'')+' · Learn for 1 point'))).join('');
-      return `<div class="prep-upgrade-info"><b>${plural(g.points,'upgrade point')}</b><small>Level ${g.level} · ${xp} · ${learned}/${nodes.length} learned</small></div>
+      return `<div class="prep-upgrade-info"><b>${plural(g.points,'point')}</b><small>Lv ${g.level} · ${xp}</small><small>${learned}/${nodes.length} learned</small></div>
         ${tiles||`<p class="prep-empty">${g.points?'Nothing to learn at this level yet.':'No points to spend. Heroes earn XP from cleared rooms.'}</p>`}
         <div class="prep-upgrade-actions">${button('prepStudy','Study +'+A.STUDY.xp+' XP '+icon('shard','icon inline-icon')+A.STUDY.cost,'small prep-text-button',`${p.shards<A.STUDY.cost||!g.next?'disabled':''}`)}
         ${button('skillHero','Full tree','small prep-text-button',`data-id="${id}"`)}</div>`;
@@ -854,28 +881,40 @@
       return prepTile('prepRelic',rid,icon(rel.icon),'relic-tile'+(on?' current':''),tipAttrs(rel.name,rel.text+(on?' · Equipped · click to remove':' · Click to equip')));
     }).join('');
   }
+  function prepTabs() {
+    const points=p.party.reduce((n,id)=>n+A.heroProgress(p,id).points,0);
+    return PREP_TABS.map(([key,glyph,label,desc])=>`<button type="button" class="prep-tab ${key===state.prepTab?'current':''}" data-act="prepTab" data-id="${key}"
+      role="tab" aria-selected="${key===state.prepTab}" ${tipAttrs(label,desc)}><i class="prep-tab-disc">${icon(glyph)}</i><span>${label}</span>${key==='upgrades'&&points?`<em>${points}</em>`:''}</button>`).join('');
+  }
   function prepare() {
     const r=p.run,room=r.selected,board=A.board(room.layout);
     if(!r.party.some(member=>member.id===state.selected)) state.selected=r.party[0].id;
     if(!PREP_TABS.some(([t])=>t===state.prepTab)) state.prepTab='heroes';
     const keepScroll=root.querySelector('.prep-strip')?.scrollLeft||0;
-    const units=A.preview(r),tab=state.prepTab;
-    const points=p.party.reduce((n,id)=>n+A.heroProgress(p,id).points,0);
-    const tabs=PREP_TABS.map(([key,glyph,label,desc])=>`<button type="button" class="prep-tab ${key===tab?'current':''}" data-act="prepTab" data-id="${key}"
-      role="tab" aria-selected="${key===tab}" ${tipAttrs(label,desc)}>${icon(glyph)}<span>${label}</span>${key==='upgrades'&&points?`<em>${points}</em>`:''}</button>`).join('');
+    const units=A.preview(r),tab=state.prepTab,zone=A.deploymentZone('party');
+    const zoneStyle=`left:${zone.left/A.W*100}%;top:${zone.top/A.H*100}%;width:${(zone.right-zone.left+1)/A.W*100}%;height:${(zone.bottom-zone.top+1)/A.H*100}%`;
     set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name)}
       <div class="prep-board">
-        <section class="prep-stage" aria-label="Deployment">
-          <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena deployment area. Drag heroes or use arrow keys to move the selected hero."
+        <aside class="prep-side party" aria-label="Your party">
+          <header class="prep-side-head"><h2>Your Party</h2></header>
+          <div class="prep-cards">${r.party.map(prepPartyCard).join('')}</div>
+          ${prepRelicSlot()}
+        </aside>
+        <section class="prep-stage" aria-label="Arena">
+          <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena. Drag heroes or use arrow keys to move the selected hero."
             width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
+          <div class="prep-zone" style="${zoneStyle}" aria-hidden="true"></div>
           <div class="prep-overlay">${stageOverlay(units)}</div>
-          <span class="stage-label party">Party</span><span class="stage-label enemy">Enemy</span>
           ${button('spread',icon('speed')+'<span>Reset formation</span>','stage-reset')}
         </section>
+        <aside class="prep-side enemy" aria-label="Enemies">
+          <header class="prep-side-head"><h2>Enemies</h2></header>
+          <div class="prep-cards">${prepEnemyCards(units)}</div>
+        </aside>
         <footer class="prep-tray">
-          <nav class="prep-tabs" role="tablist" aria-label="Loadout">${tabs}</nav>
+          <nav class="prep-tabs" role="tablist" aria-label="Loadout">${prepTabs()}</nav>
           <div class="prep-panel">${prepHeroChip(state.selected)}<div class="prep-strip ${tab}">${prepStrip(tab,state.selected)}</div></div>
-          <div class="prep-go">${button('fight','Battle','primary prep-battle')}</div>
+          ${button('fight','Battle','primary prep-battle')}
         </footer>
       </div>`,'dungeon-page battle-page prep-page');
     root.querySelector('.prep-strip').scrollLeft=keepScroll;
@@ -903,7 +942,7 @@
       state.selected=unit.dataset.id;
       drag={id:unit.dataset.id,x:e.clientX,y:e.clientY,moved:false};
       stage.setPointerCapture(e.pointerId);
-      draw();
+      draw();refreshPrep();
     });
     stage.addEventListener('pointermove',e=>{
       if(!drag) return;
@@ -916,7 +955,7 @@
       if(drag.moved) {cue('aim');saveFormation(r);}
       stage.classList.remove('dragging');
       drag=null;
-      refreshPrepTray();
+      refreshPrep();
     };
     stage.addEventListener('pointerup',drop);stage.addEventListener('pointercancel',drop);
     canvas.addEventListener('keydown',e=>{
@@ -926,12 +965,15 @@
       const hero=r.party.find(h=>h.id===state.selected);
       if(A.runDeploy(r,state.selected,hero.spot[0]+step[0]*.25,hero.spot[1]+step[1]*.25)){cue('aim');saveFormation(r);draw();}
     });
-    state.previewDraw=()=>{draw();refreshPrepTray();};
+    state.previewDraw=()=>{draw();refreshPrep();};
   }
-  // Re-render only the tray so the arena keeps its canvas and focus.
-  function refreshPrepTray() {
-    const panel=root.querySelector('.prep-panel');
+  // Re-render the party cards and the tray only, so the arena keeps its canvas and focus.
+  function refreshPrep() {
+    const panel=root.querySelector('.prep-panel'),cards=root.querySelector('.prep-side.party .prep-cards');
     if(!panel||!p.run) return;
+    cards.innerHTML=p.run.party.map(prepPartyCard).join('');
+    root.querySelector('.prep-side.party .prep-relic').outerHTML=prepRelicSlot();
+    root.querySelector('.prep-tabs').innerHTML=prepTabs();
     const keep=panel.querySelector('.prep-strip').scrollLeft;
     panel.innerHTML=prepHeroChip(state.selected)+'<div class="prep-strip '+state.prepTab+'">'+prepStrip(state.prepTab,state.selected)+'</div>';
     panel.querySelector('.prep-strip').scrollLeft=keep;
@@ -1236,8 +1278,9 @@
       state.previewDraw?.();
       document.getElementById('arena').focus();
     },
-    prepTab:el=>{state.prepTab=el.dataset.id;prepare();},
-    prepFocus:el=>{state.selected=el.dataset.id;state.prepTab=el.dataset.tab;prepare();},
+    prepTab:el=>{state.prepTab=el.dataset.id;cue('click');refreshPrep();},
+    prepSelect:el=>{state.selected=el.dataset.id;cue('click');state.previewDraw?.();},
+    prepFocus:el=>{state.selected=el.dataset.id;state.prepTab=el.dataset.tab;cue('click');state.previewDraw?.();},
     benchSwap:el=>{
       const slot=p.party.indexOf(state.selected);
       if(slot>=0&&A.assignParty(p,slot,el.dataset.id)){cue('buff');state.selected=el.dataset.id;save();prepare();flash(A.HEROES[el.dataset.id].name+' joins the party');}
@@ -1259,7 +1302,7 @@
       if(A.study(p,state.selected)){cue('shards');save();prepare();flash('Studied +'+A.STUDY.xp+' XP');}
       else cue('deny');
     },
-    prepPlan:el=>{if(A.setPlan(p,state.selected,el.dataset.id)){cue('click');save();refreshPrepTray();}else cue('deny');},
+    prepPlan:el=>{if(A.setPlan(p,state.selected,el.dataset.id)){cue('click');save();refreshPrep();}else cue('deny');},
     prepRelic:el=>{
       const id=p.relic===el.dataset.id?null:el.dataset.id;
       if(A.equipRelic(p,id)){cue('buff');save();prepare();}else cue('deny');

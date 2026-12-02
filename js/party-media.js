@@ -31,7 +31,7 @@
     loadAnimations() {
       if(!animationLoad) {
         const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v=kits1']);
-        requests.push(['court','painted-court.webp'],['pillar','painted-pillar.webp'],['fissure','painted-fissure.webp']);
+        requests.push(['floor','floor.webp?v=floor1'],['pillar','prop-pillar.png?v=floor1'],['rubble','prop-rubble.png?v=floor1'],['fissure','prop-fissure.png?v=floor1']);
         animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{animationsReady=true;}).catch(error=>{
           animationLoad=null;
           throw error;

@@ -808,46 +808,95 @@ html,body{background:#120c08}
 }
 .dungeon-page .arena-caption h1{white-space:nowrap}
 #game .choice-list .choice{align-content:start;justify-content:flex-start}
-/* ===== Pre-battle loadout: arena stage with gear slots and upgrade badges, tray below ===== */
-#game.prep-page{overflow:hidden}
-.prep-board{height:calc(100dvh - 60px);box-sizing:border-box;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px;padding:10px 16px 12px}
-.prep-stage{position:relative;align-self:center;justify-self:center;width:min(100%,calc((100dvh - 60px - 156px) * 1.545));touch-action:none}
-.prep-stage .arena{width:100%;margin:0;border:0;border-radius:10px;box-shadow:0 0 0 2px #120c08,0 0 0 4px #6b5236,0 0 0 6px #120c08,0 14px 34px rgba(0,0,0,.55)}
+/* ===== Pre-battle loadout: your party | the arena | enemies, with the loadout tray underneath ===== */
+#game.prep-page{overflow:hidden;--prep-side:clamp(200px,19vw,330px);--prep-tray:104px}
+.prep-board{height:calc(100dvh - 60px);box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--prep-tray);
+  gap:12px 14px;padding:10px 14px 12px}
+/* Side columns */
+.prep-side{min-width:0;min-height:0;width:var(--prep-side);display:flex;flex-direction:column;gap:8px}
+.prep-side.party{justify-self:end}.prep-side.enemy{justify-self:start}
+.prep-side-head{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.prep-side h2{margin:0;white-space:nowrap;font:400 clamp(22px,1.9vw,30px)/1 'Vault Small',sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#f3e2bd;
+  text-shadow:0 2px 0 #120c08,0 0 12px rgba(0,0,0,.7)}
+.prep-side.enemy h2{color:#f0b49d}
+.prep-cards{min-height:0;flex:1;display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding:2px 2px 4px;scrollbar-width:thin;scrollbar-color:#6b5236 transparent}
+.prep-card{position:relative;flex:none;box-sizing:border-box;display:grid;gap:7px;padding:8px;border-radius:12px;text-align:left;
+  background:linear-gradient(#2b1e14,#1b130d);box-shadow:inset 0 0 0 2px #5d4630,inset 0 0 0 4px #120c08,inset 5px 0 0 0 var(--rarity,#8a6a3e),0 6px 16px rgba(0,0,0,.45)}
+.prep-card.party.selected{background:linear-gradient(#3d2a18,#22170e);box-shadow:inset 0 0 0 2px #ffd98a,inset 0 0 0 4px #120c08,inset 5px 0 0 0 var(--rarity,#8a6a3e),0 0 18px rgba(255,190,90,.35)}
+.prep-card-main,.prep-card.enemy{width:100%;display:flex;align-items:center;gap:10px;padding:0;border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.prep-card.enemy{padding:8px 10px 8px 8px;box-shadow:inset 0 0 0 2px #5a3428,inset 0 0 0 4px #120c08,0 6px 16px rgba(0,0,0,.45);cursor:help}
+.prep-card.enemy:hover,.prep-card-main:hover .prep-card-sprite{filter:brightness(1.12)}
+.prep-card.enemy.boss{box-shadow:inset 0 0 0 2px #d9775a,inset 0 0 0 4px #120c08,0 0 16px rgba(220,90,60,.3)}
+.prep-card-sprite{flex:none;width:clamp(46px,3.6vw,64px);height:clamp(50px,3.9vw,70px);border-radius:8px;background:radial-gradient(70% 60% at 50% 60%,rgba(255,214,150,.13),rgba(0,0,0,.25))}
+.prep-card-text{flex:1;min-width:0;display:grid;gap:5px}
+.prep-card-text b{font:400 clamp(16px,1.25vw,21px)/1 'Vault Small',sans-serif;color:var(--t-parchment);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prep-card-text>small{font-size:12px;color:var(--t-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#game .prep-card .vital{height:15px}
+#game .vital.enemy .vital-fill{background:linear-gradient(#ef9c84,#b65a44)}
+/* Gear, upgrade and tactic slots under each hero */
+.prep-slots{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px}
+.prep-slot{position:relative;height:clamp(38px,3vw,46px);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;border:0;border-radius:8px;cursor:pointer;
+  font:400 15px/1 'Vault Small',sans-serif;color:var(--t-muted);background:#160f0a;box-shadow:inset 0 0 0 2px #4d3a28,inset 0 0 0 4px #0b0705}
+.prep-slot:hover{color:var(--t-parchment);box-shadow:inset 0 0 0 2px #e6c25a,inset 0 0 0 4px #0b0705,0 0 10px rgba(240,190,90,.35)}
+.prep-slot img{width:20px;height:20px;flex:none}
+.prep-slot.gear{width:clamp(38px,3vw,46px);padding:4px}
+.prep-slot.gear.filled{background:radial-gradient(70% 70% at 50% 40%,#3a2a1b,#160f0a)}
+.prep-slot.gear .prep-slot-art{width:100%;height:100%;object-fit:contain}
+.prep-slot.gear .prep-slot-empty{width:22px;height:22px;opacity:.28}
+.prep-slot.upgrades.ready{color:#2a1a0c;background:linear-gradient(#ffe49a,#e8a443);box-shadow:inset 0 0 0 2px #2a1a0c,0 0 12px rgba(255,200,90,.6);animation:prep-ready 1.4s ease-in-out infinite}
+@keyframes prep-ready{50%{box-shadow:inset 0 0 0 2px #2a1a0c,0 0 20px rgba(255,210,110,.95)}}
+.prep-slot.tactic{justify-content:flex-start;min-width:0}
+.prep-slot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prep-relic{flex:none;width:100%;min-width:0;height:44px;display:flex;align-items:center;gap:8px;padding:0 10px 0 6px;border:0;border-radius:10px;cursor:pointer;text-align:left;
+  background:#160f0a;box-shadow:inset 0 0 0 2px #4d3a28,inset 0 0 0 4px #0b0705;color:var(--t-muted)}
+.prep-relic img{width:28px;height:28px;flex:none}
+.prep-relic:not(.filled) img{opacity:.35}
+.prep-relic.filled{box-shadow:inset 0 0 0 2px #b88a4a,inset 0 0 0 4px #0b0705,0 0 10px rgba(240,190,90,.2)}
+.prep-relic:hover{box-shadow:inset 0 0 0 2px #e6c25a,inset 0 0 0 4px #0b0705,0 0 10px rgba(240,190,90,.35)}
+.prep-relic span{min-width:0;display:grid;gap:2px}
+.prep-relic small{font-size:11px;color:var(--t-muted)}
+.prep-relic b{font:400 15px/1 'Vault Small',sans-serif;color:var(--t-parchment);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The arena */
+.prep-stage{grid-column:2;grid-row:1;position:relative;align-self:center;touch-action:none;
+  width:min(calc(100vw - 2 * var(--prep-side) - 56px),calc((100dvh - 60px - var(--prep-tray) - 34px) * 17 / 11))}
+.prep-stage .arena{display:block;width:100%;margin:0;border:0;border-radius:0;box-shadow:0 0 0 3px #0b0705,0 0 0 5px #5d4630,0 0 0 7px #0b0705,0 18px 40px rgba(0,0,0,.6)}
+.prep-zone{position:absolute;pointer-events:none;opacity:0;border-radius:10px;transition:opacity .15s;
+  background:rgba(255,226,160,.09);box-shadow:inset 0 0 0 2px rgba(255,220,140,.55),0 0 18px rgba(255,200,110,.2)}
+.prep-stage.dragging .prep-zone{opacity:1}
 .prep-overlay{position:absolute;inset:0;pointer-events:none}
 .prep-overlay>*{position:absolute;translate:-50% -50%;pointer-events:auto}
-.stage-unit{width:7.5%;aspect-ratio:3/4;padding:0;border:0;border-radius:40%;background:transparent;cursor:grab}
+.stage-unit{width:8.5%;aspect-ratio:4/5;padding:0;border:0;border-radius:40%;background:transparent;cursor:grab}
 .stage-unit.enemy{cursor:help}
 .stage-unit:focus-visible{outline:2px solid #ffe49a;outline-offset:2px}
 .prep-stage.dragging,.prep-stage.dragging *{cursor:grabbing}
-.stage-gear{width:clamp(24px,3%,36px);aspect-ratio:1;padding:3px;border:0;border-radius:0;cursor:pointer;background:#1a120c;
-  box-shadow:0 0 0 2px #0b0705,inset 0 0 0 2px #8a6a3e,inset 0 0 0 4px #0b0705,0 3px 6px rgba(0,0,0,.5)}
-.stage-gear:not(.filled){background:rgba(26,18,12,.75);box-shadow:0 0 0 2px #0b0705,inset 0 0 0 2px #5a4530,inset 0 0 0 4px #0b0705}
-.stage-gear img{width:100%;height:100%}
-.stage-gear:hover{translate:-50% calc(-50% - 2px);box-shadow:0 0 0 2px #0b0705,inset 0 0 0 2px #e6c25a,inset 0 0 0 4px #0b0705,0 0 10px rgba(240,190,90,.5)}
-.stage-points{padding:3px 7px 2px;border:0;border-radius:9px;cursor:pointer;font:400 clamp(12px,1.1vw,15px)/1 'Vault Small',sans-serif;color:#2a1a0c;
-  background:linear-gradient(#ffe49a,#e8a443);box-shadow:0 0 0 2px #2a1a0c,0 0 12px rgba(255,200,90,.7);animation:stage-points 1.4s ease-in-out infinite}
-@keyframes stage-points{50%{box-shadow:0 0 0 2px #2a1a0c,0 0 20px rgba(255,210,110,.95)}}
-.stage-label{position:absolute;top:4%;pointer-events:none;font:400 clamp(18px,2vw,28px)/1 'Vault Small',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f3e2bd;text-shadow:0 2px 0 #120c08,0 0 10px rgba(0,0,0,.6)}
-.stage-label.party{left:4.5%}.stage-label.enemy{right:4.5%;color:#ecb09b}
-/* Tray */
-.prep-tray{justify-self:center;width:min(100%,1320px);min-width:0;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;
-  padding:10px 14px;border-radius:14px;background:linear-gradient(#2c1f14,#1a120c);box-shadow:inset 0 0 0 2px #6b5236,inset 0 0 0 4px #120c08,inset 0 6px 14px rgba(255,220,170,.05),0 10px 26px rgba(0,0,0,.5)}
-.prep-tabs{display:flex;gap:6px}
-.prep-tab{position:relative;display:grid;justify-items:center;gap:4px;width:66px;padding:7px 2px 6px;border:0;border-radius:10px;cursor:pointer;
-  background:rgba(0,0,0,.28);color:var(--t-muted);box-shadow:var(--t-edge);font:400 14px/1 'Vault Small',sans-serif;letter-spacing:.03em}
-.prep-tab img{width:22px;height:22px}
-.prep-tab:hover{color:var(--t-parchment);background:rgba(255,214,150,.07)}
-.prep-tab.current{background:linear-gradient(rgba(232,139,60,.34),rgba(232,139,60,.1));color:#ffe2b0;box-shadow:inset 0 0 0 2px var(--t-brass),0 0 12px rgba(232,139,60,.25)}
-.prep-tab em{position:absolute;top:-7px;right:-5px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;display:grid;place-items:center;font-style:normal;
-  font:14px/1 'Vault Small',sans-serif;color:#2a1a0c;background:linear-gradient(#ffe49a,#e8a443);box-shadow:0 0 10px rgba(255,200,90,.7)}
-.prep-panel{display:flex;align-items:center;gap:12px;min-width:0}
-.prep-chip{flex:none;width:210px;display:flex;align-items:center;gap:8px;padding:5px 10px 5px 5px;border-radius:10px;background:rgba(0,0,0,.3);box-shadow:var(--t-edge),inset 3px 0 0 var(--rarity)}
+#game .stage-reset{position:absolute;left:12px;bottom:12px;z-index:900;display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:14px;
+  background:rgba(20,13,8,.82);box-shadow:inset 0 0 0 1px rgba(217,176,106,.35)}
+#game .stage-reset img{width:16px;height:16px}
+/* The tray */
+.prep-tray{grid-column:1/-1;grid-row:2;justify-self:center;width:min(100%,1500px);min-width:0;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;gap:16px;padding:8px 12px 8px 16px;border-radius:14px;background:linear-gradient(#2e2015,#1a120c);
+  box-shadow:inset 0 0 0 2px #7a5e3c,inset 0 0 0 4px #120c08,inset 0 0 0 5px #3d2c1c,inset 0 8px 16px rgba(255,220,170,.05),0 10px 26px rgba(0,0,0,.55)}
+.prep-tabs{display:flex;gap:8px}
+.prep-tab{position:relative;display:grid;justify-items:center;gap:5px;width:70px;padding:0;border:0;background:transparent;cursor:pointer;
+  color:var(--t-muted);font:400 14px/1 'Vault Small',sans-serif;letter-spacing:.03em}
+.prep-tab-disc{width:56px;height:56px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(60% 60% at 50% 40%,#3b2a1b,#140d08);
+  box-shadow:inset 0 0 0 2px #8a6a42,inset 0 0 0 4px #120c08,inset 0 -6px 10px rgba(0,0,0,.4),0 3px 8px rgba(0,0,0,.45)}
+.prep-tab-disc img{width:28px;height:28px}
+.prep-tab:hover{color:var(--t-parchment)}
+.prep-tab:hover .prep-tab-disc{box-shadow:inset 0 0 0 2px #e6c25a,inset 0 0 0 4px #120c08,0 0 12px rgba(240,190,90,.35)}
+.prep-tab.current{color:#ffe2b0}
+.prep-tab.current .prep-tab-disc{background:radial-gradient(60% 60% at 50% 40%,#9a5a26,#3a200e);box-shadow:inset 0 0 0 2px #ffd98a,inset 0 0 0 4px #120c08,0 0 16px rgba(255,170,80,.5)}
+.prep-tab em{position:absolute;top:-4px;right:2px;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;display:grid;place-items:center;font-style:normal;
+  font:15px/1 'Vault Small',sans-serif;color:#2a1a0c;background:linear-gradient(#ffe49a,#e8a443);box-shadow:0 0 0 2px #2a1a0c,0 0 10px rgba(255,200,90,.7)}
+.prep-panel{height:100%;display:flex;align-items:center;gap:12px;min-width:0;padding-left:16px;box-shadow:-2px 0 0 #120c08,-3px 0 0 #4d3a28}
+.prep-chip{flex:none;display:flex;align-items:center;gap:8px}
 .prep-chip-sprite{width:46px;height:50px;flex:none}
-.prep-chip>span{display:grid;gap:4px;min-width:0;flex:1}
-.prep-chip b{font:400 17px/1 'Vault Small',sans-serif;color:var(--t-parchment);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.prep-chip>span>small{font-size:11px;color:var(--t-muted)}
-.prep-strip{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:7px 3px;scrollbar-width:thin;scrollbar-color:#6b5236 transparent}
-.prep-tile{position:relative;flex:none;width:62px;height:62px;display:grid;place-items:center;padding:5px;border:0;border-radius:8px;cursor:pointer;
+.prep-chip>span{display:grid;gap:4px;min-width:0}
+.prep-chip small{font-size:11px;color:var(--t-muted);white-space:nowrap}
+.prep-chip b{font:400 17px/1 'Vault Small',sans-serif;color:var(--t-parchment);white-space:nowrap}
+.prep-strip{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:6px 3px;scrollbar-width:thin;scrollbar-color:#6b5236 transparent}
+.prep-strip.upgrades,.prep-strip.tactics{overflow:visible}
+.prep-tile{position:relative;flex:none;width:64px;height:64px;display:grid;place-items:center;padding:5px;border:0;border-radius:8px;cursor:pointer;
   background:radial-gradient(80% 70% at 50% 35%,color-mix(in srgb,var(--rarity,#8a6a3e) 22%,#2a1e14),#1b130d);
   box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--rarity,#8a6a3e) 60%,#3d2d1e),inset 0 0 0 4px #150f0a}
 .prep-tile:hover{translate:0 -2px}
@@ -859,62 +908,63 @@ html,body{background:#120c08}
 .prep-tile .prep-owner{position:absolute;left:2px;bottom:2px;width:22px;height:24px;border-radius:4px;background:rgba(0,0,0,.55)}
 .prep-tile.node-tile{border-radius:0;background:#1a120c;box-shadow:0 0 0 2px #0b0705,inset 0 0 0 3px #e8893a,inset 0 0 0 5px #0b0705;animation:node-ready 1.5s ease-in-out infinite}
 .prep-tile.node-tile>img{width:56%;height:56%}
-.prep-upgrade-info{flex:none;display:grid;gap:4px;padding-right:4px}
-.prep-upgrade-info b{font:400 19px/1 'Vault Small',sans-serif;color:#ffe49a}
-.prep-upgrade-info small{font-size:11.5px;color:var(--t-muted)}
-#game .prep-text-button{flex:none;white-space:nowrap}
+.prep-upgrade-info{flex:none;display:grid;gap:3px;padding-right:4px}
+.prep-upgrade-info b{font:400 18px/1 'Vault Small',sans-serif;color:#ffe49a;white-space:nowrap}
+.prep-upgrade-info small{font-size:11.5px;color:var(--t-muted);white-space:nowrap}
+.prep-upgrade-actions{flex:none;display:grid;gap:5px;margin-left:auto}
+#game .prep-upgrade-actions .prep-text-button{min-height:0;padding:5px 10px;font-size:14px;white-space:nowrap}
 #game .prep-text-button img{width:13px;height:13px;display:inline-block;vertical-align:-2px}
-.prep-plan{flex:none;width:230px;display:grid;gap:4px;padding:9px 12px;border:0;border-radius:10px;cursor:pointer;text-align:left;font:inherit;color:var(--t-text);
+.prep-plan{flex:1 1 0;min-width:0;align-self:stretch;display:grid;align-content:center;gap:4px;padding:8px 12px;border:0;border-radius:10px;cursor:pointer;text-align:left;font:inherit;color:var(--t-text);
   background:rgba(255,214,150,.05);box-shadow:var(--t-edge)}
 .prep-plan:hover{background:rgba(255,214,150,.1)}
 .prep-plan.current{background:rgba(232,139,60,.16);box-shadow:inset 0 0 0 2px var(--t-brass),0 0 12px rgba(232,139,60,.2)}
 .prep-plan b{font:400 17px/1 'Vault Small',sans-serif;color:var(--t-parchment)}
-.prep-plan small{font-size:11.5px;line-height:1.3;color:var(--t-muted)}
+.prep-plan small{font-size:11.5px;line-height:1.25;color:var(--t-muted)}
 .prep-empty{margin:0;font-size:13px;color:var(--t-muted)}
-.prep-go{display:flex;align-items:center;gap:8px}
-#game .prep-spread{width:42px;height:42px;padding:0;display:grid;place-items:center}
-#game .prep-spread img{width:20px;height:20px}
-#game .prep-battle{min-width:150px;min-height:54px;font-size:26px;letter-spacing:.06em}
-@media(max-width:900px){
-  .prep-tray{grid-template-columns:minmax(0,1fr);gap:8px}
-  .prep-tabs{justify-content:space-between}.prep-tab{flex:1;width:auto}
-  .prep-go{justify-content:flex-end}
-}
-@media(max-width:600px){
-  #game.prep-page{overflow:auto}
-  .prep-board{height:auto;padding:8px}
-  .prep-stage{width:100%}
-  .prep-tab span{font-size:12px}
-  .prep-panel{flex-direction:column;align-items:stretch;gap:6px}
-  .prep-chip{width:auto}
-  #game .prep-battle{flex:1}
-}
-.stage-gear,.stage-points{z-index:2}
-.stage-unit{z-index:1}
-/* Tray fit: slimmer tabs and chip, tactics share the strip */
-.prep-tab{width:58px;padding:6px 2px 5px;font-size:13px}
-.prep-tab img{width:20px;height:20px}
-.prep-chip{width:176px}
-.prep-strip.tactics .prep-plan{flex:1 1 0;width:auto;min-width:150px}
-#game .stage-reset{position:absolute;left:3.2%;bottom:4%;z-index:2;display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;font-size:14px;
-  background:rgba(20,13,8,.78);box-shadow:inset 0 0 0 1px rgba(217,176,106,.35)}
-#game .stage-reset img{width:16px;height:16px}
-@media(max-width:600px){#game .stage-reset span{display:none}}
-.prep-upgrade-info{max-width:128px}
-.prep-upgrade-info b{font-size:17px}
-#game .prep-battle{min-width:132px}
-/* Hit areas follow the draw order (set inline); badges always sit on top */
-.stage-unit{aspect-ratio:4/5}
-.stage-gear,.stage-points{z-index:500}
-.stage-gear{width:clamp(20px,2.4%,30px)}
-/* Notices clear the tray; mid-width trays drop tab labels; phones use the Gear tab instead of slots on the tiny arena */
+#game .prep-battle{min-width:180px;min-height:68px;font-size:32px;letter-spacing:.08em;border-radius:12px}
 body:has(#game.prep-page) #notices{bottom:auto;top:76px}
-@media(min-width:901px) and (max-width:1180px){
-  .prep-tab{width:46px}.prep-tab span{display:none}.prep-tab img{width:22px;height:22px}
-  .prep-chip{width:150px}
+/* Narrower desktops: slimmer side columns and tabs */
+@media(max-width:1180px) and (min-width:901px){
+  #game.prep-page{--prep-side:190px;--prep-tray:96px}
+  .prep-tab{width:52px}.prep-tab span{display:none}.prep-tab-disc{width:50px;height:50px}
+  .prep-chip>span{display:none}
+  .prep-slot.tactic span{display:none}.prep-slot.tactic{justify-content:center}
+  .prep-plan small{display:none}
+  #game .prep-battle{min-width:130px;font-size:26px}
 }
-@media(max-width:600px){.stage-gear{display:none}}
-.prep-upgrade-actions{flex:none;display:grid;gap:5px}
-#game .prep-upgrade-actions .prep-text-button{min-height:0;padding:5px 10px;font-size:14px}
-.prep-strip.upgrades,.prep-strip.tactics{flex-wrap:wrap;overflow:visible;row-gap:8px}
-@media(min-width:901px) and (max-width:1180px){.prep-chip b{white-space:normal;font-size:15px;line-height:1.05}}
+@media(max-height:820px) and (min-width:901px){
+  #game.prep-page{--prep-tray:96px}
+  .prep-side{gap:6px}.prep-cards{gap:6px}
+  .prep-card{gap:5px;padding:6px 7px}
+  .prep-card-sprite{width:44px;height:48px}
+  .prep-card-text{gap:4px}
+  .prep-slot,.prep-slot.gear{height:34px}.prep-slot.gear{width:34px}
+  .prep-side-head{min-height:34px}.prep-relic{height:40px}
+  .prep-tab-disc{width:50px;height:50px}.prep-tab-disc img{width:25px;height:25px}
+  #game .prep-battle{min-height:60px}
+}
+@media(max-height:680px) and (min-width:901px){
+  #game.prep-page{--prep-tray:90px}
+  .prep-card{gap:4px;padding:5px 7px}
+  .prep-card-sprite{width:38px;height:42px}
+  .prep-card-text>small{display:none}
+  .prep-slot,.prep-slot.gear{height:30px}.prep-slot.gear{width:30px}
+  .prep-relic{height:36px}
+  .prep-tab-disc{width:46px;height:46px}
+}
+/* Phones: arena first, then the party, the enemies and the tray in one column */
+@media(max-width:900px){
+  #game.prep-page{overflow:auto}
+  .prep-board{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:none;padding:8px}
+  .prep-stage{grid-column:1;grid-row:1;width:100%}
+  .prep-side{width:100%;justify-self:stretch}
+  .prep-side.party{grid-row:2}.prep-side.enemy{grid-row:3}
+  .prep-cards{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));overflow:visible}
+  .prep-slot.tactic span{display:none}.prep-slot.tactic{justify-content:center}
+  .prep-tray{grid-row:4;grid-template-columns:minmax(0,1fr);gap:8px}
+  .prep-tabs{justify-content:space-between}.prep-tab{flex:1;width:auto}
+  .prep-panel{flex-direction:column;align-items:stretch;padding-left:0;box-shadow:none}
+  .prep-strip.upgrades,.prep-strip.tactics{flex-wrap:wrap}
+  #game .prep-battle{width:100%}
+  #game .stage-reset span{display:none}
+}
