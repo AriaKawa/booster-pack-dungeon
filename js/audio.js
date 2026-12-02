@@ -95,6 +95,17 @@
   }
 
   const SOUNDS = {
+    // Upgrade tree: a soft tick on hover, a rising chime with sparkle on learning, a dull thud when locked.
+    treeHover: () => tone(1180, 0.03, { end: 1320, vol: 0.05, type: 'sine' }),
+    treeLearn() {
+      arp([523, 659, 784, 1046], 0.05, { vol: 0.12, dur: 0.16, type: 'triangle' });
+      tone(262, 0.22, { type: 'sine', vol: 0.12 });
+      noise(0.18, { filter: 'highpass', freq: 6800, delay: 0.16, vol: 0.12 });
+    },
+    treeLocked() {
+      tone(118, 0.09, { end: 86, vol: 0.14, type: 'square' });
+      noise(0.05, { filter: 'lowpass', freq: 500, vol: 0.18 });
+    },
     click() {
       tone(570, 0.042, { end: 390, vol: 0.12 });
       noise(0.026, { freq: 2700, filter: 'bandpass', vol: 0.14 });
