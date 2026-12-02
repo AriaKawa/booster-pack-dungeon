@@ -532,40 +532,34 @@
       lines+'</svg>'+labels+source+nodes.map(card).join('')+gearSocket(hero.id,'tree-equipment')+'</div>');
   }
 
+  // Relics and tactics are cards with their effect written out, so nothing needs a hover to read.
   function relics() {
-    const nodes=Object.entries(A.RELICS).map(([id,r])=>{
-      const owned=p.relics[id],equipped=p.relic===id;
-      return symbol('relicInspect',r.icon,r.name,r.text+' · '+(equipped?'Equipped':owned?'Collected':'Dropped by bosses and some elites'),
-        'relic-node '+(equipped?'current':owned?'':'locked'),'data-id="'+id+'"');
-    }).join('');
     const active=A.RELICS[p.relic];
-    manageScreen('relics','<div class="relic-workbench">'+
-      symbol('relicInspect',active?.icon||'idol',active?'Equipped · '+active.name:'Empty team relic slot',
-        active?.text||'Choose one collected relic to buff the entire party.','relic-slot'+(active?' current':''),
-        active?'data-id="'+p.relic+'"':'aria-disabled="true"')+
-      '<div class="relic-connector"></div><div class="relic-grid">'+nodes+'</div></div>');
-  }
-  function detailsRelic(id) {
-    const relic=A.RELICS[id];
-    if(!relic) return;
-    const owned=p.relics[id],active=p.relic===id;
-    modal(html(relic.name),'<div class="inspect">'+icon(relic.icon,'relic-modal-art')+'<p>'+html(relic.text)+'</p></div>'+
-      (owned?button('setRelic',active?'Unequip relic':'Equip for the party','primary',
-        'data-id="'+(active?'none':id)+'" '+(!A.canManage(p)?'disabled':'')):'<p>Dropped by bosses and some elites.</p>'));
+    const owned=Object.keys(A.RELICS).filter(id=>p.relics[id]).length;
+    const cards=Object.entries(A.RELICS).map(([id,r])=>{
+      const has=p.relics[id],equipped=p.relic===id;
+      const state=equipped?'Equipped':has?'Collected':'Not found yet';
+      return `<button type="button" class="relic-card ${equipped?'current':has?'':'locked'}" data-act="relicInspect" data-id="${id}">
+        ${icon(r.icon,'relic-card-icon')}<span><b>${html(r.name)}</b><small>${has?html(r.text):'Dropped by bosses and some elites.'}</small><em>${state}</em></span></button>`;
+    }).join('');
+    manageScreen('relics',`<div class="card-board">
+      <header class="card-board-head">${icon(active?.icon||'idol','card-board-icon')}<div><h2>${active?html(active.name):'No relic equipped'}</h2>
+        <p>${active?html(active.text):'Equip a collected relic to buff the whole party.'}</p></div><span class="card-board-count">${owned} / ${Object.keys(A.RELICS).length} found</span></header>
+      <div class="relic-cards">${cards}</div></div>`);
   }
   function modifiers() {
     const id=state.tacticsHero,hero=A.HEROES[id],selected=p.plans[id]||'hold';
-    const plans=[['hold','shield'],['hunt','bow'],['break','blade']].map(([plan,mark])=>
-      symbol('setBoardPlan',mark,A.PLANS[plan].name,A.PLANS[plan].desc,plan===selected?'current':'',
-        'data-id="'+plan+'" '+(!A.canManage(p)?'aria-disabled="true"':''))).join('');
+    const marks={hold:'shield',hunt:'bow',break:'blade'};
+    const plans=Object.entries(A.PLANS).map(([plan,info])=>`<button type="button" class="plan-card ${plan===selected?'current':''}" data-act="setBoardPlan" data-id="${plan}"
+        ${!A.canManage(p)?'aria-disabled="true"':''} aria-pressed="${plan===selected}">${icon(marks[plan],'plan-card-icon')}<span><b>${info.name}</b><small>${info.desc}</small></span></button>`).join('');
     const run=p.run;
     const boons=run?[
-      run.ward?symbol('skillSummary','barrier','Shrine Ward','The party starts each fight with '+run.ward+' extra Shield.'):'',
-      run.trained?symbol('skillSummary','hammer','Camp Training','The party gains '+(run.trained*5)+' attack for the expedition.'):'',
+      run.ward?`<li>${icon('barrier','icon inline-icon')} Shrine ward: every hero starts each fight with ${run.ward} extra Shield.</li>`:'',
+      run.trained?`<li>${icon('hammer','icon inline-icon')} Camp training: every hero has +${run.trained*A.ROOM_EFFECTS.train} attack this expedition.</li>`:'',
     ].join(''):'';
-    manageScreen('modifiers','<div class="modifier-workbench">'+button('hero',sprite(id),'manage-icon manage-portrait',
-      tipAttrs(hero.name,'Choose a combat tactic for this hero.')+' data-id="'+id+'"')+
-      '<div class="modifier-plans">'+plans+'</div>'+(boons?'<div class="modifier-plans run-boons">'+boons+'</div>':'')+'</div>');
+    manageScreen('modifiers',`<div class="card-board">
+      <header class="card-board-head">${sprite(id,false,'card-board-sprite')}<div><h2>${html(hero.name)}</h2><p>Tactics decide who this hero targets and how close it stays.</p></div></header>
+      <div class="plan-cards">${plans}</div>${boons?`<h3 class="card-board-sub">This expedition</h3><ul class="boon-list">${boons}</ul>`:''}</div>`);
   }
   function hideTip() {
     if(tipTarget) tipTarget.removeAttribute('aria-describedby');
@@ -796,6 +790,12 @@
     requestAnimationFrame(replay.draw);
   }
 
+  // Illustrated scenes for room and result screens, cells of assets/ui/scenes.webp (3 x 2).
+  const SCENES={camp:0,shrine:1,cache:2,cleared:3,victory:4,defeat:5};
+  const scene=name=>{
+    const i=SCENES[name];
+    return `<div class="scene" style="background-position:${(i%3)/2*100}% ${Math.floor(i/3)*100}%" aria-hidden="true"></div>`;
+  };
   function supportRoom() {
     const room=p.run.selected, t=room.type;
     const e=A.ROOM_EFFECTS,pct=n=>Math.round(n*100)+'%';
@@ -809,7 +809,7 @@
     };
     const [name,picture,choices]=messages[t];
     set(`${top('Room '+(room.floor+1),'hub',true)}<div class="panel result" data-room="${t}">
-      ${icon(picture,'large-icon')}<h1>${name}</h1>
+      ${scene({camp:'camp',event:'shrine',treasure:'cache'}[t])}<h1>${name}</h1>
       <div class="choice-list">${choices.map(([id,label,detail])=>`<button class="choice" data-act="utility" data-id="${id}"><b>${label}</b><span>${detail}</span></button>`).join('')}</div>
       </div>`,'dungeon-page result-page');
   }
@@ -841,8 +841,8 @@
   }
   function reward() {
     const r=p.run, recent=r.recent,relic=A.RELICS[recent.relic],pending=A.relicPending(p),points=partyPoints();
-    set(`${top('Cleared · '+r.floor+'/8','hub',true)}<div class="panel result${r.report||pending?' detailed':''}">
-      ${icon('cache','large-icon')}<h1>Room cleared</h1><p>${html(recent.description)}</p>
+    set(`${top('Cleared · '+r.floor+'/8','hub',true)}<div class="panel result${r.report||pending?' detailed':''}${pending?' choosing':''}">
+      ${scene('cleared')}<h1>Room cleared</h1><p>${html(recent.description)}</p>
       <div class="row gains">${badge(icon('gold','icon inline-icon')+'+'+recent.gold+' gold','gold')}${badge('+'+recent.xp+' player XP')}${badge('+'+recent.xp+' hero XP each')}${recent.level?badge('Level '+A.level(p),'gold'):''}</div>
       ${recent.packs.length?`<p>${recent.packs.map(id=>A.PACKS[id].name+' pack').join(' · ')} added to your stash.</p>`:''}
       ${relic?'<div class="row gains">'+icon(relic.icon)+badge(html(relic.name),'gold')+button('go','Relics','small','data-to="relics"')+'</div>':''}
@@ -854,7 +854,7 @@
     const r=p.run;
     const found=(r.relicDrops||[]).map(id=>A.RELICS[id]).filter(Boolean);
     set(`${top('Expedition report')}<div class="panel result ${r.won?'victory':'defeat'}${r.report?' detailed':''}">
-      ${icon(r.won?'boss':'elite','large-icon')}
+      ${scene(r.won?'victory':'defeat')}
       <h1>${r.won?'Dungeon cleared':'Party defeated'}</h1>
       <p>${r.won?'Boss packs added to your stash.':'Rewards from cleared rooms are kept.'}</p>
       ${found.length?'<div class="row gains">'+found.map(relic=>badge(icon(relic.icon,'icon inline-icon')+html(relic.name),'gold')).join('')+'</div>':''}
