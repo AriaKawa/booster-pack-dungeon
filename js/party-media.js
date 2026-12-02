@@ -7,7 +7,7 @@
     ui:[4,26,26], hud:[4,26,26], effects:[4,48,48],
   };
   const motionSheets=['Tank','Fighter','Ranger','Mage','Support','Legends','enemies'];
-  const actorRevision='crisp-ink1';
+  const actorRevision='short-walk1';
   const images={},urls=new Map();
   const indices=(names)=>Object.fromEntries(names.split(' ').map((name,i)=>[name,i]));
   const icons=indices('shield blade bow spell cross hammer mail coat mantle ring lantern idol compass chest crown flame');

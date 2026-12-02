@@ -20,7 +20,7 @@
   function gait(speed) { return speed>=.29?'run':'walk'; }
 
   function advance(distance,mode) {
-    if(mode==='walk') return distance/.77;
+    if(mode==='walk') return distance/.60;
     if(mode==='run') return distance/1.02;
     return 0;
   }
