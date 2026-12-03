@@ -4,6 +4,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+from reed_rear_pose import pose as reed_rear_pose
+
 CELL = 64
 COLUMNS = 17
 PHASES = 4
@@ -223,7 +225,9 @@ def build(assets):
                 current = sheet.crop((x, y, x+CELL, y+CELL))
                 offset = register(base, np.array(current))
                 for phase in range(PHASES):
-                    if view >= 3:
+                    if actor == 0 and view >= 3:
+                        cel, tip = reed_rear_pose(current, view, offset, phase)
+                    elif view >= 3:
                         cel, tip = back_bow(current.copy(), view, actor, palette, offset, phase)
                     else:
                         cel, tip = pose(current.copy(), view, shapes[view], palette, offset, phase, bone)

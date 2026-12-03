@@ -144,6 +144,8 @@
       if(pose.cel!=null) context.drawImage(hurtCel(u,pose.cel),x,y,size,size);
       else if(pose.bow!=null && !pose.freeze)
         A.media.bowPose(context,A.vfx.bowRow(u),frame,pose.bow,x,y,size);
+      else if(pose.action && !pose.freeze)
+        A.media.actionPose(context,pose.action.clip,frame,pose.action.phase,x,y,size);
       else A.media.locomote(context,u.look?.id||u.id,u.look?!!u.look.enemy:u.side==='enemy',frame,x,y,size,size);
     };
     // Echoes are tinted copies of their owner; raised dead borrow enemy art, tinted so they read as allies.
@@ -215,22 +217,23 @@
     const keyed=new Map(sample.map(u=>[u.uid,u]));
     const pending=new Map();
     const fx=visibleEffects.map(item=>{
-      const {event,start,launch,windup,age}=item;
+      const {event,start,release,windup,age,clip}=item;
       let launchFrom=null;
-      if(launch && frameAt && age>=launch+windup) {
-        const time=start+windup+launch,tick=Math.floor(time);
+      if(release && frameAt && age>=release+windup) {
+        const time=start+windup+release,tick=Math.floor(time);
         const at=i=>frameAt(i)?.units.find(u=>u.uid===event.from);
         const u=at(tick);
         if(u) {
           const next=at(tick+1)||u,fraction=time-tick;
           const world=position(u,next,at(tick-1),at(tick+2),fraction);
           const frame=A.locomotion.sample(u,next,fraction,event.facing);
-          const tip=A.media.bowTip(A.vfx.bowRow(u),frame),pixel=spriteScale(u)/cell;
+          const tip=clip?A.media.actionTip(clip,frame):A.media.bowTip(A.vfx.bowRow(u),frame);
+          const pixel=spriteScale(u)/cell;
           launchFrom={cx:world.cx+(tip.x-cell/2)*pixel*(frame.mirror?-1:1),
             cy:world.cy+8+(tip.y-ground)*pixel};
         }
       }
-      if(event.type==='hit' && A.vfx.bowRow(actors.get(event.from))!=null && A.vfx.hitAge(item)<0) {
+      if(event.type==='hit' && item.delayedHit && A.vfx.hitAge(item)<0) {
         const entry=pending.get(event.to)||{hp:0,shield:0};
         entry.hp+=event.n||0;
         entry.shield+=event.blocked||0;

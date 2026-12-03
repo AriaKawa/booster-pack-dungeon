@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'talents', 'core', 'movement', 'locomotion', 'battle', 'vfx']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'vfx']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -289,6 +289,35 @@ test('bow shots pull before release, retain their aim and time hits to arrow fli
     assert.notEqual(A.vfx.bowRow(A.HEROES[id]),undefined);
   assert.equal(A.vfx.bowRow({id:'archer',look:{id:'bonebow',enemy:true}}),A.vfx.bowRow({id:'bonebow'}));
   for(const id of ['pike','shell','ratking']) assert.equal(A.vfx.bowRow(A.HEROES[id]),undefined);
+});
+
+test('weapon cels cover twenty heroes and keep contact and projectile timing aligned', () => {
+  const ids=['reed',...Object.keys(A.choreo.clips)];
+  assert.equal(new Set(ids).size,20);
+  for(const id of ids){
+    const unit={id,uid:'p0',role:A.HEROES[id].role,cx:10,cy:10,x:1,y:1};
+    const target={id:'guardian',uid:'e0',role:'Tank',cx:20,cy:10,x:2,y:1};
+    for(const type of id==='reed'?['attack']:Object.keys(A.choreo.clips[id])){
+      assert(type==='attack'||A.HEROES[id].steps.length>0);
+      const ready=new Map();
+      const events=[{type,from:unit.uid,to:target.uid,facing:0},
+        {type:'hit',kind:type==='attack'?'strike':'skill',from:unit.uid,to:target.uid,n:10}];
+      const [action,hit]=A.vfx.effectsAt({units:[unit,target],events},4,ready);
+      assert(action.release>0 && hit.delayedHit && hit.impact>=action.release);
+      assert(A.vfx.aimDuration(events[0],unit)>action.release);
+      const pose=age=>A.vfx.pose(unit,[{...action,to:target,age}],false);
+      if(id==='reed'){
+        assert.equal(pose(action.release).bow,3);
+      } else {
+        assert.deepEqual([.1,action.release*.56,action.release,action.release+1.2]
+          .map(time=>pose(time).action?.phase),[0,1,2,3],id+' '+type);
+        assert.equal(pose(action.release+2.6).action,null);
+      }
+    }
+  }
+  assert.equal(A.vfx.actionClip({id:'pike'},'attack').style,'bolt');
+  assert.equal(A.vfx.actionClip({id:'flint'},'attack').style,'contact');
+  assert.equal(A.vfx.actionClip({id:'cinder'},'attack').style,'arc');
 });
 
 test('hit reactions follow impact timing and keep fallback motion short', () => {

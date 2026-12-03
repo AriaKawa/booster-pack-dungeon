@@ -18,13 +18,15 @@
 
   let animationLoad=null, animationsReady=false, bowTips=null;
   const bowColumns=17, bowRows=45;
-  function readBowTips() {
+  const actionTips={};
+  const gaitColumn=motion=>Math.min(A.choreo.gaits-1,Math.ceil(Math.min(16,motion.column)/2));
+  function readGripSheet(image,columns,rows) {
     const canvas=document.createElement('canvas');
-    canvas.width=bowColumns;canvas.height=bowRows;
+    canvas.width=columns;canvas.height=rows;
     const context=canvas.getContext('2d');
-    const top=bowRows*A.locomotion.cell;
-    context.drawImage(images.bowMotion,0,top,bowColumns,bowRows,0,0,bowColumns,bowRows);
-    return context.getImageData(0,0,bowColumns,bowRows).data;
+    const top=rows*A.locomotion.cell;
+    context.drawImage(image,0,top,columns,rows,0,0,columns,rows);
+    return context.getImageData(0,0,columns,rows).data;
   }
   const loadSheet=([name,file])=>new Promise((resolve,reject)=>{
     const image=new Image();
@@ -44,10 +46,14 @@
     loadAnimations() {
       if(!animationLoad) {
         const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+actorRevision]);
-        requests.push(['bowMotion','bow-motion.webp?v=rear-draw2']);
+        const actionSheets=Object.entries(A.choreo.sheets);
+        for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v=actions1']);
+        requests.push(['bowMotion','bow-motion.webp?v=reed-form5']);
         requests.push(['floor','floor.webp?v=floor1'],['pillar','prop-pillar.png?v=floor1'],['rubble','prop-rubble.png?v=floor1'],['fissure','prop-fissure.png?v=floor1']);
         animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{
-          bowTips=readBowTips();
+          bowTips=readGripSheet(images.bowMotion,bowColumns,bowRows);
+          for(const [name,sheet] of actionSheets)
+            actionTips[name]=readGripSheet(images[name+'Action'],A.choreo.gaits,sheet.rows);
           animationsReady=true;
         }).catch(error=>{
           animationLoad=null;
@@ -76,6 +82,16 @@
       const [name,index]=spot;
       const cell=A.locomotion.cell;
       context.drawImage(images[name+'Motion'],motion.column*cell,(index*5+motion.view)*cell,cell,cell,x,y,width,height);
+    },
+    actionPose(context,clip,motion,phase,x,y,size) {
+      const cell=A.locomotion.cell, gaits=A.choreo.gaits;
+      context.drawImage(images[clip.sheet+'Action'],(phase*gaits+gaitColumn(motion))*cell,
+        (clip.row*5+motion.view)*cell,cell,cell,x,y,size,size);
+    },
+    actionTip(clip,motion) {
+      const i=((clip.row*5+motion.view)*A.choreo.gaits+gaitColumn(motion))*4;
+      const tip=actionTips[clip.sheet];
+      return {x:tip[i],y:tip[i+1]};
     },
     bowPose(context, row, motion, phase, x, y, size) {
       const cell=A.locomotion.cell;

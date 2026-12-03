@@ -1002,21 +1002,21 @@
     function hud() {
       if(replay.tick-(replay.statsTick??-99)>=3){replay.statsTick=replay.tick;replay.refreshStats();}
     }
-    const bowReady=new Map();
+    const actionReady=new Map();
     const frameAt=tick=>frames[tick];
     function notifications(start,end) {
-      for(let i=start;i<=end;i++) for(const item of A.vfx.effectsAt(frames[i],i,bowReady)) {
-        const {event:e,impact,windup,launch}=item;
+      for(let i=start;i<=end;i++) for(const item of A.vfx.effectsAt(frames[i],i,actionReady)) {
+        const {event:e,impact,windup,launch,clip,release}=item;
         const units=frames[i].units,u=units.find(v=>v.uid===e.from),v=units.find(a=>a.uid===e.to);
         replay.effects.push(item);
-        const at=i+(launch?windup+launch:impact);
+        const at=i+(release?windup+release:impact);
         const sound=name=>replay.audio.push({name,at});
         if(e.type==='skill') {
           const role=u?.role;
-          sound(launch?'bowRelease':role==='Mage'?'fireCast':role==='Ranger'?'strike':role==='Support'?'power':'strike');
+          sound(clip?.voice||(launch?'bowRelease':role==='Mage'?'fireCast':role==='Ranger'?'strike':role==='Support'?'power':'strike'));
           replay.log.unshift(lookup(u)?.name+' · '+e.name);
         } else if(e.type==='attack') {
-          sound(launch?'bowRelease':u?.side==='enemy'?'enemyStrike':u?.role==='Mage'?'fireCast':'strike');
+          sound(clip?.voice||(launch?'bowRelease':u?.side==='enemy'?'enemyStrike':u?.role==='Mage'?'fireCast':'strike'));
         } else if(e.type==='hit') {
           if(e.blocked) sound('blocked');
           if(e.n) sound(['poison','burn','bleed'].includes(e.kind)?'poison':e.kind==='thorns'?'thorns':v?.side==='party'?'hurt':e.n>=55?'bighit':'hit');
@@ -1043,7 +1043,7 @@
         cues.add(item.name);
         return false;
       });
-      const order=['phase','death','heal','bighit','hurt','hit','blocked','summon','block','poison','thorns','fireCast','power','bowRelease','strike','enemyStrike','debuff','buff'];
+      const order=['phase','death','heal','bighit','hurt','hit','blocked','summon','block','poison','thorns','fireCast','power','bowRelease','crossbow','strike','enemyStrike','debuff','buff'];
       order.filter(name=>cues.has(name)).slice(0,3).forEach(cue);
     }
     function end() {

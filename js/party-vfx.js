@@ -21,9 +21,14 @@
   // Atlas row order also matches the bow compiler. Crossbows and the Rat King's scepter have no bow draw.
   const bowRows=new Map(['reed','kite','mink','catkin','osprey','glass','winter','sundial','bonebow'].map((id,row)=>[id,row]));
   const bowRow=unit=>bowRows.get(unit?.look?.id||unit?.id);
+  const actionClip=(unit,type)=>A.choreo?.clips[unit?.id]?.[type];
+  const actionPhase=(age,release)=>age<0||age>=release+2.45?null:
+    age>=release+1.12?3:age>=release?2:age>=release*.43?1:0;
   const launchDelay=(from,skill)=>bowRow(from)==null?0:skill?4.35:3.9;
   const bowPhase=(age,release)=>age<0||age>=release+1.6?null:age>=release?3:age<.75?0:age<1.85?1:2;
   function reachTime(from,skill) {
+    const clip=actionClip(from,skill?'skill':'attack');
+    if(clip) return clip.arrival;
     const draw=launchDelay(from,skill);
     if(draw) return draw+(skill?3.25:2.95);
     if(mode(from)==='melee') return skill?2.2:1.8;
@@ -33,26 +38,31 @@
   const hitAge=item=>item.age-(item.impact??impactDelay(item.event,item.from));
   // A skill can be followed by a basic attack before its string has finished settling.
   // Queue the second visual windup locally and keep its hit and sound on the same clock.
-  function effectsAt(frame,start,bowReady) {
+  function effectsAt(frame,start,actionReady) {
     const units=new Map(frame.units.map(u=>[u.uid,u]));
     const volleys=new Map();
     return frame.events.map(event=>{
       const from=units.get(event.from),to=units.get(event.to);
       const shot=event.type==='attack'||event.type==='skill', skill=event.type==='skill';
-      const launch=shot&&event.facing!=null?launchDelay(from,skill):0;
-      let windup=0,impact=0;
-      if(launch) {
-        windup=Math.max(0,(bowReady.get(event.from)??start)-start);
-        bowReady.set(event.from,start+windup+launch+1.3);
+      const clip=shot?actionClip(from,event.type):null;
+      const launch=shot&&!clip&&event.facing!=null?launchDelay(from,skill):0;
+      const release=clip?.release||launch;
+      let windup=0,impact=0,delayedHit=false;
+      if(release) {
+        windup=Math.max(0,(actionReady.get(event.from)??start)-start);
+        actionReady.set(event.from,start+windup+release+1.3);
         volleys.set(event.from,windup+reachTime(from,skill));
-      } else if(event.type==='hit'||event.type==='death') {
-        impact=volleyImpact(event,volleys)??impactDelay(event,from);
+      } else if(['hit','death','heal','block'].includes(event.type)) {
+        const arrival=volleyImpact(event,volleys);
+        delayedHit=arrival!=null;
+        impact=arrival??impactDelay(event,from);
       }
       const hitVector=event.type==='hit'&&from&&to?[to.x-from.x,to.y-from.y]:null;
-      return {event,start,impact,hitVector,windup,launch};
+      return {event,start,impact,hitVector,windup,launch,clip,release,delayedHit};
     });
   }
-  const volleyImpact=(event,volleys)=>['strike','skill'].includes(event.kind)?volleys.get(event.from):undefined;
+  const volleyImpact=(event,volleys)=>['strike','skill'].includes(event.kind)||
+    ['heal','block'].includes(event.type)?volleys.get(event.from):undefined;
 
   function hurtPose(result,unit,item,reduced,animate) {
     const moment=hitAge(item);
@@ -136,9 +146,11 @@
     d.lineTo(-2,-1.6);d.lineTo(-2,1.6);d.fill();
     d.restore();
   }
-  function attack(d,e,age,from,to,reduced,draw,launchFrom) {
+  function attack(d,item,age,reduced) {
+    const {event:e,from,to,launch:draw,launchFrom,clip,release}=item;
     if(!from || !to)return;
-    const p=getProfile(from),skill=e.type==='skill',name=skill?p.skill:p.basic;
+    const p=getProfile(from),skill=e.type==='skill';
+    const name=skill?p.skill:clip?.effect||p.basic;
     const color=colors[name]||p.color;
     const self=skill&&p.self;
     const near=p.style==='melee',reach=reachTime(from,skill);
@@ -146,38 +158,39 @@
     const at=n=>(n+.5)*unit;
     const fixed=!self&&!near&&e.origin&&e.aim;
     let ax=fixed?at(e.origin[0]):from.cx,ay=(fixed?at(e.origin[1]):from.cy)-7;
-    if(draw) {
+    if(release && !self) {
       const muzzle=launchFrom||from;
-      const heading=e.facing*Math.PI/4;
+      const heading=(e.facing??from.heading??0)*Math.PI/4;
       ax=launchFrom?muzzle.cx:muzzle.cx+Math.cos(heading)*10;
       ay=launchFrom?muzzle.cy:muzzle.cy-8+Math.sin(heading)*5;
     }
-    const bx=self?ax:fixed&&!draw?at(e.aim[0]):to.cx,by=self?ay:(fixed&&!draw?at(e.aim[1]):to.cy)-7;
+    const bx=self?ax:fixed&&!release?at(e.aim[0]):to.cx,by=self?ay:(fixed&&!release?at(e.aim[1]):to.cy)-7;
     const a=Math.atan2(by-ay,bx-ax)+(near?p.angle:0);
-    const launch=draw||.4;
+    const launch=release||.4;
     const travel=limit((age-launch)/(reach-launch));
     const lift=(t)=>p.style==='arc'?Math.sin(t*Math.PI)*(skill?8:4.5):0;
     const ix=lerp(ax,bx,travel),iy=lerp(ay,by,travel)-lift(travel);
     const power=skill?1.04+p.rare*.08:1;
     const wave=skill&&p.group;
-    if(!draw&&age<2) {
+    if(!release&&age<2) {
       const glow=(1-age/2);
       const type=self?name:skill?'rune':name;
       stamp(d,type,ax,ay,(10+age*6)*power,(9+age*5)*power,(skill?.62:.34)*glow,p.angle);
       ring(d,ax,from.cy+6,6+age*5,p.color,glow*.62,p.angle,skill?13:9,1);
     }
     if(self) {
-      if(age>=1 && age<7) {
-        const progress=limit((age-1)/6),size=(23+progress*20)*power;
+      const start=release||1;
+      if(age>=start && age<start+6) {
+        const progress=limit((age-start)/6),size=(23+progress*20)*power;
         stamp(d,name,ax,ay-1,size,size*.76,(1-progress)*.8,p.angle);
         ring(d,ax,from.cy,8+progress*27,p.color,(1-progress)*.7,p.angle+progress,18,1);
         if(!reduced) sparks(d,ax,ay,24,p.color,progress,8,.8);
       }
       return;
     }
-    if(draw && age>=launch && travel<1) {
+    if((draw||clip?.style==='bolt') && age>=launch && travel<1) {
       flyingArrow(d,ix,iy,a,skill?color:'#dbc897',power,reduced);
-    } else if(!draw && age>=.55 && travel<1) {
+    } else if(!draw && clip?.style!=='contact' && age>=Math.max(.55,launch) && travel<1) {
       const size=(near?23:13)*power;
       if(p.style==='arrow' || !near) {
         const previous=Math.max(0,travel-.23);
@@ -188,6 +201,11 @@
         d.restore();
       }
       stamp(d,name,ix,iy,size*(p.style==='arrow'?1.48:1),size,.96,a);
+    }
+    if(clip?.style==='contact' && age>=launch && age<launch+1.4) {
+      const fade=1-(age-launch)/1.4;
+      if(name==='slash') stamp(d,'slash',lerp(ax,bx,.42),lerp(ay,by,.42),21,14,.65*fade,a);
+      else ring(d,ax,ay+2,4+5*(1-fade),color,fade*.65,a,9,1);
     }
     const after=age-reach;
     if(after>=0 && after<5.4) {
@@ -207,7 +225,7 @@
     const {event:e,age}=item,to=item.to||item.from;
     if(!to)return;
     const x=to.cx;let y=to.cy-7;
-    const time=['hit','death'].includes(e.type)?hitAge(item):age;
+    const time=age-(item.impact||0);
     if(time<0)return;
     const kind={
       hit:e.blocked&&!e.n?'guard':['poison','burn','bleed','hazard','thorns'].includes(e.kind)?({burn:'fire',poison:'poison',bleed:'burst',hazard:'fire',thorns:'guard'})[e.kind]:'impact',
@@ -241,24 +259,30 @@
   A.vfx={
     active(record) {
       const length=life[record.event.type]||0;
-      return record.age<(record.launch?12+(record.windup||0):Math.max(length,record.impact?record.impact+10:0));
+      return record.age<(record.release?13+(record.windup||0):Math.max(length,record.impact?record.impact+10:0));
     },
-    profile:getProfile, impactDelay, hitAge, bowRow, bowPhase, effectsAt,
+    profile:getProfile, impactDelay, hitAge, bowRow, bowPhase, actionClip, actionPhase, effectsAt,
     aimDuration:(e,from)=> {
       if(e.type!=='skill'&&e.type!=='attack') return 0;
+      const clip=actionClip(from,e.type);
+      if(clip) return clip.release+2.5;
       const release=launchDelay(from,e.type==='skill');
       return release?release+1.45:e.type==='skill'?3.4:2.65;
     },
     pose(unit,fx,reduced,animate=false) {
-      const result={x:0,y:0,red:0,cel:null,bow:null,freeze:false,lean:0,hurtX:0,hurtY:0,hurtPriority:-Infinity};
+      const result={x:0,y:0,red:0,cel:null,bow:null,action:null,freeze:false,lean:0,hurtX:0,hurtY:0,hurtPriority:-Infinity};
       for(const item of fx){
         const e=item.event,a=item.age-(item.windup||0);
-        const attacking=e.from===unit.uid && item.to && item.to!==unit && (e.type==='attack'||e.type==='skill') && a>=0;
-        if(attacking && item.launch) {
+        const acting=e.from===unit.uid && item.to && (e.type==='attack'||e.type==='skill') && a>=0;
+        if(acting && item.clip) {
+          const phase=actionPhase(a,item.release);
+          if(phase!=null) result.action={clip:item.clip,phase};
+        }
+        if(acting && item.to!==unit && item.launch) {
           const phase=bowPhase(a,item.launch);
           if(phase!=null) result.bow=phase;
         }
-        if(attacking && !item.launch && a<3.4) {
+        if(acting && item.to!==unit && !item.release && a<3.4) {
           const target=item.to;
           const dx=e.aim&&e.origin?e.aim[0]-e.origin[0]:target.cx-unit.cx;
           const dy=e.aim&&e.origin?e.aim[1]-e.origin[1]:target.cy-unit.cy;
@@ -275,7 +299,7 @@
       // Newest number on a unit sits lowest; older ones stack above it and the oldest drop out first.
       const rows=new Map(),slots=new Map();
       for(let i=records.length-1;i>=0;i--) {
-        const item=records[i],e=item.event,age=e.type==='hit'?hitAge(item):item.age;
+        const item=records[i],e=item.event,age=item.age-(item.impact||0);
         if(!(e.n||e.blocked) || !['hit','heal','block'].includes(e.type) || age<0 || age>=10) continue;
         const slot=rows.get(e.to)||0;
         rows.set(e.to,slot+1);slots.set(records[i],slot);
@@ -284,7 +308,7 @@
         const e=item.event,a=item.age;
         if(e.type==='attack'||e.type==='skill') {
           const age=a-(item.windup||0);
-          if(age>=0) attack(d,e,age,item.from,item.to,reduced,item.launch||0,item.launchFrom);
+          if(age>=0) attack(d,item,age,reduced);
           continue;
         }
         pointEffect(d,item,reduced,slots.get(item)||0);
