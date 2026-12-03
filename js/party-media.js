@@ -44,7 +44,7 @@
     loadAnimations() {
       if(!animationLoad) {
         const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+actorRevision]);
-        requests.push(['bowMotion','bow-motion.webp?v=draw1']);
+        requests.push(['bowMotion','bow-motion.webp?v=rear-draw2']);
         requests.push(['floor','floor.webp?v=floor1'],['pillar','prop-pillar.png?v=floor1'],['rubble','prop-rubble.png?v=floor1'],['fissure','prop-fissure.png?v=floor1']);
         animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{
           bowTips=readBowTips();

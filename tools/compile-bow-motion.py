@@ -12,12 +12,9 @@ STRING = "#e1dcc3"
 
 # Each view locates the old bow's inner edge (upper, grip, lower) and the raised grip.
 # Place left-hand compositions on a right-facing working cel before painting them.
-REED = ((36, 35, 35, 30), (36, 35, 35, 32), (37, 38, 36, 35),
-        (41, 40, 37, 34), (37, 36, 38, 30))
-STANDARD = ((42, 37, 36, 32), (43, 38, 36, 34), (43, 42, 41, 35),
-            (42, 42, 40, 34), (45, 43, 40, 31))
-BONE = ((44, 43, 36, 29), (45, 46, 38, 29), (43, 45, 38, 33),
-        (45, 42, 38, 30), (44, 42, 40, 28))
+REED = ((36, 35, 35, 30), (36, 35, 35, 32), (37, 38, 36, 35))
+STANDARD = ((42, 37, 36, 32), (43, 38, 36, 34), (43, 42, 41, 35))
+BONE = ((44, 43, 36, 29), (45, 46, 38, 29), (43, 45, 38, 33))
 # Rows match party-vfx.js. Costume colors are rear sleeve, lit sleeve, glove, knuckles, wood, bright limb.
 ARCHERS = (
     (0, REED, ("#544b31", "#847846", "#a66d49", "#e4b384", "#925e36", "#db9e55")),
@@ -29,6 +26,30 @@ ARCHERS = (
     (8, STANDARD, ("#725651", "#a98a82", "#ab8278", "#e9c5b4", "#976e5c", "#e2bca1")),
     (9, STANDARD, ("#634231", "#9b6b36", "#b48758", "#edd082", "#9c6637", "#f1bc60")),
     (2, BONE, ("#633d44", "#93545a", "#ab9685", "#e3d5bf", "#92735f", "#debf97")),
+)
+
+
+# Back views have different cape and quiver silhouettes. Each entry is a pair of
+# (inner edge of the resting bow, raised grip) for north and north-east.
+BACK_BOWS = (
+    ((((43, 21), (40, 29), (38, 39), (40, 46)), (44, 28)),
+     (((43, 18), (40, 27), (38, 38), (41, 46)), (44, 27))),
+    ((((46, 23), (44, 29), (44, 37), (47, 45)), (47, 30)),
+     (((45, 22), (43, 28), (41, 37), (44, 44)), (47, 28))),
+    ((((47, 22), (45, 29), (44, 40), (46, 47)), (48, 29)),
+     (((46, 20), (44, 28), (43, 40), (46, 47)), (48, 27))),
+    ((((47, 22), (45, 30), (44, 40), (47, 46)), (48, 29)),
+     (((46, 19), (43, 27), (42, 40), (45, 46)), (48, 27))),
+    ((((47, 22), (45, 30), (43, 40), (46, 46)), (48, 29)),
+     (((45, 16), (43, 25), (43, 38), (46, 46)), (48, 26))),
+    ((((46, 22), (44, 28), (43, 41), (45, 47)), (47, 29)),
+     (((45, 14), (43, 24), (42, 39), (46, 47)), (48, 25))),
+    ((((48, 23), (45, 30), (44, 41), (46, 47)), (48, 30)),
+     (((47, 20), (44, 27), (43, 40), (46, 47)), (48, 27))),
+    ((((46, 23), (43, 29), (43, 40), (45, 47)), (47, 30)),
+     (((45, 18), (43, 25), (42, 38), (45, 45)), (48, 26))),
+    ((((43, 8), (41, 18), (41, 25), (43, 36), (46, 43)), (47, 25)),
+     (((43, 7), (41, 18), (41, 25), (44, 35), (47, 43)), (48, 24))),
 )
 
 
@@ -52,9 +73,78 @@ def draw_arm(brush, shoulder, elbow, hand, dark, light, glove, knuckle):
     brush.line((x-1, y-1, x, y-1), fill=knuckle)
 
 
+def back_bow(frame, view, actor, palette, offset, phase):
+    """Draw the shot in depth with the bow held beside and ahead of the shoulder."""
+    bone = actor == len(ARCHERS)-1
+    reflected = view == 3 and not bone
+    if reflected:
+        frame = frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    dx, dy = offset
+    if reflected:
+        dx = -dx
+    sleeve, lit, leather, hand, wood, highlight = palette
+    edge, (grip_x, grip_y) = BACK_BOWS[actor][view-3]
+    brush = ImageDraw.Draw(frame)
+    mask = [(x+dx, y+dy) for x, y in edge]
+    mask.extend(((63, mask[-1][1]), (63, mask[0][1])))
+    brush.polygon(mask, fill=(0, 0, 0, 0))
+
+    diagonal = view == 4
+    x = grip_x+dx+(0, 1, 1, 0)[phase]
+    y = grip_y+dy+(2, 0, 0, 1)[phase]
+    tension = (0, 1, 2, 0)[phase]
+    # Keep the longbow nearly upright from behind. The limbs flex toward the nock.
+    flex = tension if diagonal else tension//2
+    cant = 2 if diagonal else 0
+    top = (x-4+cant-flex, y-13+(tension//2))
+    bottom = (x-3-cant-flex, y+12-(tension//2))
+    curve = (top, (top[0]+2, top[1]+3), (x, y-5), (x+1, y),
+             (x, y+5), (bottom[0]+2, bottom[1]-3), bottom)
+    pull = (2, 5, 8, 2)[phase]
+    pass_x = x-2
+    nock = (pass_x-(pull if diagonal else 0), y+pull)
+    nose = (min(61, nock[0]+12) if diagonal else nock[0], nock[1]-13)
+    string = (top, bottom) if phase == 3 else (top, nock, bottom)
+
+    # The archer's bow arm stays attached while the other hand draws back toward the body.
+    shoulder = (grip_x-10+dx, grip_y+4+dy)
+    elbow = (x-5, y+5)
+    grip = (x-1, y)
+    brush.line((shoulder, elbow, grip), fill=INK, width=5)
+    brush.line((shoulder, elbow, grip), fill=sleeve, width=3)
+    brush.line((elbow, grip), fill=lit, width=2)
+    if phase != 3:
+        wrist = (nock[0]-3, nock[1]+2)
+        brush.line((shoulder, wrist, nock), fill=INK, width=4)
+        brush.line((wrist, nock), fill=sleeve, width=3)
+        brush.rectangle((nock[0]-1, nock[1]-1, nock[0]+1, nock[1]+1), fill=leather)
+
+    brush.line(string, fill="#b9ae98")
+    brush.line(curve, fill=INK, width=3)
+    brush.line(curve, fill=wood, width=2)
+    brush.line(curve[1:3], fill=highlight)
+    brush.line(curve[4:6], fill=highlight)
+    brush.line(((x-2, y-1), (x-2, y+1)), fill=leather, width=2)
+    brush.point((x-2, y-1), fill=hand)
+
+    if phase != 3:
+        ax, ay = nose
+        brush.line((nock, nose), fill=INK, width=2)
+        brush.line((nock, nose), fill="#d5b584")
+        if diagonal:
+            brush.polygon(((ax, ay), (ax-1, ay+3), (ax-3, ay+1)), fill="#fff0cc")
+        else:
+            brush.polygon(((ax, ay), (ax-1, ay+2), (ax+1, ay+2)), fill="#fff0cc")
+        brush.point(nock, fill=hand)
+
+    if reflected:
+        return frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (CELL-1-nose[0], nose[1])
+    return frame, nose
+
+
 def pose(frame, view, shape, palette, offset, phase, bone):
     # Coordinates below are reflected for weapons carried on the other side of the figure.
-    reflected = view in (1, 2) if bone else view == 3
+    reflected = bone and view in (1, 2)
     if reflected:
         frame = frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     dx, dy = offset
@@ -63,7 +153,7 @@ def pose(frame, view, shape, palette, offset, phase, bone):
     sleeve, lit, leather, hand, wood, tip = palette
     upper, middle, lower, grip_y = shape
     cut_top = (7 if bone else 21 if shape in REED else 15)+dy
-    top_edge = upper-7 if bone and view in (0, 3, 4) else upper
+    top_edge = upper-7 if bone and view == 0 else upper
     cut_end = min(48, grip_y+16+dy)
     brush = ImageDraw.Draw(frame)
     # Erase just the old stave and string, tapering the mask toward the lower limb.
@@ -73,7 +163,7 @@ def pose(frame, view, shape, palette, offset, phase, bone):
 
     x = max(43, middle+6)+dx+(0, 2, 3, 3)[phase]
     y = grip_y+dy
-    foreshortened = view in (2, 3)
+    foreshortened = view == 2
     brace = (5, 7, 9, 5)[phase] if not foreshortened else (4, 6, 7, 4)[phase]
     height = 15 if bone else 13
     top = (x-brace+1, y-height)
@@ -81,7 +171,7 @@ def pose(frame, view, shape, palette, offset, phase, bone):
     # The low side of the grip is on the same side of the stave as the body.
     rear = (x-(7, 13, 17, 15)[phase], y+(2, 0, 0, 1)[phase])
     if foreshortened:
-        rear = (rear[0]+2, rear[1]+(-3 if view == 2 else 3))
+        rear = (rear[0]+2, rear[1]-3)
     grip = (x-2, y)
     # Two independently posed arms. The string hand stays attached to the nock while pulling.
     draw_arm(brush, (31+dx, y+5), (rear[0]-5, y+4), rear, sleeve, lit, leather, hand)
@@ -99,7 +189,7 @@ def pose(frame, view, shape, palette, offset, phase, bone):
     brush.point(top, fill=tip)
     brush.point(bottom, fill=tip)
 
-    tip_dx, tip_dy = ((5, 0), (5, 3), (1, 6), (1, -6), (5, -3))[view]
+    tip_dx, tip_dy = ((5, 0), (5, 3), (1, 6))[view]
     arrow_tip = (min(60, x+tip_dx), y+tip_dy)
     if phase != 3:
         # A small fletching cluster and steel head make the nocked shaft read at arena scale.
@@ -124,7 +214,7 @@ def build(assets):
     for actor, (index, shapes, palette) in enumerate(ARCHERS):
         bone = actor == len(ARCHERS)-1
         sheet = bonebow if bone else rangers
-        for view, shape in enumerate(shapes):
+        for view in range(5):
             y = (index*5+view)*CELL
             row = (actor*5+view)*CELL
             base = np.array(sheet.crop((0, y, CELL, y+CELL)))
@@ -133,7 +223,10 @@ def build(assets):
                 current = sheet.crop((x, y, x+CELL, y+CELL))
                 offset = register(base, np.array(current))
                 for phase in range(PHASES):
-                    cel, tip = pose(current.copy(), view, shape, palette, offset, phase, bone)
+                    if view >= 3:
+                        cel, tip = back_bow(current.copy(), view, actor, palette, offset, phase)
+                    else:
+                        cel, tip = pose(current.copy(), view, shapes[view], palette, offset, phase, bone)
                     output.paste(cel, ((phase*COLUMNS+column)*CELL, row))
                     if phase == 2:
                         # A compact table below the atlas records the drawn arrowhead for each gait.
