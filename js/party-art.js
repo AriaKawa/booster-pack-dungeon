@@ -136,11 +136,14 @@
     if(phase<.37 || phase>1.16) return 0;
     return phase<.59 || phase>.92?17:18;
   }
+  const spriteScale=u=>(u.size||(u.boss?48:u.look?(u.look.enemy?33:28):u.echo?31:39))*UNIT;
   function unitSprite(d,u,pose,dy=0,fade=1) {
-    const scale=(u.size||(u.boss?48:u.look?(u.look.enemy?33:28):u.echo?31:39))*UNIT;
+    const scale=spriteScale(u);
     const frame=pose.freeze?{...u.frame,column:0}:u.frame;
     const draw=(context,x,y,size)=>{
       if(pose.cel!=null) context.drawImage(hurtCel(u,pose.cel),x,y,size,size);
+      else if(pose.bow!=null && !pose.freeze)
+        A.media.bowPose(context,A.vfx.bowRow(u),frame,pose.bow,x,y,size);
       else A.media.locomote(context,u.look?.id||u.id,u.look?!!u.look.enemy:u.side==='enemy',frame,x,y,size,size);
     };
     // Echoes are tinted copies of their owner; raised dead borrow enemy art, tinted so they read as allies.
@@ -179,8 +182,13 @@
     return .5*(2*a+(b-before)*f+(2*before-5*a+4*b-after)*t2+(3*a-before-3*b+after)*t3);
   }
   const hop=(p,q)=>!p||!q||Math.hypot(p.x-q.x,p.y-q.y)>.6;
+  function position(u,dest,before,after,fraction) {
+    if(dest===u||hop(before,u)||hop(u,dest)||hop(dest,after)) before=after=null;
+    return {cx:centre(glide(u.x,dest.x,before?.x,after?.x,fraction)),
+      cy:centre(glide(u.y,dest.y,before?.y,after?.y,fraction))};
+  }
   A.drawArena=(canvas,board,now,next,fraction,effects,{
-    prepare=false,selected=null,freshHeroes=null,prevFrame=null,afterFrame=null,ownedHeroes=null,idleTick=null,
+    prepare=false,selected=null,freshHeroes=null,prevFrame=null,afterFrame=null,ownedHeroes=null,idleTick=null,frameAt=null,
   }={})=>{
     const d=canvas.getContext('2d');
     SCALE=fit(canvas);
@@ -188,29 +196,55 @@
     d.imageSmoothingEnabled=true;
     d.imageSmoothingQuality='high';
     d.drawImage(background(board,prepare,Math.round(SCALE*100)/100),0,0,WIDTH,HEIGHT);
-    const aiming=new Map();
-    for(const {event,age} of effects) {
-      if(event.facing!=null && age<A.vfx.aimDuration(event)) aiming.set(event.from,event.facing);
+    const aiming=new Map(),actors=new Map(now.units.map(u=>[u.uid,u]));
+    const visibleEffects=effects.filter(A.vfx.active);
+    for(const {event,age,windup=0} of visibleEffects) {
+      if(event.facing!=null && age>=windup && age-windup<A.vfx.aimDuration(event,actors.get(event.from)))
+        aiming.set(event.from,event.facing);
     }
 
     const lookup=frame=>frame?new Map(frame.units.map(v=>[v.uid,v])):null;
     const nextUnits=lookup(next),beforeUnits=lookup(prevFrame),afterUnits=lookup(afterFrame);
     const sample=now.units.map(u=>{
       const dest=(u.hp>0&&nextUnits?.get(u.uid))||u;
-      let before=beforeUnits?.get(u.uid),after=afterUnits?.get(u.uid);
-      if(dest===u||hop(before,u)||hop(u,dest)||hop(dest,after)) before=after=null;
-      const cx=centre(glide(u.x,dest.x,before?.x,after?.x,fraction)), cy=centre(glide(u.y,dest.y,before?.y,after?.y,fraction));
+      const world=position(u,dest,beforeUnits?.get(u.uid),afterUnits?.get(u.uid),fraction);
       const frame=A.locomotion.sample(u,dest,fraction,aiming.get(u.uid));
       if(frame.column===0 && !aiming.has(u.uid)) frame.column=idleColumn(u,idleTick);
-      return {...u,cx,cy,frame};
+      return {...u,...world,frame};
     }).sort((a,b)=>a.cy-b.cy);
     const keyed=new Map(sample.map(u=>[u.uid,u]));
-    const fx=effects.filter(A.vfx.active).map(item=>({...item,from:keyed.get(item.event.from),to:keyed.get(item.event.to)}));
+    const pending=new Map();
+    const fx=visibleEffects.map(item=>{
+      const {event,start,launch,windup,age}=item;
+      let launchFrom=null;
+      if(launch && frameAt && age>=launch+windup) {
+        const time=start+windup+launch,tick=Math.floor(time);
+        const at=i=>frameAt(i)?.units.find(u=>u.uid===event.from);
+        const u=at(tick);
+        if(u) {
+          const next=at(tick+1)||u,fraction=time-tick;
+          const world=position(u,next,at(tick-1),at(tick+2),fraction);
+          const frame=A.locomotion.sample(u,next,fraction,event.facing);
+          const tip=A.media.bowTip(A.vfx.bowRow(u),frame),pixel=spriteScale(u)/cell;
+          launchFrom={cx:world.cx+(tip.x-cell/2)*pixel*(frame.mirror?-1:1),
+            cy:world.cy+8+(tip.y-ground)*pixel};
+        }
+      }
+      if(event.type==='hit' && A.vfx.bowRow(actors.get(event.from))!=null && A.vfx.hitAge(item)<0) {
+        const entry=pending.get(event.to)||{hp:0,shield:0};
+        entry.hp+=event.n||0;
+        entry.shield+=event.blocked||0;
+        pending.set(event.to,entry);
+      }
+      return {...item,from:keyed.get(event.from),to:keyed.get(event.to),launchFrom};
+    });
     for(const u of sample) {
       const x=u.cx,y=u.cy;
       const animate=u.side==='party'&&!u.echo&&ownedHeroes?.[u.id]===true;
       const pose=A.vfx.pose(u,fx,reduced.matches,animate);
-      if(u.hp<=0) {
+      const hp=Math.min(u.max,u.hp+(pending.get(u.uid)?.hp||0));
+      const shield=u.shield+(pending.get(u.uid)?.shield||0);
+      if(hp<=0) {
         const death=fx.find(item=>item.event.type==='death'&&item.event.to===u.uid);
         if(death) {
           const time=Math.max(0,A.vfx.hitAge(death));
@@ -235,8 +269,8 @@
       unitSprite(d,u,pose);
       const bar=y-(u.boss?39:29)*UNIT-2,width=u.boss?27:21;
       shape(d,'#261e12df',x-width/2-.75,bar-.65,width+1.5,3.6,1.6);
-      shape(d,u.side==='party'?'#bed3a1':'#e99c88',x-width/2,bar,Math.max(1,width*u.hp/u.max),2.25,1.1);
-      if(u.shield>0) shape(d,'#a2d8e3',x-width/2,bar+4,Math.min(width,width*u.shield/u.max),1.2,.6);
+      shape(d,u.side==='party'?'#bed3a1':'#e99c88',x-width/2,bar,Math.max(1,width*hp/u.max),2.25,1.1);
+      if(shield>0) shape(d,'#a2d8e3',x-width/2,bar+4,Math.min(width,width*shield/u.max),1.2,.6);
       if(u.status.length) shape(d,'#d5b2e4ac',x-width/2,bar+6.6,Math.min(u.status.length,7)*2,1,.5);
     }
     A.vfx.draw(d,fx,reduced.matches);

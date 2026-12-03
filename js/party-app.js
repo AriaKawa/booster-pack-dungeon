@@ -1002,20 +1002,21 @@
     function hud() {
       if(replay.tick-(replay.statsTick??-99)>=3){replay.statsTick=replay.tick;replay.refreshStats();}
     }
+    const bowReady=new Map();
+    const frameAt=tick=>frames[tick];
     function notifications(start,end) {
-      for(let i=start;i<=end;i++) for(const e of frames[i].events) {
+      for(let i=start;i<=end;i++) for(const item of A.vfx.effectsAt(frames[i],i,bowReady)) {
+        const {event:e,impact,windup,launch}=item;
         const units=frames[i].units,u=units.find(v=>v.uid===e.from),v=units.find(a=>a.uid===e.to);
-        const impact=['hit','death'].includes(e.type)?A.vfx.impactDelay(e,u):0;
-        const hitVector=e.type==='hit'&&u&&v?[v.x-u.x,v.y-u.y]:null;
-        replay.effects.push({event:e,start:i,impact,hitVector});
-        const at=i+impact;
+        replay.effects.push(item);
+        const at=i+(launch?windup+launch:impact);
         const sound=name=>replay.audio.push({name,at});
         if(e.type==='skill') {
           const role=u?.role;
-          sound(role==='Mage'?'fireCast':role==='Ranger'?'strike':role==='Support'?'power':'strike');
+          sound(launch?'bowRelease':role==='Mage'?'fireCast':role==='Ranger'?'strike':role==='Support'?'power':'strike');
           replay.log.unshift(lookup(u)?.name+' · '+e.name);
         } else if(e.type==='attack') {
-          sound(u?.side==='enemy'?'enemyStrike':u?.role==='Mage'?'fireCast':'strike');
+          sound(launch?'bowRelease':u?.side==='enemy'?'enemyStrike':u?.role==='Mage'?'fireCast':'strike');
         } else if(e.type==='hit') {
           if(e.blocked) sound('blocked');
           if(e.n) sound(['poison','burn','bleed'].includes(e.kind)?'poison':e.kind==='thorns'?'thorns':v?.side==='party'?'hurt':e.n>=55?'bighit':'hit');
@@ -1042,7 +1043,7 @@
         cues.add(item.name);
         return false;
       });
-      const order=['phase','death','heal','bighit','hurt','hit','blocked','summon','block','poison','thorns','fireCast','power','strike','enemyStrike','debuff','buff'];
+      const order=['phase','death','heal','bighit','hurt','hit','blocked','summon','block','poison','thorns','fireCast','power','bowRelease','strike','enemyStrike','debuff','buff'];
       order.filter(name=>cues.has(name)).slice(0,3).forEach(cue);
     }
     function end() {
@@ -1063,11 +1064,11 @@
       }
       if(replay.audio.length && !replay.paused && !document.hidden) soundDue();
       if(replay.position!==replay.painted) {
-        replay.effects=replay.effects.filter(f=>replay.position-f.start<15).slice(-72);
+        replay.effects=replay.effects.filter(f=>replay.position-f.start<22).slice(-72);
         A.drawArena(canvas,board,frames[tick],frames[tick+1],replay.position-tick,
           replay.effects.map(f=>({...f,age:replay.position-f.start})),{
             freshHeroes:p.acquired.hero,prevFrame:frames[tick-1],afterFrame:frames[tick+2],ownedHeroes:p.heroes,
-            idleTick:replay.position,
+            idleTick:replay.position,frameAt,
           });
         if(replay.hudTick!==tick){hud(frames[tick]);replay.hudTick=tick;}
         replay.painted=replay.position;

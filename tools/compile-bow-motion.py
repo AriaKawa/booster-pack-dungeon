@@ -1,0 +1,145 @@
+"""Build hand-drawn bow cels over the roster's existing pixel walk and run frames."""
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+CELL = 64
+COLUMNS = 17
+PHASES = 4
+INK = "#17151e"
+STRING = "#e1dcc3"
+
+# Each view locates the old bow's inner edge (upper, grip, lower) and the raised grip.
+# Place left-hand compositions on a right-facing working cel before painting them.
+REED = ((36, 35, 35, 30), (36, 35, 35, 32), (37, 38, 36, 35),
+        (41, 40, 37, 34), (37, 36, 38, 30))
+STANDARD = ((42, 37, 36, 32), (43, 38, 36, 34), (43, 42, 41, 35),
+            (42, 42, 40, 34), (45, 43, 40, 31))
+BONE = ((44, 43, 36, 29), (45, 46, 38, 29), (43, 45, 38, 33),
+        (45, 42, 38, 30), (44, 42, 40, 28))
+# Rows match party-vfx.js. Costume colors are rear sleeve, lit sleeve, glove, knuckles, wood, bright limb.
+ARCHERS = (
+    (0, REED, ("#544b31", "#847846", "#a66d49", "#e4b384", "#925e36", "#db9e55")),
+    (1, STANDARD, ("#574b33", "#88784a", "#a9845c", "#d4b387", "#805438", "#c8a16a")),
+    (3, STANDARD, ("#564366", "#8c729e", "#86677f", "#cfafd2", "#775671", "#c5a1c1")),
+    (4, STANDARD, ("#623e31", "#a55d34", "#aa6941", "#ecd091", "#935336", "#e9ae66")),
+    (5, STANDARD, ("#3b4059", "#656181", "#8c735b", "#d5b391", "#826549", "#ceae77")),
+    (7, STANDARD, ("#30505c", "#4b8595", "#7ea5a7", "#c2e0ce", "#54767a", "#b3d5bf")),
+    (8, STANDARD, ("#725651", "#a98a82", "#ab8278", "#e9c5b4", "#976e5c", "#e2bca1")),
+    (9, STANDARD, ("#634231", "#9b6b36", "#b48758", "#edd082", "#9c6637", "#f1bc60")),
+    (2, BONE, ("#633d44", "#93545a", "#ab9685", "#e3d5bf", "#92735f", "#debf97")),
+)
+
+
+def register(base, current):
+    """Find the coat/skull translation from the untouched upper sprite."""
+    y, x = np.where(base[6:24, 16:46, 3] == 255)
+    x, y = x + 16, y + 6
+    offsets = ((dx, dy) for dy in range(-4, 3) for dx in range(-3, 4))
+    return max(offsets, key=lambda p: (np.count_nonzero(
+        np.all(base[y, x] == current[y+p[1], x+p[0]], axis=1)), -abs(p[0])-abs(p[1])))
+
+
+def draw_arm(brush, shoulder, elbow, hand, dark, light, glove, knuckle):
+    points = (shoulder, elbow, hand)
+    brush.line(points, fill=INK, width=6)
+    brush.line(points, fill=dark, width=4)
+    brush.line((shoulder, (elbow[0], elbow[1]-1)), fill=light, width=2)
+    x, y = hand
+    brush.rectangle((x-2, y-2, x+2, y+2), fill=INK)
+    brush.rectangle((x-1, y-1, x+1, y+1), fill=glove)
+    brush.line((x-1, y-1, x, y-1), fill=knuckle)
+
+
+def pose(frame, view, shape, palette, offset, phase, bone):
+    # Coordinates below are reflected for weapons carried on the other side of the figure.
+    reflected = view in (1, 2) if bone else view == 3
+    if reflected:
+        frame = frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    dx, dy = offset
+    if reflected:
+        dx = -dx
+    sleeve, lit, leather, hand, wood, tip = palette
+    upper, middle, lower, grip_y = shape
+    cut_top = (7 if bone else 21 if shape in REED else 15)+dy
+    top_edge = upper-7 if bone and view in (0, 3, 4) else upper
+    cut_end = min(48, grip_y+16+dy)
+    brush = ImageDraw.Draw(frame)
+    # Erase just the old stave and string, tapering the mask toward the lower limb.
+    brush.polygon([(top_edge+dx, cut_top), (63, cut_top), (63, cut_end),
+                   (lower+dx+2, cut_end), (lower+dx, grip_y+9+dy),
+                   (middle+dx, grip_y+1+dy)], fill=(0, 0, 0, 0))
+
+    x = max(43, middle+6)+dx+(0, 2, 3, 3)[phase]
+    y = grip_y+dy
+    foreshortened = view in (2, 3)
+    brace = (5, 7, 9, 5)[phase] if not foreshortened else (4, 6, 7, 4)[phase]
+    height = 15 if bone else 13
+    top = (x-brace+1, y-height)
+    bottom = (x-brace-2, y+height+1)
+    # The low side of the grip is on the same side of the stave as the body.
+    rear = (x-(7, 13, 17, 15)[phase], y+(2, 0, 0, 1)[phase])
+    if foreshortened:
+        rear = (rear[0]+2, rear[1]+(-3 if view == 2 else 3))
+    grip = (x-2, y)
+    # Two independently posed arms. The string hand stays attached to the nock while pulling.
+    draw_arm(brush, (31+dx, y+5), (rear[0]-5, y+4), rear, sleeve, lit, leather, hand)
+    draw_arm(brush, (36+dx, y+6), (x-7, y+3), grip, sleeve, lit, leather, hand)
+
+    anchor = (x-brace-1, y) if phase == 3 else rear
+    brush.line((top, anchor, bottom), fill=INK, width=2)
+    brush.line((top, anchor, bottom), fill=STRING)
+    curve = (top, (x-brace+2, y-height+3), (x-1, y-5), (x, y),
+             (x-1, y+5), (x-brace, y+height-2), bottom)
+    brush.line(curve, fill=INK, width=4)
+    brush.line(curve, fill=wood, width=2)
+    brush.line(curve[1:4], fill=tip)
+    brush.line(curve[4:6], fill=tip)
+    brush.point(top, fill=tip)
+    brush.point(bottom, fill=tip)
+
+    tip_dx, tip_dy = ((5, 0), (5, 3), (1, 6), (1, -6), (5, -3))[view]
+    arrow_tip = (min(60, x+tip_dx), y+tip_dy)
+    if phase != 3:
+        # A small fletching cluster and steel head make the nocked shaft read at arena scale.
+        brush.line((rear, arrow_tip), fill=INK, width=3)
+        brush.line((rear, arrow_tip), fill="#d5b584")
+        ax, ay = arrow_tip
+        brush.polygon(((ax, ay), (ax-2, ay-1), (ax-3, ay), (ax-2, ay+1)), fill="#fff0cc")
+        rx, ry = rear
+        brush.line(((rx, ry-1), (rx+2, ry-1)), fill="#efe0b9")
+        brush.point((rx, ry+1), fill=hand)
+    if reflected:
+        return frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (CELL-1-arrow_tip[0], arrow_tip[1])
+    return frame, arrow_tip
+
+
+def build(assets):
+    rangers = Image.open(assets/"ranger-motion.webp").convert("RGBA")
+    bonebow = Image.open(assets/"enemies-motion.webp").convert("RGBA")
+    rows = len(ARCHERS)*5
+    anchors = rows*CELL
+    output = Image.new("RGBA", (PHASES*COLUMNS*CELL, anchors+rows))
+    for actor, (index, shapes, palette) in enumerate(ARCHERS):
+        bone = actor == len(ARCHERS)-1
+        sheet = bonebow if bone else rangers
+        for view, shape in enumerate(shapes):
+            y = (index*5+view)*CELL
+            row = (actor*5+view)*CELL
+            base = np.array(sheet.crop((0, y, CELL, y+CELL)))
+            for column in range(COLUMNS):
+                x = column*CELL
+                current = sheet.crop((x, y, x+CELL, y+CELL))
+                offset = register(base, np.array(current))
+                for phase in range(PHASES):
+                    cel, tip = pose(current.copy(), view, shape, palette, offset, phase, bone)
+                    output.paste(cel, ((phase*COLUMNS+column)*CELL, row))
+                    if phase == 2:
+                        # A compact table below the atlas records the drawn arrowhead for each gait.
+                        output.putpixel((column, anchors+row//CELL), (*tip, 0, 255))
+    output.save(assets/"bow-motion.webp", lossless=True, method=5)
+
+
+if __name__ == "__main__":
+    build(Path(__file__).resolve().parents[1]/"assets"/"arena")

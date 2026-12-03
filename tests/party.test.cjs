@@ -267,6 +267,30 @@ test('ranged units shoot at the resolved target while backing away', () => {
   assert(Array.from({length:6},(_,i)=>A.board(i)).every(board=>board.walls.size<=2 && board.hazards.size<=1));
 });
 
+test('bow shots pull before release, retain their aim and time hits to arrow flight', () => {
+  const archer={id:'reed',uid:'p0',role:'Ranger',cx:10,cy:15,x:1,y:1};
+  const foe={id:'guardian',uid:'e0',role:'Tank',cx:30,cy:15,x:5,y:1};
+  const shot={type:'attack',from:archer.uid,to:foe.uid,facing:0};
+  const hit={type:'hit',from:archer.uid,to:foe.uid,n:12,kind:'strike'};
+  const frame={units:[archer,foe],events:[shot,hit]};
+  const ready=new Map();
+  const [action,damage]=A.vfx.effectsAt(frame,10,ready);
+  assert(action.launch>3 && damage.impact>action.launch);
+  assert(A.vfx.aimDuration(shot,archer)>action.launch);
+  const pose=age=>A.vfx.pose(archer,[{...action,age,to:foe}],false).bow;
+  assert.deepEqual([.1,1,2,action.launch,action.launch+2].map(pose),[0,1,2,3,null]);
+  assert(A.vfx.hitAge({...damage,age:action.launch})<0);
+  assert.equal(A.vfx.hitAge({...damage,age:damage.impact}),0);
+  const [second,secondDamage]=A.vfx.effectsAt(frame,13,ready);
+  assert(second.windup>0);
+  assert.equal(secondDamage.impact,damage.impact+second.windup);
+  assert.equal(A.vfx.pose(archer,[{...second,age:0,to:foe}],false).bow,null);
+  for(const id of ['reed','kite','mink','catkin','osprey','glass','winter','sundial'])
+    assert.notEqual(A.vfx.bowRow(A.HEROES[id]),undefined);
+  assert.equal(A.vfx.bowRow({id:'archer',look:{id:'bonebow',enemy:true}}),A.vfx.bowRow({id:'bonebow'}));
+  for(const id of ['pike','shell','ratking']) assert.equal(A.vfx.bowRow(A.HEROES[id]),undefined);
+});
+
 test('hit reactions follow impact timing and keep fallback motion short', () => {
   const unit={uid:'defender',role:'Fighter',cx:10,cy:3};
   const from={uid:'shooter',role:'Ranger',cx:18,cy:3};

@@ -169,6 +169,10 @@
       noise(0.1, { filter: 'bandpass', freq: 1700, end: 3900, vol: 0.37 });
       tone(330, 0.085, { end: 155, vol: 0.12 });
     },
+    bowRelease() {
+      tone(315, 0.07, { end: 130, type: 'triangle', vol: 0.15 });
+      noise(0.11, { filter: 'bandpass', freq: 1350, end: 3900, vol: 0.24 });
+    },
     fireCast() {
       noise(0.13, { filter: 'bandpass', freq: 540, end: 2500, vol: 0.40 });
       tone(149, 0.14, { end: 330, vol: 0.18, type: 'sawtooth' });

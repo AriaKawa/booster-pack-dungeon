@@ -16,7 +16,16 @@
   const enemies=Object.keys(A.ENEMIES);
   const packs=Object.keys(A.PACKS);
 
-  let animationLoad=null, animationsReady=false;
+  let animationLoad=null, animationsReady=false, bowTips=null;
+  const bowColumns=17, bowRows=45;
+  function readBowTips() {
+    const canvas=document.createElement('canvas');
+    canvas.width=bowColumns;canvas.height=bowRows;
+    const context=canvas.getContext('2d');
+    const top=bowRows*A.locomotion.cell;
+    context.drawImage(images.bowMotion,0,top,bowColumns,bowRows,0,0,bowColumns,bowRows);
+    return context.getImageData(0,0,bowColumns,bowRows).data;
+  }
   const loadSheet=([name,file])=>new Promise((resolve,reject)=>{
     const image=new Image();
     image.onload=()=>{images[name]=image;resolve();};
@@ -35,8 +44,12 @@
     loadAnimations() {
       if(!animationLoad) {
         const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+actorRevision]);
+        requests.push(['bowMotion','bow-motion.webp?v=draw1']);
         requests.push(['floor','floor.webp?v=floor1'],['pillar','prop-pillar.png?v=floor1'],['rubble','prop-rubble.png?v=floor1'],['fissure','prop-fissure.png?v=floor1']);
-        animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{animationsReady=true;}).catch(error=>{
+        animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{
+          bowTips=readBowTips();
+          animationsReady=true;
+        }).catch(error=>{
           animationLoad=null;
           throw error;
         });
@@ -63,6 +76,15 @@
       const [name,index]=spot;
       const cell=A.locomotion.cell;
       context.drawImage(images[name+'Motion'],motion.column*cell,(index*5+motion.view)*cell,cell,cell,x,y,width,height);
+    },
+    bowPose(context, row, motion, phase, x, y, size) {
+      const cell=A.locomotion.cell;
+      context.drawImage(images.bowMotion,(phase*bowColumns+Math.min(bowColumns-1,motion.column))*cell,
+        (row*5+motion.view)*cell,cell,cell,x,y,size,size);
+    },
+    bowTip(row,motion) {
+      const i=((row*5+motion.view)*bowColumns+Math.min(bowColumns-1,motion.column))*4;
+      return {x:bowTips[i],y:bowTips[i+1]};
     },
     url(sheet,index) {
       const key=sheet+':'+index;
