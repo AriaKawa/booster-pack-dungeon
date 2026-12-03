@@ -885,14 +885,14 @@
     const keepScroll=root.querySelector('.prep-strip')?.scrollLeft||0;
     const units=A.preview(r),tab=state.prepTab,zone=A.deploymentZone('party');
     const zoneStyle=`left:${zone.left/A.W*100}%;top:${zone.top/A.H*100}%;width:${(zone.right-zone.left+1)/A.W*100}%;height:${(zone.bottom-zone.top+1)/A.H*100}%`;
-    set(`${top('Room '+(room.floor+1)+' · '+A.ROOMS[room.type].name,null)}
+    set(`${top(board.name+' · '+A.ROOMS[room.type].name,null)}
       <div class="prep-board">
         <aside class="prep-side party" aria-label="Your party">
           <header class="prep-side-head"><h2>Your Party</h2></header>
           <div class="prep-cards">${r.party.map(prepPartyCard).join('')}</div>
           ${prepRelicSlot()}
         </aside>
-        <section class="prep-stage" aria-label="Arena">
+        <section class="prep-stage" aria-label="${attr(board.name)} arena">
           <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena. Drag heroes or use arrow keys to move the selected hero."
             width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
           <div class="prep-zone" style="${zoneStyle}" aria-hidden="true"></div>
@@ -912,7 +912,7 @@
     const canvas=document.getElementById('arena'),stage=root.querySelector('.prep-stage'),overlay=root.querySelector('.prep-overlay');
     const draw=()=>{
       const now=A.preview(r);
-      A.drawArena(canvas,board,{units:now},null,0,[],{prepare:true,selected:state.selected,freshHeroes:p.acquired.hero});
+      A.drawArena(canvas,board,{units:now},null,0,[],{selected:state.selected,freshHeroes:p.acquired.hero});
       overlay.innerHTML=stageOverlay(now);
     };
     draw();

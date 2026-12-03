@@ -3,7 +3,6 @@
   // Units are drawn a quarter larger than a tile-and-a-half so they read clearly on the full-size arena.
   const UNIT=1.25;
   const TILE=26, RESOLUTION=2, WIDTH=A.W*TILE, HEIGHT=A.H*TILE;
-  const cache=new Map();
   // The arena is drawn at the pixels it actually covers on screen, display scaling included, so nothing is
   // stretched afterwards. SCALE is device pixels per world unit for the canvas being drawn.
   let SCALE=RESOLUTION;
@@ -15,7 +14,6 @@
     return w/WIDTH;
   }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const tints=['#8a6a42','#7d6a48','#8a5f44','#866e50','#6f5a40','#8c6848'];
 
   A.iconURL=(name)=>A.media.iconURL(name);
   A.heroURL=(id,enemy=false)=>A.media.heroURL(id,enemy);
@@ -31,42 +29,6 @@
     d.fillStyle=color;
     d.beginPath();d.ellipse(x,y,rx,ry,0,0,Math.PI*2);d.fill();
   }
-  function background(board,prepare,res) {
-    const cacheKey=board.layout+'-'+prepare+'-'+res;
-    if(cache.has(cacheKey)) return cache.get(cacheKey);
-    if(cache.size>12) cache.clear();
-    const canvas=document.createElement('canvas');
-    canvas.width=Math.round(WIDTH*res);canvas.height=Math.round(HEIGHT*res);
-    const d=canvas.getContext('2d');
-    d.scale(canvas.width/WIDTH,canvas.height/HEIGHT);
-    d.imageSmoothingQuality='high';
-    A.media.terrain(d,'floor',0,0,WIDTH,HEIGHT);
-    // Each room layout gets a slightly different cast of light; the floor stays a little darker than the units.
-    d.save();
-    d.globalCompositeOperation='multiply';
-    d.globalAlpha=.32;
-    d.fillStyle=tints[board.layout];d.fillRect(0,0,WIDTH,HEIGHT);
-    d.restore();
-    for(const id of board.hazards) {
-      const x=centre(id%A.W), y=centre(Math.floor(id/A.W));
-      const ember=d.createRadialGradient(x,y,1,x,y,24);
-      ember.addColorStop(0,'#ffb05a55');ember.addColorStop(1,'#ffb05a00');
-      ellipse(d,ember,x,y,24,18);
-      A.media.terrain(d,'fissure',x-15,y-9,30,18);
-    }
-    // Walls alternate between a broken pillar and a rubble pile, standing on the tile's lower half.
-    for(const id of board.walls) {
-      const x=centre(id%A.W), y=centre(Math.floor(id/A.W)),pillar=(id*7+board.layout)%3!==0;
-      ellipse(d,'#1a10086f',x+1,y+8,15,6);
-      d.filter='brightness(.86) saturate(.9)';
-      if(pillar) A.media.terrain(d,'pillar',x-15,y-16,30,26);
-      else A.media.terrain(d,'rubble',x-16,y-8,32,20);
-      d.filter='none';
-    }
-    cache.set(cacheKey,canvas);
-    return canvas;
-  }
-
   const {cell,ground}=A.locomotion;
   const hurtCels=new Map();
   const hurtShapes=[[.08,4],[.23,12],[.12,7]];
@@ -190,14 +152,13 @@
       cy:centre(glide(u.y,dest.y,before?.y,after?.y,fraction))};
   }
   A.drawArena=(canvas,board,now,next,fraction,effects,{
-    prepare=false,selected=null,freshHeroes=null,prevFrame=null,afterFrame=null,ownedHeroes=null,idleTick=null,frameAt=null,
+    selected=null,freshHeroes=null,prevFrame=null,afterFrame=null,ownedHeroes=null,idleTick=null,frameAt=null,
   }={})=>{
     const d=canvas.getContext('2d');
     SCALE=fit(canvas);
     d.setTransform(SCALE,0,0,SCALE,0,0);
-    d.imageSmoothingEnabled=true;
-    d.imageSmoothingQuality='high';
-    d.drawImage(background(board,prepare,Math.round(SCALE*100)/100),0,0,WIDTH,HEIGHT);
+    d.imageSmoothingEnabled=false;
+    A.media.terrain(d,board.id,0,0,WIDTH,HEIGHT);
     const aiming=new Map(),actors=new Map(now.units.map(u=>[u.uid,u]));
     const visibleEffects=effects.filter(A.vfx.active);
     for(const {event,age,windup=0} of visibleEffects) {
@@ -241,8 +202,17 @@
       }
       return {...item,from:keyed.get(event.from),to:keyed.get(event.to),launchFrom};
     });
+    let coverIndex=0;
+    const drawCoverThrough=y=>{
+      while(coverIndex<board.cover.length && centre(board.cover[coverIndex][1])<=y){
+        const [x,depth,art]=board.cover[coverIndex++];
+        A.media.cover(d,art,centre(x),centre(depth));
+      }
+    };
+    const vitals=[];
     for(const u of sample) {
       const x=u.cx,y=u.cy;
+      drawCoverThrough(y);
       const animate=u.side==='party'&&!u.echo&&ownedHeroes?.[u.id]===true;
       const pose=A.vfx.pose(u,fx,reduced.matches,animate);
       const hp=Math.min(u.max,u.hp+(pending.get(u.uid)?.hp||0));
@@ -270,6 +240,11 @@
         d.lineWidth=1.15;d.strokeStyle='#f5d99acc';d.stroke();
       }
       unitSprite(d,u,pose);
+      vitals.push({u,hp,shield});
+    }
+    drawCoverThrough(Infinity);
+    for(const {u,hp,shield} of vitals) {
+      const x=u.cx,y=u.cy;
       const bar=y-(u.boss?39:29)*UNIT-2,width=u.boss?27:21;
       shape(d,'#261e12df',x-width/2-.75,bar-.65,width+1.5,3.6,1.6);
       shape(d,u.side==='party'?'#bed3a1':'#e99c88',x-width/2,bar,Math.max(1,width*hp/u.max),2.25,1.1);

@@ -1,11 +1,30 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'vfx']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'arenas', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'vfx']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
   fn();
   console.log('ok - ' + label);
 }
+
+test('arena art preserves the six saved routes, covers, and hazard cells', () => {
+  const expected = [
+    ['lantern-gate', [], []],
+    ['cistern-walk', [[8,4]], [[8,7]]],
+    ['ossuary-vault', [[10,3],[7,6]], []],
+    ['ember-foundry', [[9,5]], [[7,4]]],
+    ['rootbound-crypt', [[6,3],[10,7]], [[8,5]]],
+    ['moon-reliquary', [[8,7]], []],
+  ];
+  assert.equal(A.ARENAS.length, expected.length);
+  for (const [layout, [id, cover, hazards]] of expected.entries()) {
+    const board=A.board(layout);
+    assert.equal(board.id,id);
+    assert.deepEqual(board.cover.map(([x,y])=>[x,y]),cover);
+    assert.deepEqual([...board.walls].sort(),cover.map(([x,y])=>y*A.W+x).sort());
+    assert.deepEqual([...board.hazards],hazards.map(([x,y])=>y*A.W+x));
+  }
+});
 
 test('56 heroes each have an Ability, a Passive or both, and 120 distinct items', () => {
   const heroes=Object.values(A.HEROES), gear=Object.values(A.GEAR);

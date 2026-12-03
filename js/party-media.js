@@ -14,6 +14,7 @@
   const hud=indices('gold shard sound muted pack cards cache skirmish elite camp shrine boss tonic barrier speed heart');
   const effects=indices('slash arrow fire lightning guard heal poison impact frost summon burst rune');
   const combatEffects=indices('bolt ember ice lightning arcane mend ward venom');
+  const covers=[...new Set(A.ARENAS.flatMap(room=>room.cover.map(([, ,art])=>art)))];
   const enemies=Object.keys(A.ENEMIES);
   const packs=Object.keys(A.PACKS);
 
@@ -51,7 +52,8 @@
         for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v='+actorRevision]);
         requests.push(['crossbowCarry','crossbow-carry.webp?v='+actorRevision]);
         requests.push(['bowMotion','bow-motion.webp?v='+actorRevision],['combatEffects','combat-effects.png?v='+actorRevision]);
-        requests.push(['floor','floor.webp?v=floor1'],['pillar','prop-pillar.png?v=floor1'],['rubble','prop-rubble.png?v=floor1'],['fissure','prop-fissure.png?v=floor1']);
+        for(const {id} of A.ARENAS) requests.push([id,'rooms/'+id+'.webp?v=1']);
+        requests.push(['covers','rooms/cover.webp?v=1']);
         animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{
           bowTips=readGripSheet(images.bowMotion,bowColumns,bowRows);
           for(const [name,sheet] of actionSheets)
@@ -69,6 +71,10 @@
       context.drawImage(images[sheet],(index%cols)*w,Math.floor(index/cols)*h,w,h,x,y,width,height);
     },
     terrain(context,name,x,y,width,height) { context.drawImage(images[name],x,y,width,height); },
+    cover(context,name,x,y) {
+      const index=covers.indexOf(name);
+      context.drawImage(images.covers,index*38,0,38,34,x-19,y-20,38,34);
+    },
     effect(context,name,x,y,width,height) { this.draw(context,'effects',effects[name]??effects.impact,x,y,width,height); },
     hasEffect(name) { return Object.hasOwn(effects,name); },
     combatEffect(context,name,x,y,width,height) {

@@ -7,8 +7,6 @@
     haste:'Haste',fury:'Fury',thorns:'Thorns',taunt:'Taunt',
   };
   const hindrances=['stun','slow','weak','mark','burn','bleed','poison'];
-  const layouts=[[],[[8,4]],[[7,6],[10,3]],[[9,5]],[[6,3],[10,7]],[[8,7]]];
-  const hazards=[[],[[8,7]],[],[[7,4]],[[8,5]],[]];
   const key=(x,y)=>y*W+x;
   const dist=motion.distance;
   const int=(n)=>Math.max(1,Math.round(n));
@@ -18,11 +16,12 @@
   A.W=W;
   A.H=H;
   A.TICK=TICK;
-  const boards=layouts.map((walls,i)=>({
-    ...motion.makeBoard(W,H,walls,hazards[i]),
-    walls:new Set(walls.map(([x,y])=>key(x,y))),
-    hazards:new Set(hazards[i].map(([x,y])=>key(x,y))),
-    layout:i,
+  const boards=A.ARENAS.map((room,layout)=>({
+    ...motion.makeBoard(W,H,room.cover,room.hazards),
+    walls:new Set(room.cover.map(([x,y])=>key(x,y))),
+    hazards:new Set(room.hazards.map(([x,y])=>key(x,y))),
+    cover:room.cover.slice().sort((a,b)=>a[1]-b[1]),
+    id:room.id,name:room.name,layout,
   }));
   A.board=i=>boards[i];
   A.tileKey=key;
