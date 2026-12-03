@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+from crossbow_pose import pose as crossbow_pose
 from party_action_profiles import EXTRA
 
 CELL = 64
@@ -49,12 +50,6 @@ CINDER = ((37,30,43,31,((42,5),(42,25),(42,40),(41,53))),
           (40,31,45,32,((44,4),(44,23),(43,39),(43,54))),
           (24,30,18,31,((-18,9),(-22,22),(-20,38),(-21,52))),
           (37,28,44,29,((44,4),(43,22),(44,39),(43,51))))
-PIKE = ((35,30,40,37,((46,30),(39,35),(33,39),(41,46))),
-        (35,31,40,37,((44,30),(39,35),(32,40),(42,47))),
-        (35,30,40,37,((44,30),(33,35),(29,41),(41,46))),
-        (26,30,21,36,((-21,29),(-24,34),(-22,41),(-19,45))),
-        (38,29,43,34,((46,25),(43,30),(40,37),(42,43))))
-
 # The grip is keyed in depth, side and lift relative to the resting grip. Tool angles are separate.
 # All lengths are in the original sprite's pixels. Frames mark preparation, aim, contact and recovery.
 DAGGER = (((-5,0,-2),(-8,0,4),(10,0,-4),(2,0,-1)),
@@ -68,9 +63,6 @@ REMEDY = (((-3,0,3),(-3,0,9),(6,0,9),(3,0,5)),
           ((0,-1),(1,-2),(4,-2),(2,0)))
 EMBER_STAFF = (((-3,1,0),(-4,1,3),(8,-1,5),(3,0,1)),
                ((-3,-17),(1,-19),(13,-10),(5,-15)))
-CROSSBOW = (((-2,1,0),(-1,0,4),(-2,0,3),(0,0,1)),
-            ((13,0),(17,0),(16,0),(13,0)))
-
 # id, action, sheet, actor, fit, motion, prop, (release, arrival), effect voice, clothing and grip.
 POSES = (
     ('flint','attack','tank',0,FLINT,SWORD,'sword',(2.55,2.65),'strike',('#596281','#a2acd1','#7b6752')),
@@ -81,8 +73,8 @@ POSES = (
     ('moss','skill','support',0,MOSS,REMEDY,'remedy',(3.4,4.4),'heal',('#6d6943','#a09a68','#bc8e63')),
     ('cinder','attack','mage',0,CINDER,EMBER_STAFF,'fire',(3.0,5.45),'fireCast',('#854627','#c67843','#dbac74')),
     ('cinder','skill','mage',0,CINDER,EMBER_STAFF,'fire',(3.6,6.3),'fireCast',('#854627','#c67843','#dbac74')),
-    ('pike','attack','ranger',2,PIKE,CROSSBOW,'crossbow',(2.8,5.2),'crossbow',('#87602f','#d19846','#e4b480')),
-    ('pike','skill','ranger',2,PIKE,CROSSBOW,'crossbow',(3.45,5.95),'crossbow',('#87602f','#d19846','#e4b480')),
+    ('pike','attack','ranger',2,None,None,'crossbow',(2.8,5.2),'crossbow',('#87602f','#d19846','#e4b480')),
+    ('pike','skill','ranger',2,None,None,'crossbow',(3.45,5.95),'crossbow',('#87602f','#d19846','#e4b480')),
 )
 
 
@@ -187,28 +179,6 @@ def remedy(d, grip, phase):
                (tx,ty+8),(tx+3,ty+6),(tx+2,ty+4),(tx+1,ty+3),(tx+1,ty+1)),fill="#b18d56")
     d.line(((tx-2,ty+6),(tx-2,ty+5),(tx,ty+4)),fill="#ede1a2")
     return tip
-
-
-def crossbow(d, grip, direction, view, phase):
-    tx,ty=translate(grip,(direction,0,0),view)
-    tx,ty=max(4,min(59,tx)),max(5,min(55,ty))
-    ax,ay=VIEWS[view][:2]
-    skew=(-ay,ax)
-    mid=(round(grip[0]+(tx-grip[0])*.7),round(grip[1]+(ty-grip[1])*.7))
-    left=tuple(round(q+s*5) for q,s in zip(mid,skew))
-    right=tuple(round(q-s*5) for q,s in zip(mid,skew))
-    stock=(round(grip[0]-ax*4),round(grip[1]-ay*4+1))
-    muzzle=(tx,ty)
-    d.polygon(line_shape(stock,muzzle,2,1),fill=DARK)
-    d.polygon(line_shape(stock,muzzle,1,0),fill="#ad7949")
-    d.line((left,muzzle,right),fill=DARK,width=3)
-    d.line((left,muzzle,right),fill="#c69a60")
-    if phase<2:
-        d.line((left,grip,right),fill="#bfac88")
-        d.line((grip,muzzle),fill="#f1dca9")
-    else:
-        d.line((left,mid,right),fill="#bfac88")
-    return muzzle
 
 
 def hooked_iron(d, hand, tip, view, flail=False):
@@ -384,14 +354,6 @@ def cel(source, fit, motion, prop, phase, view, colors, offset):
     tip=(max(5,min(58,tx)),max(6,min(56,ty)))
     if prop=='bow':
         tip=shoot_bow(d,wrist,elbow,shoulder,view,phase,colors)
-    elif prop=='crossbow':
-        tip=crossbow(d,wrist,orientation,view,phase)
-        arm(d,shoulder,elbow,wrist,colors)
-        if phase==3:
-            # The other hand comes off the stock to reset the string.
-            reset=translate(wrist,(-4,-2,1),view)
-            d.line((wrist,reset),fill=DARK,width=3)
-            d.point(reset,fill=colors[2])
     else:
         arm(d,shoulder,elbow,wrist,colors)
         if prop in ('dagger','sword','twin'):
@@ -413,6 +375,22 @@ def cel(source, fit, motion, prop, phase, view, colors, offset):
     return clean_specks(frame),tuple(max(0,min(63,v)) for v in tip)
 
 
+def crossbow_carry(assets):
+    source=Image.open(assets/'ranger-motion.webp').convert('RGBA')
+    out=Image.new('RGBA',(19*CELL,10*CELL))
+    for row,index in enumerate((2,6)):
+        for view in range(5):
+            y=(index*5+view)*CELL
+            cy=(row*5+view)*CELL
+            idle=np.asarray(source.crop((0,y,CELL,y+CELL)))
+            for column in range(19):
+                x=column*CELL
+                step=source.crop((x,y,x+CELL,y+CELL))
+                frame,_=crossbow_pose(step,view,register(idle,step),4,row==1)
+                out.paste(clean_specks(frame),(x,cy))
+    out.save(assets/'crossbow-carry.webp',lossless=True,method=5)
+
+
 def build(root):
     assets=root/'assets'/'arena'
     sheets={}
@@ -429,6 +407,8 @@ def build(root):
             release,arrival=timing
             style='bolt' if prop in ('bow','crossbow') else 'arc' if prop in ('remedy','fire','ice','mirror','lightning','ladle','lantern','lute') else 'contact'
             catalog.setdefault(id,{})[action]={'sheet':side,'row':i,'release':release,'arrival':arrival,'style':style,'voice':sfx,'effect':EFFECTS[prop]}
+            if prop=='crossbow':
+                catalog[id][action]['shortBolt']=True
             for v in range(5):
                 y=(index*5+v)*CELL
                 ry=(i*5+v)*CELL
@@ -438,13 +418,18 @@ def build(root):
                     source=base.crop((x,y,x+CELL,y+CELL))
                     offset=register(idle,source)
                     for phase in range(PHASES):
-                        image,tip=cel(source,fit[v],motion,prop,phase,v,colors,offset)
+                        if prop=='crossbow':
+                            image,tip=crossbow_pose(source,v,offset,phase,id=='shell')
+                            image=clean_specks(image)
+                        else:
+                            image,tip=cel(source,fit[v],motion,prop,phase,v,colors,offset)
                         out.paste(image,((phase*gait_count+col)*CELL,ry))
                         if phase==2:
                             out.putpixel((col,h+i*5+v),(*tip,0,255))
         name=f'{side}-action.webp'
         out.save(assets/name,lossless=True,method=5)
         sheets[side]={'file':name,'rows':rows}
+    crossbow_carry(assets)
     out={'gaits':len(GAITS),'sheets':sheets,'clips':catalog}
     (root/'js'/'party-choreo.js').write_text('// Generated by tools/compile-party-actions.py.\n'
         +'(globalThis.ArenaParty ||= {}).choreo = '+json.dumps(out,indent=2)+';\n',encoding='utf-8')

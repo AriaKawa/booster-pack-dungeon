@@ -1,4 +1,4 @@
-"""Replace the four walk poses in each direction without resampling boots or equipment."""
+"""Retouch arena footfalls without resampling boots or carried equipment."""
 import argparse
 from pathlib import Path
 
@@ -131,18 +131,21 @@ def connect_ankle(canvas, limb, cutoff, offset, torso_offset):
     d.line(((x0,y0),(x1,y1)),fill=tuple(shade),width=2)
 
 
-def small_step(frame, view, phase, carry):
+def small_step(frame, view, phase, carry, running=False):
     alpha,top,base,center = figure_geometry(frame)
     # Bow and crossbow poses counter the stepping motion; heavy gear settles vertically.
-    x_bob = (0,0,1,0)[phase] if carry not in BRACED and view in (0,1,4) else 0
-    bob = (0,-1,0,-1)[phase]
-    if carry in {"stone", "heavy", "shield"}:
-        bob = (0,0,-1,0)[phase]
+    if running and (view != 2 or not 0 <= phase < 8):
+        raise ValueError("The compact run is authored for the south-facing row.")
+    beat=phase//2 if running else phase
+    x_bob = (0,0,1,0)[beat] if carry not in BRACED and view in (0,1,4) else 0
+    bob = (0,-1,-2,-1,0,-1,-2,-1)[phase] if running else (0,-1,0,-1)[beat]
+    if carry in {"stone", "heavy", "shield"} and not running:
+        bob = (0,0,-1,0)[beat]
     if carry == "hover":
         # The living sword and floating queen never acquire false feet.
-        return shift(frame, ((0,1,0,-1)[phase],(0,-1,-2,-1)[phase]))
+        return shift(frame, ((0,1,0,-1)[beat],(0,-1,-2,-1)[beat]))
     if carry == "four-paws":
-        return paw_step(frame, view, phase, alpha, base)
+        return paw_step(frame, view, beat, alpha, base)
     cut = limb_regions(frame, alpha, top, base, center, carry)
     if cut is None:
         # Narrow robes and roots rock over their feet rather than sprouting limbs.
@@ -154,11 +157,20 @@ def small_step(frame, view, phase, carry):
     result=Image.new("RGBA",(CELL,CELL))
     rear_first = sorted(enumerate(limbs),key=lambda item:item[1][2][1])
     for i,(leg,_,anchor) in rear_first:
-        motion = foot_motion(view,phase,i==0,carry)
+        if running:
+            step=(phase+4*i)%8
+            # The contact foot projects a little toward the camera. The
+            # opposite boot lifts as one piece, keeping its native length.
+            advance=(2,1,-1,-3,-2,-1,0,1)[step]
+            if carry in ROBES or carry in BRACED:
+                advance=max(-2,min(2,advance))
+            motion=(0,advance)
+        else:
+            motion = foot_motion(view,phase,i==0,carry)
         if carry not in ROBES:
             connect_ankle(result,leg,cutoff,motion,(x_bob,bob))
         result.alpha_composite(Image.fromarray(leg), motion)
-    top_half = swing_free_hand(top_half, alpha, view, phase,top,base,center,carry)
+    top_half = swing_free_hand(top_half, alpha, view, beat,top,base,center,carry)
     result.alpha_composite(Image.fromarray(top_half),(x_bob,bob))
     return clean_foot_pixels(result)
 
@@ -234,13 +246,18 @@ def reed_bow_offset(frame,base):
     return max(offsets,key=score)
 
 
-def update_atlas(role, source, output, reed):
+def update_atlas(role, source, output, reed, front_run_only=False):
     atlas=Image.open(source/f"{role}-motion.webp").convert("RGBA")
     assert atlas.size==(19*CELL,len(CARRIES[role])*5*CELL), (role,atlas.size)
     for index,carry in enumerate(CARRIES[role]):
         for view in range(5):
             y=(index*5+view)*CELL
             base=np.array(atlas.crop((0,y,CELL,y+CELL)))
+            if view==2:
+                for phase in range(8):
+                    atlas.paste(small_step(base,view,phase,carry,running=True),((9+phase)*CELL,y))
+            if front_run_only:
+                continue
             if role=="ranger" and index==0 and view==0:
                 atlas.paste(Image.fromarray(corrected_reed_east(base)),(0,y))
                 for col in (*range(9,17),17,18):
@@ -260,20 +277,22 @@ def update_atlas(role, source, output, reed):
                 for hold in range(2):
                     atlas.paste(pose,((i*2+hold+1)*CELL,y))
     atlas.save(output/f"{role}-motion.webp",lossless=True,method=5)
-    print(f"{role}: {len(CARRIES[role])} characters, four held walk poses × five facings",flush=True)
+    detail="eight south-facing run cels" if front_run_only else "five walk angles and south-facing run cels"
+    print(f"{role}: {len(CARRIES[role])} characters, {detail}",flush=True)
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source",type=Path)
     parser.add_argument("output",type=Path)
     parser.add_argument("reed",type=Path)
+    parser.add_argument("--front-run-only",action="store_true")
     args=parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
     with Image.open(args.reed) as source:
         reed=source.convert("RGBA")
     assert reed.size==(4*CELL,CELL)
     for role in CARRIES:
-        update_atlas(role,args.source,args.output,reed)
+        update_atlas(role,args.source,args.output,reed,args.front_run_only)
 
 if __name__=="__main__":
     main()

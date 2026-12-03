@@ -316,6 +316,9 @@ test('weapon cels cover twenty heroes and keep contact and projectile timing ali
     }
   }
   assert.equal(A.vfx.actionClip({id:'pike'},'attack').style,'bolt');
+  assert.equal(A.vfx.actionClip({id:'pike'},'attack').shortBolt,true);
+  assert.equal(A.vfx.actionClip({id:'shell'},'attack').shortBolt,true);
+  assert.equal(A.vfx.actionClip({id:'kite'},'attack').shortBolt,undefined);
   assert.equal(A.vfx.actionClip({id:'flint'},'attack').style,'contact');
   assert.equal(A.vfx.actionClip({id:'cinder'},'attack').style,'arc');
 });

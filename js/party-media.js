@@ -7,7 +7,7 @@
     ui:[4,26,26], hud:[4,26,26], effects:[4,48,48],
   };
   const motionSheets=['Tank','Fighter','Ranger','Mage','Support','Legends','enemies'];
-  const actorRevision='short-walk1';
+  const actorRevision='front-run2';
   const images={},urls=new Map();
   const indices=(names)=>Object.fromEntries(names.split(' ').map((name,i)=>[name,i]));
   const icons=indices('shield blade bow spell cross hammer mail coat mantle ring lantern idol compass chest crown flame');
@@ -47,8 +47,9 @@
       if(!animationLoad) {
         const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+actorRevision]);
         const actionSheets=Object.entries(A.choreo.sheets);
-        for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v=actions1']);
-        requests.push(['bowMotion','bow-motion.webp?v=reed-form5']);
+        for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v=crossbow2']);
+        requests.push(['crossbowCarry','crossbow-carry.webp?v=crossbow2']);
+        requests.push(['bowMotion','bow-motion.webp?v=front-run2']);
         requests.push(['floor','floor.webp?v=floor1'],['pillar','prop-pillar.png?v=floor1'],['rubble','prop-rubble.png?v=floor1'],['fissure','prop-fissure.png?v=floor1']);
         animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{
           bowTips=readGripSheet(images.bowMotion,bowColumns,bowRows);
@@ -81,7 +82,11 @@
       if(!spot) return;
       const [name,index]=spot;
       const cell=A.locomotion.cell;
-      context.drawImage(images[name+'Motion'],motion.column*cell,(index*5+motion.view)*cell,cell,cell,x,y,width,height);
+      const crossbow=id==='pike'?0:id==='shell'?1:null;
+      const reskin=crossbow!=null&&images.crossbowCarry;
+      const atlas=reskin?images.crossbowCarry:images[name+'Motion'];
+      const row=reskin?crossbow:index;
+      context.drawImage(atlas,motion.column*cell,(row*5+motion.view)*cell,cell,cell,x,y,width,height);
     },
     actionPose(context,clip,motion,phase,x,y,size) {
       const cell=A.locomotion.cell, gaits=A.choreo.gaits;

@@ -307,7 +307,8 @@
         "arrival": 5.2,
         "style": "bolt",
         "voice": "crossbow",
-        "effect": "arrow"
+        "effect": "arrow",
+        "shortBolt": true
       },
       "skill": {
         "sheet": "ranger",
@@ -316,7 +317,8 @@
         "arrival": 5.95,
         "style": "bolt",
         "voice": "crossbow",
-        "effect": "arrow"
+        "effect": "arrow",
+        "shortBolt": true
       }
     },
     "kite": {
@@ -347,7 +349,8 @@
         "arrival": 5.75,
         "style": "bolt",
         "voice": "crossbow",
-        "effect": "arrow"
+        "effect": "arrow",
+        "shortBolt": true
       }
     }
   }

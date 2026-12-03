@@ -135,13 +135,14 @@
       angle:((data.index||0)%5-2)*.16,
     };
   }
-  function flyingArrow(d,x,y,a,color,power,reduced) {
+  function flyingArrow(d,x,y,a,color,power,reduced,shortBolt) {
     d.save();d.translate(x,y);d.rotate(a);
-    if(!reduced) line(d,color,-15*power,0,-7*power,0,1);
-    line(d,'#272225',-7*power,0,0,0,2.8);
-    line(d,'#f6d59a',-7*power,0,-1,0,1.05);
-    line(d,color,-7*power,0,-5*power,1.15,1.3);
-    line(d,color,-7*power,0,-5*power,-1.15,1.3);
+    const shaft=(shortBolt?4.8:7)*power,tail=(shortBolt?8.5:15)*power;
+    if(!reduced) line(d,color,-tail,0,-shaft,0,shortBolt?.75:1);
+    line(d,'#272225',-shaft,0,0,0,shortBolt?2.15:2.8);
+    line(d,'#f6d59a',-shaft,0,-1,0,1.05);
+    line(d,color,-shaft,0,-shaft+1.45,shortBolt?.75:1.15,1.2);
+    line(d,color,-shaft,0,-shaft+1.45,shortBolt?-.75:-1.15,1.2);
     d.fillStyle='#fff2c7';d.beginPath();d.moveTo(1,0);
     d.lineTo(-2,-1.6);d.lineTo(-2,1.6);d.fill();
     d.restore();
@@ -189,7 +190,7 @@
       return;
     }
     if((draw||clip?.style==='bolt') && age>=launch && travel<1) {
-      flyingArrow(d,ix,iy,a,skill?color:'#dbc897',power,reduced);
+      flyingArrow(d,ix,iy,a,skill?color:'#dbc897',power,reduced,clip?.shortBolt);
     } else if(!draw && clip?.style!=='contact' && age>=Math.max(.55,launch) && travel<1) {
       const size=(near?23:13)*power;
       if(p.style==='arrow' || !near) {
