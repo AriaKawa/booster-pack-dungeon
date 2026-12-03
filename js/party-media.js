@@ -13,6 +13,7 @@
   const icons=indices('shield blade bow spell cross hammer mail coat mantle ring lantern idol compass chest crown flame');
   const hud=indices('gold shard sound muted pack cards cache skirmish elite camp shrine boss tonic barrier speed heart');
   const effects=indices('slash arrow fire lightning guard heal poison impact frost summon burst rune');
+  const combatEffects=indices('bolt ember ice lightning arcane mend ward venom');
   const enemies=Object.keys(A.ENEMIES);
   const packs=Object.keys(A.PACKS);
 
@@ -47,9 +48,9 @@
       if(!animationLoad) {
         const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+actorRevision]);
         const actionSheets=Object.entries(A.choreo.sheets);
-        for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v=crossbow2']);
-        requests.push(['crossbowCarry','crossbow-carry.webp?v=crossbow2']);
-        requests.push(['bowMotion','bow-motion.webp?v=front-run2']);
+        for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v=perspective1']);
+        requests.push(['crossbowCarry','crossbow-carry.webp?v=perspective1']);
+        requests.push(['bowMotion','bow-motion.webp?v=front-run2'],['combatEffects','combat-effects.png?v=1']);
         requests.push(['floor','floor.webp?v=floor1'],['pillar','prop-pillar.png?v=floor1'],['rubble','prop-rubble.png?v=floor1'],['fissure','prop-fissure.png?v=floor1']);
         animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{
           bowTips=readGripSheet(images.bowMotion,bowColumns,bowRows);
@@ -70,6 +71,9 @@
     terrain(context,name,x,y,width,height) { context.drawImage(images[name],x,y,width,height); },
     effect(context,name,x,y,width,height) { this.draw(context,'effects',effects[name]??effects.impact,x,y,width,height); },
     hasEffect(name) { return Object.hasOwn(effects,name); },
+    combatEffect(context,name,x,y,width,height) {
+      context.drawImage(images.combatEffects,combatEffects[name]*16,0,16,12,x,y,width,height);
+    },
     // A sprite is an enemy id, a hero id, or a creature look {id, sheet, cell} from A.CREATURES.
     place(id,enemy) {
       if(enemy) return A.ENEMIES[id]?['enemies',enemies.indexOf(id)]:null;

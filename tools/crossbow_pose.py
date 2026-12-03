@@ -14,14 +14,14 @@ PIKE = (
     ((35,34),(26,27),(34,28),((28,29),(35,28),(43,25),(51,26),(55,39),(50,44),(32,43),(26,38))),
     ((35,34),(25,28),(35,27),((28,30),(39,30),(43,26),(51,28),(55,44),(49,47),(31,43),(26,38))),
     ((34,33),(25,28),(40,27),((24,31),(39,30),(46,24),(49,29),(54,40),(53,45),(35,44),(23,39))),
-    ((23,32),(24,29),(31,27),((14,22),(22,23),(25,31),(30,34),(29,40),(18,43),(12,42),(12,36))),
+    ((22,32),(24,29),(31,27),((14,22),(22,23),(25,31),(30,34),(29,40),(18,43),(12,42),(12,36))),
     ((39,30),(35,29),(39,25),((41,20),(50,18),(57,17),(54,29),(49,38),(39,43),(34,40),(34,32))),
 )
 SHELL = (
     ((36,34),(27,28),(35,28),((27,29),(35,29),(43,25),(50,28),(53,37),(48,44),(33,43),(24,38))),
     ((35,34),(25,28),(35,26),((28,29),(38,29),(43,26),(50,29),(56,44),(50,47),(30,42),(24,38))),
     ((34,33),(23,28),(41,27),((22,31),(33,31),(43,29),(47,32),(52,42),(48,47),(32,44),(21,40))),
-    ((45,29),(42,31),(39,24),()),
+    ((18,30),(21,30),(27,25),()),
     ((43,30),(38,30),(39,24),((46,17),(53,18),(53,26),(50,36),(47,43),(40,44),(38,38),(41,30))),
 )
 # Small chest patches fill the area previously covered by the held crossbow.
@@ -33,8 +33,6 @@ CHEST = (
     ((35,26),(42,24),(46,29),(43,38),(41,41),(35,38),(34,31)),
 )
 SHELL_OCCLUSION = {
-    3: ((17,21),(24,20),(29,20),(38,21),(43,23),(47,30),(47,39),
-        (43,46),(37,50),(27,50),(20,46),(17,40),(15,33)),
     4: ((19,21),(26,19),(34,21),(39,25),(42,31),(41,39),(36,45),
         (31,49),(24,51),(17,49),(14,44),(13,37),(14,30)),
 }
@@ -187,18 +185,19 @@ def pose(source, view, offset, phase, shell):
 
     fingers(support)
     fingers(reload)
-    frame.alpha_composite(kit)
+    if view==3:
+        # Seen from straight behind, both hands and the stock are on the
+        # far side of the chest. Only the left limb can escape the outline.
+        aperture=Image.new("L",source.size)
+        ImageDraw.Draw(aperture).rectangle((0,0,25+ox,63),fill=255)
+        kit.putalpha(ImageChops.multiply(kit.getchannel("A"),aperture))
+        kit.alpha_composite(frame)
+        return kit,nose
 
-    # The helmet and shell occlude whatever is held behind them. Crop with
-    # the character silhouettes, never a straight screen-space cut.
-    if view in (3,4):
+    frame.alpha_composite(kit)
+    if view==4 and shell:
         mask=Image.new("1",source.size)
-        stencil=ImageDraw.Draw(mask)
-        if shell:
-            stencil.polygon(place(SHELL_OCCLUSION[view]),fill=1)
-        if view==3:
-            stencil.polygon(place(((24,10),(38,9),(43,14),(43,24),
-                                   (39,28),(28,27),(24,23))),fill=1)
+        ImageDraw.Draw(mask).polygon(place(SHELL_OCCLUSION[view]),fill=1)
         cover=Image.new("RGBA",source.size)
         cover.paste(source,(0,0),mask)
         frame.alpha_composite(cover)

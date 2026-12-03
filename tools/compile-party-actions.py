@@ -4,7 +4,7 @@ from math import hypot
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 from crossbow_pose import pose as crossbow_pose
 from party_action_profiles import EXTRA
@@ -33,7 +33,7 @@ WREN = ((36,30,41,37,((42,32),(42,39),(40,45))),
 FLINT = ((38,30,41,37,((43,33),(41,39),(41,49))),
          (38,31,42,37,((44,35),(43,40),(43,48))),
          (41,30,45,37,((43,32),(44,41),(44,51))),
-         (23,31,21,38,((-22,32),(-21,39),(-21,48))),
+         (23,31,21,38,((-22,32),(-21,39),(-21,54))),
          (23,32,20,40,((-22,34),(-20,40),(-21,48))))
 FLINT_SHIELD = ((24,29,19,34,((-22,24),(-23,31),(-20,42),(-16,48))),
                 (24,30,20,35,((-22,24),(-23,33),(-20,42),(-17,47))),
@@ -49,7 +49,7 @@ CINDER = ((37,30,43,31,((42,5),(42,25),(42,40),(41,53))),
           (37,32,45,32,((45,5),(43,25),(43,41),(42,53))),
           (40,31,45,32,((44,4),(44,23),(43,39),(43,54))),
           (24,30,18,31,((-18,9),(-22,22),(-20,38),(-21,52))),
-          (37,28,44,29,((44,4),(43,22),(44,39),(43,51))))
+          (37,28,44,29,((42,4),(41,21),(44,39),(43,53))))
 # The grip is keyed in depth, side and lift relative to the resting grip. Tool angles are separate.
 # All lengths are in the original sprite's pixels. Frames mark preparation, aim, contact and recovery.
 DAGGER = (((-5,0,-2),(-8,0,4),(10,0,-4),(2,0,-1)),
@@ -105,49 +105,71 @@ def arm(d, shoulder, elbow, wrist, colors):
     d.line(((wx-1,wy),(wx+1,wy-1)),fill=leather)
 
 
-def blade(d, hand, tip, sword):
+def blade(d, hand, tip, sword, view):
     dx,dy=tip[0]-hand[0],tip[1]-hand[1]
     span=max(1,hypot(dx,dy))
     cross=(-dy/span,dx/span)
-    d.polygon(line_shape(hand,tip,2 if sword else 1.65,.45),fill=DARK)
-    d.polygon(line_shape(hand,tip,1.1 if sword else .6,0),fill="#a4b1c2" if sword else "#aebbd2")
-    d.line((hand,tip),fill="#edf0e4")
-    a=(round(hand[0]+cross[0]*2),round(hand[1]+cross[1]*2))
-    b=(round(hand[0]-cross[0]*2),round(hand[1]-cross[1]*2))
-    d.line((a,b),fill="#af8151")
+    def edge(t,width):
+        return (round(hand[0]+dx*t+cross[0]*width),round(hand[1]+dy*t+cross[1]*width))
+    broad=(2.5 if sword else 2.08)*(.83 if view in (2,3) else 1)
+    contour=(edge(.03,-broad*.85),edge(.21,-broad),edge(.75,-broad*.64),tip,
+             edge(.89,broad*.90),edge(.23,broad),edge(.03,broad*.83))
+    d.polygon(contour,fill=DARK)
+    d.polygon((edge(.14,-broad*.42),edge(.74,-broad*.34),edge(.95,0),
+               edge(.70,broad*.46),edge(.19,broad*.54)),fill="#9aabbe" if sword else "#93a0b4")
+    d.line((edge(.16,0),edge(.76,0),edge(.94,0)),fill="#dfe7dc")
+    d.line((edge(.12,broad*.77),edge(.63,broad*.56)),fill="#56667d")
+    if span>3.5:
+        d.line((edge(0,-broad),edge(0,broad)),fill="#bb915a" if sword else "#94714e")
 
 
 def shield(d, grip, view, thorn=False):
     x,y=grip
+    width=(5,6,8,5,5)[view]
+    rear=view in (3,4)
+    skew=(0,-1,0,0,1)[view]
+    def points(coords):
+        return [(round(x+u*width),round(y+v+u*skew)) for u,v in coords]
     if thorn:
-        d.ellipse((x-7,y-7,x+7,y+7),fill=DARK)
-        d.ellipse((x-6,y-6,x+6,y+6),fill="#94835a")
-        d.ellipse((x-4,y-5,x+4,y+5),fill="#724e35")
-        d.arc((x-4,y-3,x+4,y+4),40,290,fill="#c4a475")
-        d.line(((x-1,y-4),(x-1,y+3),(x+2,y+4)),fill="#9caa5e")
+        box=(x-width,y-8,x+width,y+8)
+        d.ellipse(box,fill=DARK)
+        d.ellipse((x-width+1,y-7,x+width-1,y+7),fill="#887b4f" if rear else "#ad9360")
+        d.ellipse((x-width+2,y-6,x+width-2,y+6),fill="#6c5037" if rear else "#805840")
+        d.arc((x-width+2,y-5,x+width-2,y+5),105,300,fill="#aa8756")
+        if not rear:
+            d.line(((x-1,y-4),(x-1,y+3),(x+2,y+4)),fill="#b4b874")
         return
-    w=6 if view in (2,3) else 5
-    p=((x-w,y-5),(x-2,y-8),(x+3,y-7),(x+w,y-4),(x+w,y+3),(x,y+10),(x-w,y+5))
-    d.polygon(p,fill=DARK)
-    d.polygon(((x-w+1,y-4),(x-2,y-7),(x+3,y-6),(x+w-1,y-3),
-               (x+w-1,y+3),(x,y+8),(x-w+1,y+4)),fill="#b68b53")
-    d.polygon(((x-w+2,y-3),(x-1,y-5),(x+2,y-5),(x+w-2,y-2),
-               (x+w-2,y+2),(x,y+6),(x-w+2,y+3)),fill="#3d507b")
-    d.line(((x,y-3),(x,y+4)),fill="#d4a767")
-    d.line(((x-2,y),(x+2,y)),fill="#d4a767")
+    d.polygon(points(((-1,-5),(-.35,-8),(.55,-7),(1,-4),(1,3),(0,10),(-1,5))),fill=DARK)
+    d.polygon(points(((-.82,-4),(-.34,-7),(.51,-6),(.82,-3),(.82,3),(0,8),(-.82,4))),
+              fill="#927552" if rear else "#d0a96e")
+    d.polygon(points(((-.64,-3),(-.25,-5),(.47,-5),(.66,-2),(.66,2),(0,6),(-.64,3))),
+              fill="#384156" if rear else "#4b628a")
+    d.line(points(((-.54,-2),(-.22,-4),(.42,-4))),fill="#67758d")
+    if not rear:
+        d.line(((x,y-3),(x,y+4)),fill="#dfbd7e")
+        d.line(((x-2,y),(x+2,y)),fill="#dfbd7e")
 
 
-def staff(d, grip, tip, phase, prop):
+def staff(d, grip, tip, phase, prop, view):
     x,y=grip
     dx,dy=tip[0]-x,tip[1]-y
     butt=(round(x-dx*.58),round(y-dy*.58))
     d.line((butt,tip),fill=DARK,width=4)
     d.line((butt,tip),fill="#936443",width=2)
+    d.line((butt,grip),fill="#bc9165")
+    band=(round(x+dx*.69),round(y+dy*.69))
+    d.point(band,fill="#d4b390")
     tx,ty=tip
     if prop=='ice':
         d.polygon(((tx,ty-5),(tx+4,ty-1),(tx+3,ty+4),(tx-2,ty+4),(tx-4,ty)),fill=DARK)
         d.polygon(((tx,ty-4),(tx+3,ty-1),(tx+2,ty+3),(tx-2,ty+3),(tx-3,ty)),fill="#8ba7cd")
         d.line(((tx-1,ty+1),(tx,ty-3),(tx+2,ty-1)),fill="#ecf6f0")
+        return
+    if prop=='mirror' and view in (3,4):
+        width=2 if view==3 else 3
+        d.ellipse((tx-width,ty-6,tx+width,ty+6),fill=DARK)
+        d.ellipse((tx-width+1,ty-5,tx+width-1,ty+5),fill="#9c805f")
+        d.line(((tx-width+1,ty-2),(tx-width+1,ty+2)),fill="#d1b28a")
         return
     if prop=='mirror':
         d.ellipse((tx-4,ty-6,tx+4,ty+6),fill=DARK)
@@ -290,12 +312,16 @@ def lean(image, view, phase, prop):
     weight=(1,1,3,1) if prop in ('sword','dagger','shield','thorn','flail','stone','hook','wrap','twin') else (0,1,2,1)
     advance=(-weight[0],-weight[1],weight[2],weight[3])[phase]
     ax,ay=VIEWS[view][:2]
+    # A visible shoulder turn still reads when the striking hand is hidden.
+    turn=(0,-1,1,0)[phase] if view==3 else 0
+    xlean=ax*advance+turn
+    ylean=ay*advance*.48+((0,0,-.35,1.14)[phase] if view==3 else 0)
     output=Image.new('RGBA',image.size)
     for y in range(CELL):
         scale=min(1,max(0,(43-y)/11))
-        dx,dy=round(ax*advance*scale),round(ay*advance*scale*.48)
+        dx,dy=round(xlean*scale),round(ylean*scale)
         output.paste(image.crop((0,y,CELL,y+1)),(dx,y+dy))
-    return output,(round(ax*advance),round(ay*advance*.48))
+    return output,(round(xlean),round(ylean))
 
 
 def clean_specks(image):
@@ -344,25 +370,32 @@ def cel(source, fit, motion, prop, phase, view, colors, offset):
     else:
         brush.polygon([*section,(outward,section[-1][1]),(outward,section[0][1])],fill=(0,0,0,0))
     frame,(dx,dy)=lean(frame,view,phase,prop)
-    d=ImageDraw.Draw(frame)
+    # Paint the gear on its own layer. Rear armor, hoods and cloaks can
+    # then cover the hand or the inner length of a weapon in that angle.
+    gear=Image.new('RGBA',frame.size)
+    d=ImageDraw.Draw(gear)
     sx,sy=sx+ox+dx,sy+oy+dy
     shoulder=(sx,sy)
-    wrist=translate((gx+ox+dx,gy+oy+dy),motion[0][phase],view)
+    wx,wy=translate((gx+ox+dx,gy+oy+dy),motion[0][phase],view)
+    wrist=(max(6,min(57,wx)),max(7,min(56,wy)))
     elbow=(round(sx+(wrist[0]-sx)*.43), round(sy+(wrist[1]-sy)*.45+(0,1,0,2)[phase]))
     orientation,lift=motion[1][phase]
+    if view in (2,3):
+        orientation*=.80
     tx,ty=translate(wrist,(orientation,0,-lift),view)
-    tip=(max(5,min(58,tx)),max(6,min(56,ty)))
+    tip=(max(8,min(56,tx)),max(9,min(54,ty))) if prop=='lightning' else (
+        max(5,min(58,tx)),max(6,min(56,ty)))
     if prop=='bow':
         tip=shoot_bow(d,wrist,elbow,shoulder,view,phase,colors)
     else:
         arm(d,shoulder,elbow,wrist,colors)
         if prop in ('dagger','sword','twin'):
-            blade(d,wrist,tip,prop=='sword')
+            blade(d,wrist,tip,prop=='sword',view)
         elif prop in ('shield','thorn'):
             shield(d,wrist,view,prop=='thorn')
             tip=wrist
         elif prop in ('fire','ice','mirror','lightning'):
-            staff(d,wrist,tip,phase,prop)
+            staff(d,wrist,tip,phase,prop,view)
         elif prop in ('flail','hook'):
             hooked_iron(d,wrist,tip,view,prop=='flail')
         elif prop in ('stone','wrap'):
@@ -372,6 +405,21 @@ def cel(source, fit, motion, prop, phase, view, colors, offset):
             tip=small_prop(d,wrist,tip,prop,phase)
         elif prop=='remedy':
             tip=remedy(d,wrist,phase)
+    if view==3:
+        gear.alpha_composite(frame)
+        frame=gear
+    elif view==4:
+        # The far hand can show up beside the hood, but it cannot paint
+        # over the portion of the shoulder and back facing the camera.
+        mask=Image.new('L',frame.size)
+        ImageDraw.Draw(mask).polygon([(x+ox+dx,y+oy+dy) for x,y in
+            ((18,12),(34,12),(37,25),(35,33),(35,44),(21,46),(14,38))],fill=255)
+        body=frame.copy()
+        body.putalpha(ImageChops.multiply(body.getchannel('A'),mask))
+        frame.alpha_composite(gear)
+        frame.alpha_composite(body)
+    else:
+        frame.alpha_composite(gear)
     return clean_specks(frame),tuple(max(0,min(63,v)) for v in tip)
 
 

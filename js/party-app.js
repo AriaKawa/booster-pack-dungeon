@@ -1011,15 +1011,16 @@
         replay.effects.push(item);
         const at=i+(release?windup+release:impact);
         const sound=name=>replay.audio.push({name,at});
-        if(e.type==='skill') {
-          const role=u?.role;
-          sound(clip?.voice||(launch?'bowRelease':role==='Mage'?'fireCast':role==='Ranger'?'strike':role==='Support'?'power':'strike'));
-          replay.log.unshift(lookup(u)?.name+' · '+e.name);
-        } else if(e.type==='attack') {
-          sound(clip?.voice||(launch?'bowRelease':u?.side==='enemy'?'enemyStrike':u?.role==='Mage'?'fireCast':'strike'));
+        if(e.type==='attack'||e.type==='skill') {
+          const voice=clip?.shortBolt?'combatBolt':launch||clip?.style==='bolt'?'combatBow':
+            clip?.voice==='block'?'combatGuard':
+            ['Mage','Support'].includes(u?.role)?'combatCast':'combatSwing';
+          sound(voice);
+          if(e.type==='skill')replay.log.unshift(lookup(u)?.name+' · '+e.name);
         } else if(e.type==='hit') {
-          if(e.blocked) sound('blocked');
-          if(e.n) sound(['poison','burn','bleed'].includes(e.kind)?'poison':e.kind==='thorns'?'thorns':v?.side==='party'?'hurt':e.n>=55?'bighit':'hit');
+          if(e.blocked) sound('combatGuard');
+          if(e.n) sound(['poison','burn','bleed','thorns','hazard'].includes(e.kind)?'combatStatus':
+            v?.side==='party'?'combatHurt':'combatHit');
         } else if(e.type==='phase') {
           sound('phase');replay.log.unshift(e.name+' enters its second phase');
         } else if(e.type==='summon') {
@@ -1030,9 +1031,9 @@
         } else if(e.type==='death') {
           const fallen=v?.look?A.creatureName(v.id,1):v?.echo?'echo':null;
           sound('death');replay.log.unshift(fallen?'A '+fallen+' falls':lookup(v)?.name+' falls');
-        } else if(e.type==='heal') sound('heal');
-        else if(e.type==='block') sound('block');
-        else if(e.type==='status') sound(e.status==='poison'?'poison':['mark','stun','weak','slow'].includes(e.status)?'debuff':'buff');
+        } else if(e.type==='heal') sound('combatHeal');
+        else if(e.type==='block') sound('combatGuard');
+        else if(e.type==='status') sound('combatStatus');
       }
       replay.log.splice(10);
     }
@@ -1043,7 +1044,8 @@
         cues.add(item.name);
         return false;
       });
-      const order=['phase','death','heal','bighit','hurt','hit','blocked','summon','block','poison','thorns','fireCast','power','bowRelease','crossbow','strike','enemyStrike','debuff','buff'];
+      const order=['phase','death','combatHurt','combatHit','combatGuard','summon','combatHeal',
+        'combatBolt','combatBow','combatCast','combatSwing','combatStatus'];
       order.filter(name=>cues.has(name)).slice(0,3).forEach(cue);
     }
     function end() {

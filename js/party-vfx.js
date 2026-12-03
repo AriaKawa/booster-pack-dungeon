@@ -135,23 +135,93 @@
       angle:((data.index||0)%5-2)*.16,
     };
   }
-  function flyingArrow(d,x,y,a,color,power,reduced,shortBolt) {
-    d.save();d.translate(x,y);d.rotate(a);
-    const shaft=(shortBolt?4.8:7)*power,tail=(shortBolt?8.5:15)*power;
-    if(!reduced) line(d,color,-tail,0,-shaft,0,shortBolt?.75:1);
-    line(d,'#272225',-shaft,0,0,0,shortBolt?2.15:2.8);
-    line(d,'#f6d59a',-shaft,0,-1,0,1.05);
-    line(d,color,-shaft,0,-shaft+1.45,shortBolt?.75:1.15,1.2);
-    line(d,color,-shaft,0,-shaft+1.45,shortBolt?-.75:-1.15,1.2);
-    d.fillStyle='#fff2c7';d.beginPath();d.moveTo(1,0);
-    d.lineTo(-2,-1.6);d.lineTo(-2,1.6);d.fill();
+  const spellLooks={
+    fire:['ember','#f49c69'], frost:['ice','#aedbe0'], lightning:['lightning','#e4c8f3'],
+    rune:['arcane','#d4a7eb'], heal:['mend','#b0e9ab'], guard:['ward','#a3d7d4'],
+    poison:['venom','#b6d98d'], summon:['arcane','#d0a2d6'], burst:['ember','#efa787'],
+  };
+  function pixel(d,x,y,color,size=1) {
+    d.fillStyle=color;d.fillRect(Math.round(x-size/2),Math.round(y-size/2),size,size);
+  }
+  function combatSprite(d,name,x,y,w,h,a=0,front=false) {
+    d.save();d.translate(Math.round(x),Math.round(y));d.rotate(a);
+    d.imageSmoothingEnabled=false;
+    A.media.combatEffect(d,name,front?-w*.955:-w/2,-h/2,w,h);
     d.restore();
+  }
+  function flyingArrow(d,x,y,a,color,power,reduced) {
+    d.save();d.translate(x,y);d.rotate(a);
+    if(!reduced) line(d,color,-15*power,0,-7*power,0,.85);
+    line(d,'#272225',-7*power,0,0,0,2.4);
+    line(d,'#f6d59a',-7*power,0,-1,0,1);
+    line(d,color,-7*power,0,-5*power,1,1);
+    line(d,color,-7*power,0,-5*power,-1,1);
+    d.fillStyle='#fff2c7';d.beginPath();d.moveTo(1,0);
+    d.lineTo(-2,-1.35);d.lineTo(-2,1.35);d.fill();
+    d.restore();
+  }
+  function flyingBolt(d,x,y,a,power,reduced) {
+    if(!reduced) {
+      const tx=Math.cos(a),ty=Math.sin(a);
+      d.save();d.globalAlpha=.46;
+      pixel(d,x-tx*12,y-ty*12,'#bd8b5f',1);
+      d.restore();
+    }
+    combatSprite(d,'bolt',x,y,9.8*power,7.35*power,a,true);
+  }
+  function glints(d,x,y,color,age,reduced,count=4) {
+    const fade=1-limit(age),distance=3+12*limit(age);
+    d.save();d.globalAlpha=fade*.72;
+    for(let i=0;i<(reduced?2:count);i++) {
+      const a=i*2.399+.4;
+      const radius=distance*(.68+(i%3)*.14);
+      pixel(d,x+Math.cos(a)*radius,y+Math.sin(a)*radius*.62-age*2,color,i===0?2:1);
+    }
+    d.restore();
+  }
+  function spellFlight(d,look,{age,launch,reach,from,to,travel,x,y,a,reduced,self,power,group}) {
+    const [sprite,color]=look;
+    if(age<launch) {
+      const ready=limit((age-launch+1)/1);
+      if(ready>0) {
+        d.save();d.globalAlpha=ready*.8;
+        pixel(d,from.x,from.y,color,2);
+        if(ready>.6&&!reduced) pixel(d,from.x-3,from.y+2,color);
+        d.restore();
+      }
+      return;
+    }
+    const since=age-launch;
+    if(self) {
+      if(since<4.7) {
+        if(since<1.2)combatSprite(d,sprite,from.x,from.y,10,7.5);
+        glints(d,from.x,from.y,color,since/4.7,reduced,5);
+      }
+      return;
+    }
+    if(travel<1) {
+      const size=(sprite==='arcane'?12:13)*Math.min(1.12,power);
+      combatSprite(d,sprite,x,y,size,size*.75,a);
+      if(!reduced) {
+        const tx=Math.cos(a),ty=Math.sin(a);
+        d.save();d.globalAlpha=.52;
+        pixel(d,x-8*tx,y-8*ty,color,2);
+        d.globalAlpha=.25;pixel(d,x-12*tx,y-12*ty,color);
+        d.restore();
+      }
+      return;
+    }
+    const after=age-reach;
+    if(after<3.8) {
+      if(after<1.1)combatSprite(d,sprite,to.x,to.y,12,9,a);
+      glints(d,to.x,to.y,color,after/3.8,reduced,group?6:4);
+    }
   }
   function attack(d,item,age,reduced) {
     const {event:e,from,to,launch:draw,launchFrom,clip,release}=item;
     if(!from || !to)return;
     const p=getProfile(from),skill=e.type==='skill';
-    const name=skill?p.skill:clip?.effect||p.basic;
+    const name=p.style==='arc'?(clip?.effect||p.skill||p.basic):skill?p.skill:clip?.effect||p.basic;
     const color=colors[name]||p.color;
     const self=skill&&p.self;
     const near=p.style==='melee',reach=reachTime(from,skill);
@@ -173,6 +243,14 @@
     const ix=lerp(ax,bx,travel),iy=lerp(ay,by,travel)-lift(travel);
     const power=skill?1.04+p.rare*.08:1;
     const wave=skill&&p.group;
+    if(p.style==='arc') {
+      const look=spellLooks[name]||spellLooks.rune;
+      spellFlight(d,look,{
+        age,launch,reach,from:{x:ax,y:ay},to:{x:to.cx,y:to.cy-7},
+        travel,x:ix,y:iy,a,reduced,self,power,group:wave,
+      });
+      return;
+    }
     if(!release&&age<2) {
       const glow=(1-age/2);
       const type=self?name:skill?'rune':name;
@@ -190,7 +268,10 @@
       return;
     }
     if((draw||clip?.style==='bolt') && age>=launch && travel<1) {
-      flyingArrow(d,ix,iy,a,skill?color:'#dbc897',power,reduced,clip?.shortBolt);
+      if(clip?.shortBolt) {
+        // On the north view, the character masks the bolt until it clears the hidden rail.
+        if(e.facing!==6||travel>.095)flyingBolt(d,ix,iy,a,power,reduced);
+      } else flyingArrow(d,ix,iy,a,skill?color:'#dbc897',power,reduced);
     } else if(!draw && clip?.style!=='contact' && age>=Math.max(.55,launch) && travel<1) {
       const size=(near?23:13)*power;
       if(p.style==='arrow' || !near) {
@@ -235,8 +316,16 @@
     if(!kind)return;
     const decay=1-limit(time/(e.type==='phase'?12:6.8)),color=colors[kind];
     const size=(e.type==='phase'?46:e.type==='death'?29:e.type==='hit'&&e.n>=55?25:e.type==='status'?14:19)*(reduced?.82:1);
-    if(decay>0) {
-      stamp(d,kind,x,y,size+time*1.45,size+time*1.45,decay*(e.type==='status'?.43:.71),time*.10);
+    if(decay>0 && e.type==='hit') {
+      if(e.n && ['strike','skill'].includes(e.kind)) {
+        if(mode(item.from)!=='arc') glints(d,x,y,'#f5d9a3',time/3.5,reduced,e.n>=55?5:3);
+      } else if(e.blocked) {
+        d.save();d.globalAlpha=decay*.68;
+        combatSprite(d,'ward',x,y,11+time*.6,8.5);
+        d.restore();
+      } else glints(d,x,y,color,time/4.4,reduced,3);
+    } else if(decay>0) {
+      stamp(d,kind,x,y,size+time*1.45,size+time*1.45,decay*(e.type==='status'?.35:.58),time*.10);
       if(e.type==='block'||e.type==='heal'||e.type==='phase'||e.type==='summon')
         ring(d,x,y+7,7+time*3.2,color,decay*.59,time*.19,16,1);
       if(!reduced && ['hit','death','phase','heal'].includes(e.type))

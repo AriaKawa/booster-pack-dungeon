@@ -165,6 +165,36 @@
       arp([196, 262, 392], 0.14, { type: 'sine', vol: 0.17, dur: 0.4 });
       noise(0.32, { filter: 'highpass', freq: 6900, delay: 0.3, vol: 0.13 });
     },
+    combatSwing() {
+      noise(.052, { filter: 'bandpass', freq: 1740, end: 2700, vol: .088 });
+      tone(322, .042, { end: 200, type: 'sine', vol: .038 });
+    },
+    combatBow() {
+      tone(397, .054, { end: 206, type: 'triangle', vol: .078 });
+      noise(.068, { filter: 'bandpass', freq: 2260, end: 3360, vol: .054 });
+    },
+    combatBolt() {
+      noise(.037, { filter: 'bandpass', freq: 2310, end: 1410, vol: .12 });
+      tone(238, .043, { end: 141, type: 'triangle', vol: .085 });
+    },
+    combatCast() {
+      tone(522, .064, { end: 690, type: 'sine', vol: .076 });
+      tone(1043, .052, { end: 830, type: 'sine', delay: .019, vol: .035 });
+    },
+    combatHit() {
+      noise(.038, { filter: 'lowpass', freq: 1280, end: 840, vol: .11 });
+      tone(213, .049, { end: 111, type: 'sine', vol: .075 });
+    },
+    combatHurt() {
+      noise(.055, { filter: 'lowpass', freq: 740, end: 410, vol: .09 });
+      tone(138, .075, { end: 67, type: 'sine', vol: .115 });
+    },
+    combatGuard() {
+      noise(.037, { filter: 'bandpass', freq: 2890, end: 1380, vol: .094 });
+      tone(629, .045, { end: 382, type: 'triangle', vol: .059 });
+    },
+    combatHeal: () => arp([587,784], .035, { dur:.075, type:'sine', vol:.059 }),
+    combatStatus: () => tone(360,.047,{end:303,type:'sine',vol:.04}),
     strike() {
       noise(0.1, { filter: 'bandpass', freq: 1700, end: 3900, vol: 0.37 });
       tone(330, 0.085, { end: 155, vol: 0.12 });
