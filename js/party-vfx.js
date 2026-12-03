@@ -152,7 +152,7 @@
   function flyingArrow(d,x,y,a,color,power,reduced) {
     d.save();d.translate(x,y);d.rotate(a);
     if(!reduced) line(d,color,-15*power,0,-7*power,0,.85);
-    line(d,'#272225',-7*power,0,0,0,2.4);
+    line(d,'#514235',-7*power,0,0,0,2.05);
     line(d,'#f6d59a',-7*power,0,-1,0,1);
     line(d,color,-7*power,0,-5*power,1,1);
     line(d,color,-7*power,0,-5*power,-1,1);

@@ -7,7 +7,7 @@
     ui:[4,26,26], hud:[4,26,26], effects:[4,48,48],
   };
   const motionSheets=['Tank','Fighter','Ranger','Mage','Support','Legends','enemies'];
-  const actorRevision='front-run2';
+  const actorRevision='soft-outlines1';
   const images={},urls=new Map();
   const indices=(names)=>Object.fromEntries(names.split(' ').map((name,i)=>[name,i]));
   const icons=indices('shield blade bow spell cross hammer mail coat mantle ring lantern idol compass chest crown flame');
@@ -39,7 +39,7 @@
   A.media={
     load() {
       return Promise.all(Object.keys(sheets).map(name=>{
-        const revision=motionSheets.includes(name)?'?v='+actorRevision:'';
+        const revision=motionSheets.includes(name)||name==='gear'?'?v='+actorRevision:'';
         return loadSheet([name,name.toLowerCase()+'.png'+revision]);
       }));
     },
@@ -48,9 +48,9 @@
       if(!animationLoad) {
         const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+actorRevision]);
         const actionSheets=Object.entries(A.choreo.sheets);
-        for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v=perspective1']);
-        requests.push(['crossbowCarry','crossbow-carry.webp?v=perspective1']);
-        requests.push(['bowMotion','bow-motion.webp?v=front-run2'],['combatEffects','combat-effects.png?v=1']);
+        for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v='+actorRevision]);
+        requests.push(['crossbowCarry','crossbow-carry.webp?v='+actorRevision]);
+        requests.push(['bowMotion','bow-motion.webp?v='+actorRevision],['combatEffects','combat-effects.png?v='+actorRevision]);
         requests.push(['floor','floor.webp?v=floor1'],['pillar','prop-pillar.png?v=floor1'],['rubble','prop-rubble.png?v=floor1'],['fissure','prop-fissure.png?v=floor1']);
         animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{
           bowTips=readGripSheet(images.bowMotion,bowColumns,bowRows);
