@@ -89,10 +89,29 @@
   background:#1a2420
 }
 #game.hub .clearing{
-  position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:
-    linear-gradient(180deg,#0e171599,transparent 26%,transparent 62%,#0d1514bd),
-    url('assets/open-trail/clearing-dusk.webp') center 59%/cover no-repeat #1a2420
+  --camp-x:50%;--camp-y:59%;
+  position:absolute;inset:0;z-index:-1;pointer-events:none;container-type:size;
+  background:#1a2420
+}
+#game.hub .clearing-art{
+  position:absolute;left:var(--camp-x);top:var(--camp-y);
+  width:max(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941;
+  transform:translate(calc(-1 * var(--camp-x)),calc(-1 * var(--camp-y)));
+  background:url('assets/open-trail/clearing-card.webp') center/100% 100% no-repeat
+}
+#game.hub .clearing::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,#0e171599,transparent 26%,transparent 62%,#0d1514bd)
+}
+#game.hub .camp-fire{
+  position:absolute;left:6.82%;top:76.1%;width:7.18%;aspect-ratio:40/44;
+  transform:translate(-50%,-100%);image-rendering:pixelated;
+  background:url('assets/open-trail/camp-flame.png') 0 0 / 800% 100% no-repeat;
+  animation:camp-flame 1.08s steps(8,jump-none) infinite
+}
+@keyframes camp-flame{to{background-position-x:100%}}
+@media(prefers-reduced-motion:reduce){
+  #game.hub .camp-fire{animation:none}
 }
 #game.hub .hub-stats{
   grid-row:1;justify-self:end;gap:clamp(8px,1.3vw,18px);
@@ -147,7 +166,7 @@
   font:400 clamp(15px,1.5vw,21px)/1 var(--vault-title)
 }
 @media(max-width:700px) and (orientation:portrait){
-  #game.hub .clearing{background-position:center,12% center}
+  #game.hub .clearing{--camp-x:6%;--camp-y:50%}
   #game.hub .wordmark{width:min(88vw,490px)}
   #game.hub .hub-actions{margin-top:clamp(24px,9dvh,76px)}
   #game.hub .hub-shortcut{font-size:clamp(15px,4.4vw,21px)}
