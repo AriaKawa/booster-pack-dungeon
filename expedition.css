@@ -1485,7 +1485,7 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
   padding:clamp(12px,2.2dvh,23px) clamp(12px,2.5vw,37px) clamp(22px,5dvh,50px);
   background:
     linear-gradient(180deg,#17131982,transparent 24%,transparent 71%,#1110136b),
-    url('assets/ui/merchant-tent.webp') center/cover no-repeat #19171a;
+    url('assets/ui/packs-tent.webp') center/cover no-repeat #19171a;
   color:var(--merchant-text)
 }
 #game.merchant-page .merchant-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -1541,6 +1541,5 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
 }
 #game.merchant-page .merchant-pending{margin:4px 0 0;text-align:center;color:#e4d9d1}
 @media(max-width:580px){
-  #game.merchant-page{background-position:center,13% center}
   #game.merchant-page .merchant-stock{padding:20px 0 10px}
 }

@@ -501,7 +501,7 @@
       return;
     }
     sealedPack(pack,packTitle(pack),'Open pack',
-      button('go',state.packReturn==='merchant'?'Back to merchant':'Back to shop','small return-packs','data-to="'+state.packReturn+'"'),'quickOpen',
+      button('go',state.packReturn==='merchant'?'Back to packs':'Back to shop','small return-packs','data-to="'+state.packReturn+'"'),'quickOpen',
       ()=>openReward(pack),tear=>opening(tear));
   }
   function sealedPack(pack,label,title,back,quick,open,deal) {
@@ -706,7 +706,7 @@
     if(!block || !pending) return;
     const id=pending.pack;
     const fromTent=state.packReturn==='merchant';
-    const back=fromTent?'merchant':state.packReturn==='packs'?'shop':state.packReturn==='gear'?'equipment':currentTab(state.packReturn);
+    const back=fromTent?'packs':state.packReturn==='packs'?'shop':state.packReturn==='gear'?'equipment':currentTab(state.packReturn);
     block.innerHTML=packDone(pending)?`${button('donePack','Back to '+back,'primary')}${p.packs[id]?button('another','Open another','',`data-id="${id}"`):''}${fromTent?'':button('finds',pending.kind==='hero'?'View recruits':'View armory')}`:
       pending.pulls.length>1?button('revealAll','Reveal all','primary'):'';
   }
