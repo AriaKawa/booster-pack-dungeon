@@ -162,6 +162,49 @@ test('each eighth unlucky pack guarantees Epic+ and duplicates award shards once
   assert.equal(p.shards-before,A.RARITIES[duplicate.rarity].shards);
 });
 
+test('duplicate recruits grant rarity-scaled XP to that hero once and cap at max level', () => {
+  for (const [roll,amount] of [[0,180],[.9,300],[.999999,480]]) {
+    const p=A.newProfile(), driver={setItem(_key,value){this.value=value;},getItem(){return this.value;}};
+    const pack=A.PACKS.vanguard;
+    for(const id of pack.pool) p.heroes[id]=true;
+    p.packs.vanguard=2;
+    const [pull]=A.open(p,'vanguard',()=>roll).pulls;
+    const growth=A.heroProgress(p,pull.id);
+    assert(!pull.newItem);
+    assert(!p.party.includes(pull.id));
+    assert.deepEqual(Object.keys(p.heroGrowth),[pull.id]);
+    assert.equal(pull.heroXP,amount);
+    assert.equal(growth.xp,amount);
+    assert.equal(growth.points,A.heroLevel(amount)-1);
+    assert.equal(p.xp,0);
+    assert.equal(p.shards,A.RARITIES[pull.rarity].shards);
+    assert(A.save(p,driver));
+    const q=A.load(driver);
+    assert.equal(q.reveal.pulls[0].heroXP,amount);
+    assert.equal(A.open(q,'vanguard',()=>roll),null);
+    assert.equal(A.heroProgress(q,pull.id).xp,amount);
+    assert(A.learn(q,pull.id,'b1'));
+    q.reveal=null;
+    q.heroGrowth[pull.id].xp=A.heroXPMax-12;
+    assert.equal(A.open(q,'vanguard',()=>roll).pulls[0].heroXP,12);
+    assert.equal(A.heroProgress(q,pull.id).xp,A.heroXPMax);
+    assert.deepEqual(A.heroProgress(q,pull.id).talents,['b1']);
+  }
+});
+
+test('first-time recruits and duplicate equipment award zero recruit XP', () => {
+  const p=A.newProfile();
+  const [recruit]=A.open(p,'vanguard',()=>0).pulls;
+  assert(recruit.newItem);
+  assert.equal(recruit.heroXP,0);
+  p.reveal=null;
+  for(const id of A.PACKS.armory.pool) p.gear[id]=true;
+  const [gear]=A.open(p,'armory',()=>0).pulls;
+  assert(!gear.newItem);
+  assert.equal(gear.heroXP,0);
+  assert.deepEqual(p.heroGrowth,{});
+});
+
 test('new recruits, forged gear and bought packs stay marked until the encounter resolves', () => {
   const p=A.newProfile();
   assert.deepEqual(p.acquired,{hero:{},gear:{},pack:{}});

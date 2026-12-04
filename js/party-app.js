@@ -290,7 +290,7 @@
       <p><b>Recruit.</b> Open Vanguard, Arcana and Wilds packs to unlock heroes. Armory packs hold gear. Each pack contains one Rare-or-better reward. Common recruits and equipment can be crafted with shards.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
       <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
-      <p><b>Bring something home.</b> Bank rewards from every cleared room. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicates become shards you can trade for a specific hero or item, or spend to study a hero for XP.</p>
+      <p><b>Bring something home.</b> Bank rewards from every cleared room. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicate recruits grant XP to that hero. Duplicates also award shards you can spend to craft a hero or item or to study.</p>
       <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
     </div>`);
   }
@@ -392,8 +392,8 @@
   }
   function odds() {
     modal('Pack odds',`<p>Each pack contains one reward. Recruit and Armory track pity separately. After seven packs of one kind without an Epic or Legendary, the eighth guarantees one.</p>
-    <table><thead><tr><th>Rarity</th><th>Standard</th><th>With pity</th><th>Duplicates</th></tr></thead><tbody>
-    ${A.RARITIES.map((r,i)=>`<tr><th style="color:${r.color}">${r.name}</th>${A.ODDS.map(t=>`<td>${Math.round(t[i]*1000)/10}%</td>`).join('')}<td>${r.shards} shards</td></tr>`).join('')}</tbody></table>
+    <table><thead><tr><th>Rarity</th><th>Standard</th><th>With pity</th><th>Duplicate shards</th><th>Duplicate recruit XP</th></tr></thead><tbody>
+    ${A.RARITIES.map((r,i)=>`<tr><th style="color:${r.color}">${r.name}</th>${A.ODDS.map(t=>`<td>${Math.round(t[i]*1000)/10}%</td>`).join('')}<td>${r.shards}</td><td>${A.DUPLICATE_RECRUIT_XP[i]}</td></tr>`).join('')}</tbody></table>
     <p>Common rewards are available through crafting. Recruit pity ${p.pity.hero}/7 · Armory pity ${p.pity.gear}/7</p>`);
   }
   const reducePackMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -450,7 +450,7 @@
     return `<img class="${cls}" src="${A.gearURL(id)}" alt="">`;
   }
   const packDone=pending=>pending.revealed.length===pending.pulls.length;
-  const pullLabel=pull=>pull.newItem?'New unlock':'Duplicate · +'+pull.shards+' shards';
+  const rewardLabel=item=>item.name+' · '+(item.role||item.slot);
   function liftCard(card,wrapper) {
     const target=card.getBoundingClientRect();
     const scale=Math.min(.62,wrapper.width*48/92*.56/target.width);
@@ -470,12 +470,12 @@
     const catalog=pending.kind==='hero'?A.HEROES:A.GEAR;
     const rendered=pending.pulls.map((pull,i)=>{
       const item=catalog[pull.id],flipped=pending.revealed.includes(i);
-      return `<button type="button" class="pull ${flipped?'shown':''}" ${rarity(pull.rarity)} data-act="reveal" data-i="${i}" data-tier="${pull.rarity}" ${flipped?'disabled':''} aria-label="${flipped?attr(item.name):'Reveal '+(pending.kind==='hero'?'recruit':'equipment')}">
-        <span class="pull-back" aria-hidden="true"><b>Reveal</b></span>
-        <span class="pull-front" aria-hidden="${!flipped}"><span class="pull-rarity">${A.RARITIES[pull.rarity].name}</span>
+      return `<button type="button" class="pull ${flipped?'shown':''}" ${rarity(pull.rarity)} data-act="reveal" data-i="${i}" data-tier="${pull.rarity}" ${flipped?'disabled':''} aria-label="${flipped?attr(rewardLabel(item)):'Reveal '+(pending.kind==='hero'?'recruit':'equipment')}">
+        <span class="pull-back" aria-hidden="true"></span>
+        <span class="pull-front" aria-hidden="${!flipped}">
           ${itemArt(pull.id,pending.kind)}<span class="pull-caption${item.name.length>=22?' compact-caption':''}"><b>${html(item.name)}</b>
-          <span class="pull-role">${item.role?html(item.role+' · '+A.kitName(item)):item.slot}</span>
-          <em>${pullLabel(pull)}</em></span></span>
+          <span class="pull-role">${html(item.role||item.slot)}</span></span>
+        </span>
       </button>`;
     }).join('');
     const single=pending.pulls.length===1;
@@ -484,7 +484,7 @@
     const previous=deal&&!reduced&&typeof source.animate==='function'?source.closest('.seal-stage'):null;
     const scene=`<section class="reveal-stage ${single?'single':''} ${previous?'pack-arriving':''}" ${packPalette(pack)}>
       <div class="reveal-light" aria-hidden="true"></div>
-      ${heading(single?(pending.kind==='hero'?'Recruit':'Equipment'):'Pack rewards',pending.pity?'Pity reward · Epic or better':null)}
+      ${heading(single?(pending.kind==='hero'?'Recruit':'Equipment'):'Pack rewards')}
       <div class="pull-row">${rendered}</div>
       <p class="sr-only" id="reveal-status" role="status"></p>
       <div class="row reveal-actions" id="reveal-actions"></div>
@@ -545,10 +545,10 @@
     const item=(pending.kind==='hero'?A.HEROES:A.GEAR)[pull.id];
     el.classList.add('shown');
     el.disabled=true;
-    el.setAttribute('aria-label',item.name);
+    el.setAttribute('aria-label',rewardLabel(item));
     el.querySelector('.pull-front').setAttribute('aria-hidden','false');
     const level=A.RARITIES[pull.rarity];
-    document.getElementById('reveal-status').textContent=level.name+' '+item.name+'. '+pullLabel(pull);
+    document.getElementById('reveal-status').textContent=rewardLabel(item);
     if(animate&&!reducePackMotion.matches) {
       cue('flip');
       const stage=el.closest('.reveal-stage');

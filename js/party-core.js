@@ -161,6 +161,12 @@
   };
 
   const odds = [[0,.83,.15,.02],[0,0,.90,.10]];
+  A.DUPLICATE_RECRUIT_XP = Object.freeze([90,180,300,480]);
+  function grantHeroXP(p,id,amount,growth=A.heroProgress(p,id)) {
+    const xp=Math.min(A.heroXPMax,growth.xp+amount);
+    p.heroGrowth[id]={xp,talents:growth.talents};
+    return xp;
+  }
   A.ODDS = odds;
   function rarity(table,random) {
     let roll=random();
@@ -191,13 +197,18 @@
     const newItem=!owned[entry.id], shards=newItem?0:A.RARITIES[entry.rarity].shards;
     owned[entry.id]=true;
     if(newItem) p.acquired[pack.kind][entry.id]=true;
+    let heroXP=0;
+    if(!newItem && pack.kind==='hero') {
+      const growth=A.heroProgress(p,entry.id);
+      heroXP=grantHeroXP(p,entry.id,A.DUPLICATE_RECRUIT_XP[entry.rarity],growth)-growth.xp;
+    }
     p.shards+=shards;
     p.pity[pack.kind]=entry.rarity>=2?0:p.pity[pack.kind]+1;
     p.packs[id]--;
     if(p.acquired.pack[id]>1) p.acquired.pack[id]--;
     else delete p.acquired.pack[id];
     p.packed++;
-    return p.reveal={pack:id,kind:pack.kind,pity,pulls:[{id:entry.id,newItem,rarity:entry.rarity,shards}],revealed:[]};
+    return p.reveal={pack:id,kind:pack.kind,pity,pulls:[{id:entry.id,newItem,rarity:entry.rarity,shards,heroXP}],revealed:[]};
   };
   A.craft = (p,id,kind) => {
     const [catalog,owned]=kind==='hero'?[A.HEROES,p.heroes]:[A.GEAR,p.gear];
@@ -453,8 +464,7 @@
     const heroLevels=[];
     for(const member of r.party) {
       const before=A.heroProgress(p,member.id);
-      const total=Math.min(A.heroXPMax,before.xp+xp);
-      p.heroGrowth[member.id]={xp:total,talents:before.talents};
+      const total=grantHeroXP(p,member.id,xp,before);
       if(A.heroLevel(total)>before.level) heroLevels.push(member.id);
     }
     const packs=[];
@@ -501,7 +511,7 @@
     const growth=A.heroProgress(p,id);
     if(!A.canManage(p) || !p.heroes[id] || growth.xp>=A.heroXPMax || p.shards<A.STUDY.cost) return false;
     p.shards-=A.STUDY.cost;
-    p.heroGrowth[id]={xp:Math.min(A.heroXPMax,growth.xp+A.STUDY.xp),talents:growth.talents};
+    grantHeroXP(p,id,A.STUDY.xp,growth);
     return true;
   };
   A.utility = (p,choice) => {
