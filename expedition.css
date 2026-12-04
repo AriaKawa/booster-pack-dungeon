@@ -97,7 +97,8 @@
   position:absolute;left:var(--camp-x);top:var(--camp-y);
   width:max(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941;
   transform:translate(calc(-1 * var(--camp-x)),calc(-1 * var(--camp-y)));
-  background:url('assets/open-trail/clearing-stump.webp') center/100% 100% no-repeat
+  background:url('assets/open-trail/clearing-stump.webp') center/100% 100% no-repeat;
+  filter:url(#camp-ember-grade)
 }
 #game.hub .clearing-art::before{
   /* The edited art region matches the original 1672 × 941 backdrop coordinates. */
@@ -107,9 +108,13 @@
     linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);
   mask-composite:intersect
 }
+#game.hub .clearing::before{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(ellipse 27% 44% at 7% 74%,#e38136a3 0%,#c668294f 28%,#9c431315 53%,transparent 76%)
+}
 #game.hub .clearing::after{
   content:"";position:absolute;inset:0;
-  background:linear-gradient(180deg,#0e171599,transparent 26%,transparent 62%,#0d1514bd)
+  background:linear-gradient(180deg,#0e1a1964,transparent 31%,transparent 67%,#0d17138b)
 }
 /* The resting hero is registered to the 500×500 crop at x=99, y=301. */
 #game.hub .camp-occupant{
