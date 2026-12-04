@@ -74,6 +74,6 @@
     for(const [key,amount] of Object.entries(flat)) total[key]=(total[key]||0)+amount;
     return total;
   };
-  A.packUnlocked=(p,id)=>id==='vanguard'||(Object.hasOwn(A.PACKS,id)&&p.camp.some(node=>A.CAMP_NODES[node].pack===id));
+  A.packUnlocked=(p,id)=>id==='vanguard'||id==='pathfinders'||(Object.hasOwn(A.PACKS,id)&&p.camp.some(node=>A.CAMP_NODES[node].pack===id));
   A.packPrice=(p,id)=>A.PACKS[id].price-(p.camp.includes('provisioner')?10:0);
 })(globalThis.ArenaParty);

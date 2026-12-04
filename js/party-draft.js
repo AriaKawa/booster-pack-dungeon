@@ -1,39 +1,39 @@
 (function(A) {
   A.STARTER_PACKS={
-    starter:{id:'starter',name:'Starter Pack',kind:'hero',color:'#72aa89',light:'#d3ebba',caption:'Three Common heroes. Choose one to start the expedition.',art:'assets/packs/starter-foil.png'},
     starterGear:{id:'starterGear',name:'Starter Equipment Pack',kind:'gear',color:'#7997ca',light:'#d3dfff',caption:'Three Common items. Choose one for your starter.',art:'assets/packs/starter-gear-foil.png'},
   };
-  const commonHeroes=Object.values(A.HEROES).filter(hero=>hero.rarity===0);
+  const starters=()=>A.PACKS.pathfinders.pool;
+  A.starterRoster=p=>starters().filter(id=>p.starters[id]===true);
+  A.starterPool=p=>starters().filter(id=>p.starters[id]!==true);
   const commonGear=Object.values(A.GEAR).filter(item=>item.rarity===0);
   const bowRoles=['Mage','Ranger','Support'];
   A.canFitGear=(hero,item)=>!!(A.HEROES[hero]&&A.GEAR[item])&&(A.GEAR[item].icon!=='bow'||bowRoles.includes(A.HEROES[hero].role));
   const validOffers=(ids,catalog)=>Array.isArray(ids)&&ids.length===3&&new Set(ids).size===3&&ids.every(id=>catalog[id]?.rarity===0);
   A.validDraft=(p,draft)=>{
-    if(!draft||!A.unlocked(p,draft.difficulty)||!Number.isInteger(draft.seed)||!validOffers(draft.heroes,A.HEROES)) return null;
-    const hero=draft.heroes.includes(draft.hero)?draft.hero:null;
+    if(!draft||!A.unlocked(p,draft.difficulty)||!Number.isInteger(draft.seed)) return null;
+    // A hero already chosen in an older random draft can finish their free equipment pick.
+    const legacyOffer=validOffers(draft.heroes,A.HEROES)&&draft.heroes.includes(draft.hero);
+    const hero=(p.starters[draft.hero]===true||legacyOffer)?draft.hero:null;
     if(hero&&(!validOffers(draft.gear,A.GEAR)||!draft.gear.every(id=>A.canFitGear(hero,id)))) return null;
-    return {difficulty:draft.difficulty,seed:draft.seed,heroes:[...draft.heroes],hero,
-      gear:hero?[...draft.gear]:null,opened:draft.opened===true};
+    const clean={difficulty:draft.difficulty,seed:draft.seed,hero,gear:hero?[...draft.gear]:null,opened:!!hero&&draft.opened===true};
+    if(hero&&legacyOffer&&!p.starters[hero]) clean.heroes=[...draft.heroes];
+    return clean;
   };
   A.beginDraft=(p,difficulty,seed=Math.floor(Math.random()*2**32))=>{
     if(p.run||p.reveal||p.draft||!A.unlocked(p,difficulty)) return false;
-    const rng=A.rng(seed^0xc5da04f7);
-    const roles=A.shuffle(Object.keys(A.ROLES),rng).slice(0,3);
-    const heroes=roles.map(role=>A.select(commonHeroes.filter(hero=>hero.role===role),rng).id);
-    p.draft={difficulty,seed,heroes,hero:null,gear:null,opened:false};
+    p.draft={difficulty,seed,hero:null,gear:null,opened:false};
     return true;
   };
-  A.draftPack=p=>A.STARTER_PACKS[p.draft?.hero?'starterGear':'starter'];
   A.openDraft=(p,pack)=>{
-    if(!p.draft||p.draft.opened||A.draftPack(p).id!==pack) return false;
+    if(!p.draft?.hero||p.draft.opened||A.STARTER_PACKS.starterGear.id!==pack) return false;
     p.draft.opened=true;
     return true;
   };
   A.pickDraft=(p,id)=>{
     const draft=p.draft;
-    if(!draft?.opened||p.run) return false;
+    if(!draft||p.run||p.reveal) return false;
     if(!draft.hero) {
-      if(!draft.heroes.includes(id)) return false;
+      if(!A.starterRoster(p).includes(id)) return false;
       const rng=A.rng(draft.seed^0x8b5c512b);
       const gear=A.SLOTS.map(slot=>{
         const choices=commonGear.filter(item=>item.slot===slot&&A.canFitGear(id,item.id));
@@ -43,7 +43,7 @@
       Object.assign(draft,{hero:id,gear,opened:false});
       return true;
     }
-    if(!draft.gear.includes(id)||!A.start(p,draft.difficulty,draft.seed,{hero:draft.hero,item:id})) return false;
+    if(!draft.opened||!draft.gear.includes(id)||!A.start(p,draft.difficulty,draft.seed,{hero:draft.hero,item:id})) return false;
     p.draft=null;
     return true;
   };

@@ -97,7 +97,7 @@
   position:absolute;left:var(--camp-x);top:var(--camp-y);
   width:max(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941;
   transform:translate(calc(-1 * var(--camp-x)),calc(-1 * var(--camp-y)));
-  background:url('assets/open-trail/clearing-card-soft.webp') center/100% 100% no-repeat
+  background:url('assets/open-trail/clearing-card-grip.webp') center/100% 100% no-repeat
 }
 #game.hub .clearing::after{
   content:"";position:absolute;inset:0;
@@ -1422,4 +1422,50 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
   #game.party-management .manage-footer{grid-template-columns:1fr;padding-bottom:16px}
   #game.party-management .manage-footer :is(.manage-party,.manage-advance){grid-column:1}
   #game.party-management .manage-party{justify-self:center}
+}
+
+/* Select a recruited starter before opening the free equipment pack. */
+#game.opening.starter-select{
+  background:linear-gradient(180deg,#111613d9,#11161399 56%,#11161336),
+    url('assets/ui/management-dungeon.webp') center/cover no-repeat #171c18
+}
+#game.opening.starter-select .top{
+  background:#131816e8;box-shadow:0 1px #9fad9f35;border-radius:0
+}
+#game.opening.starter-select :is(.top .button,.top .currencies span){background:none;box-shadow:none;border:0}
+#game.opening.starter-select .top .button:hover{color:#bce1bf}
+#game.starter-select .page-heading{margin-top:clamp(40px,7.75dvh,72px)}
+#game.opening.starter-select .starter-choices{
+  width:min(1036px,100%);margin:clamp(27px,6dvh,60px) auto 20px;padding:0 16px;
+  display:flex;flex-wrap:wrap;justify-content:center;gap:12px
+}
+#game.opening.starter-select .starter-choice{
+  flex:0 1 150px;min-width:0;min-height:141px;padding:6px 5px 8px;
+  display:grid;justify-items:center;align-content:start;gap:3px;
+  background:none;box-shadow:none;border:1px solid transparent;
+  color:#f1eddf;text-shadow:0 2px #111612;font:400 20px/1.08 'Vault Small',sans-serif;text-align:center
+}
+#game.opening.starter-select .starter-choice:is(:hover,:focus-visible){
+  border-color:#bde2bd80;background:#17221bbf;outline-color:#bde2bd
+}
+#game.opening.starter-select .starter-choice .sprite{
+  width:110px;height:104px;image-rendering:pixelated;filter:drop-shadow(0 3px 2px #0b100c)
+}
+#game.opening.starter-select .starter-choice:is(:hover,:focus-visible) .sprite{
+  filter:brightness(1.13) drop-shadow(0 3px 2px #0b100c)
+}
+#game.opening.starter-select .starter-choice small{color:#d1dbce;font:13px/1.2 'Segoe UI',sans-serif}
+#game.starter-select .starter-select-footer{display:flex;justify-content:center;padding:0 15px 20px}
+#game.starter-select .starter-select-footer .button{background:none;box-shadow:none;border:0;color:#bce1bf}
+#game.starter-select .starter-select-footer .button:hover{text-decoration:underline;text-underline-offset:.2em}
+#game .starter-booster .manage-foil{grid-template-rows:minmax(0,1fr) auto;gap:3px}
+#game .starter-booster .manage-foil img{max-height:100%;object-fit:contain}
+#game .starter-pack-name{
+  padding:0 2px 4px;color:#bce1bf;font:400 clamp(14px,1.6vw,18px)/1 'Vault Small',sans-serif
+}
+#game .starter-booster .pack-stock{bottom:auto;top:5px}
+@media(max-width:490px){
+  #game.opening.starter-select .starter-choices{gap:7px}
+  #game.opening.starter-select .starter-choice{flex-basis:calc((100% - 14px)/3);min-height:107px;font-size:17px}
+  #game.opening.starter-select .starter-choice .sprite{width:68px;height:68px}
 }

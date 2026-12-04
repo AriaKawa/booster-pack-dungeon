@@ -126,7 +126,7 @@
       const on=currentTab(screen)===activeTab;
       return `<button type="button" class="manage-tab ${currentTab(screen)}" id="manage-tab-${screen}" data-act="go" data-to="${screen}" role="tab" aria-controls="manage-view" aria-selected="${on}" tabindex="${on?'0':'-1'}"${on?' aria-current="page"':''}>${label}</button>`;
     }).join('');
-    const go=p.run?.mode==='prepare'?'Battle':p.run?'Continue':'Delve';
+    const go=p.run?.mode==='prepare'?'Battle':p.run||p.draft?'Continue':'Delve';
     const back=section==='talents'
       ? button('go','‹ Party','small manage-back','data-to="party"')
       : p.run?.mode==='map'
@@ -298,7 +298,7 @@
   applyDisplay();
   function help() {
     modal('How to play',`<div class="guide">
-      <p><b>Recruit.</b> Start each expedition by choosing one Common hero and one Common item from two free packs. You can add recruited allies at deployment. The Camp Tree unlocks more recruit packs and separate packs for Weapons, Armor and Charms. Each pack contains one Rare-or-better reward. Common recruits and equipment can be crafted with shards.</p>
+      <p><b>Recruit.</b> Choose an unlocked Common starter for each expedition, then pick an item from the free Starter Equipment Pack. The Starter Recruit Pack in the shop unlocks more starting heroes. You can add recruited allies at deployment. The Camp Tree unlocks more recruit packs and separate packs for Weapons, Armor and Charms. Standard recruit and equipment packs contain one Rare-or-better reward each. Common recruits and equipment can be crafted with shards.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
       <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Every two cleared rooms and each boss win earn a Camp Point. Spend them between expeditions. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicate recruits grant XP to that hero. Duplicates also award shards you can spend to craft a hero or item or to study.</p>
@@ -384,14 +384,19 @@
   function packShop() {
     const packs=Object.values(A.PACKS).filter(pack=>A.packUnlocked(p,pack.id)||p.packs[pack.id]).map(pack=>{
       const available=p.packs[pack.id],locked=!A.canManage(p),unlocked=A.packUnlocked(p,pack.id),price=A.packPrice(p,pack.id);
+      const startersLeft=pack.starter?A.starterPool(p).length:null;
+      const starterFull=pack.starter&&available>=startersLeft;
       const title=available?'Open '+pack.name:pack.name;
-      const summary=available?available+' unopened · '+pack.caption+'.':pack.caption+' · Buy for '+price+' gold.';
+      const summary=pack.starter?pack.caption+' · '+startersLeft+' remaining.':
+        available?available+' unopened · '+pack.caption+'.':pack.caption+' · Buy for '+price+' gold.';
       const art='<img class="foil" src="'+A.packURL(pack.id)+'" alt="">'+
+        (pack.starter?'<span class="starter-pack-name">Starter Recruit</span>':'')+
         (available?'<span class="pack-stock" aria-hidden="true">'+available+'</span>':'');
-      return '<article class="manage-booster">'+
-        (unlocked?button('buy',icon('gold','icon inline-icon')+price,'manage-icon pack-buy',
-          tipAttrs('Buy '+pack.name,price+' gold · '+pack.caption+'.')+' data-id="'+pack.id+'" '+
-          (locked||p.gold<price?'aria-disabled="true"':'')):'<span class="pack-buy pack-stashed">Stash only</span>')+
+      const priceLabel=pack.starter&&startersLeft===0?'All unlocked':icon('gold','icon inline-icon')+price;
+      return '<article class="manage-booster'+(pack.starter?' starter-booster':'')+'">'+
+        (unlocked?button('buy',priceLabel,'manage-icon pack-buy',
+          tipAttrs('Buy '+pack.name,starterFull?'All remaining starters are accounted for.':price+' gold · '+summary)+' data-id="'+pack.id+'" '+
+          (locked||p.gold<price||starterFull?'aria-disabled="true"':'')):'<span class="pack-buy pack-stashed">Stash only</span>')+
         button('open',art,'manage-icon manage-foil',tipAttrs(title,summary,acquired('pack',pack.id))+' data-id="'+pack.id+'" '+
           (locked||!available?'aria-disabled="true"':''))+'</article>';
     }).join('');
@@ -448,11 +453,12 @@
     modal('Pack odds',`<p>Each pack contains one reward. Recruit and equipment packs track pity separately. After seven packs of one kind without an Epic or Legendary, the eighth guarantees one.</p>
     <table><thead><tr><th>Rarity</th><th>Standard</th><th>With pity</th><th>Duplicate shards</th><th>Duplicate recruit XP</th></tr></thead><tbody>
     ${A.RARITIES.map((r,i)=>`<tr><th style="color:${r.color}">${r.name}</th>${A.ODDS.map(t=>`<td>${Math.round(t[i]*1000)/10}%</td>`).join('')}<td>${r.shards}</td><td>${A.DUPLICATE_RECRUIT_XP[i]}</td></tr>`).join('')}</tbody></table>
-    <p>Common rewards are available through crafting. Recruit pity ${p.pity.hero}/7 · Equipment pity ${p.pity.gear}/7</p>
-    <h3>Next recruit by role</h3><p>Current collection, pity and Camp focus are included. ${p.campFocus?'Active focus · '+html(p.campFocus):'No active focus.'}</p>
+    <p>Each Starter Recruit Pack unlocks one new Common starter. Recruit pity ${p.pity.hero}/7 · Equipment pity ${p.pity.gear}/7</p>
+    <h3>Next recruit by role</h3><p>Standard recruit odds reflect your collection, pity and Camp focus. ${p.campFocus?'Active focus · '+html(p.campFocus):'No active focus.'}</p>
     <div class="pack-role-odds"><table><thead><tr><th>Pack</th>${roles.map(role=>'<th>'+role+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>`);
   }
   const reducePackMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  const packTitle=pack=>pack.starter?pack.name:pack.name+' pack';
   const packPalette=pack=>`style="--pack-light:${pack.light};--pack-color:${pack.color}"`;
   function opening(source=null) {
     const pending=p.reveal, pack=A.PACKS[pending?.pack||state.pack];
@@ -462,7 +468,7 @@
       revealPage(pack,pending,source);
       return;
     }
-    sealedPack(pack,pack.name+' pack','Open pack',
+    sealedPack(pack,packTitle(pack),'Open pack',
       button('go','Back to shop','small return-packs','data-to="'+state.packReturn+'"'),'quickOpen',
       ()=>openReward(pack),tear=>opening(tear));
   }
@@ -494,20 +500,31 @@
   function starterDraft(source=null) {
     const draft=p.draft;
     if(!draft){runScreen();return;}
-    const pack=A.draftPack(p),equipping=!!draft.hero;
+    if(!draft.hero) {
+      const choices=A.starterRoster(p).map(id=>{
+        const hero=A.HEROES[id];
+        const face=`${sprite(id)}<b>${html(hero.name)}</b><small>${hero.role}</small>`;
+        return button('chooseDraft',face,'starter-choice',`data-id="${id}" ${tipAttrs(hero.name,draftHeroText(hero))}`);
+      }).join('');
+      set(`${top('Expedition')}${heading('Choose your starter')}
+        <div class="starter-choices">${choices}</div>
+        <div class="starter-select-footer">${button('go','Unlock more starters','small','data-to="packs"')}</div>`,
+        'opening starter-select');
+      return;
+    }
+    const pack=A.STARTER_PACKS.starterGear;
     if(!draft.opened) {
       sealedPack(pack,pack.name,pack.name,button('go','Back to camp','small','data-to="hub"'),'quickDraft',
         ()=>revealDraft(pack),tear=>starterDraft(tear));
       return;
     }
-    const ids=equipping?draft.gear:draft.heroes;
     const previous=source&&!reducePackMotion.matches&&typeof source.animate==='function'?source.closest('.seal-stage'):null;
-    const cards=ids.map(id=>{
-      const item=(equipping?A.GEAR:A.HEROES)[id];
+    const cards=draft.gear.map(id=>{
+      const item=A.GEAR[id];
       return `<button type="button" class="pull draft-option ${previous?'':'shown'}" ${rarity(item.rarity)} data-tier="${item.rarity}" data-act="chooseDraft" data-id="${id}"
-        ${tipAttrs('Choose '+rewardLabel(item),A.RARITIES[item.rarity].name+' · '+(equipping?gearText(item):draftHeroText(item)))} ${previous?'disabled':''}>${rewardFaces(item,pack.kind,!previous)}</button>`;
+        ${tipAttrs('Choose '+rewardLabel(item),A.RARITIES[item.rarity].name+' · '+gearText(item))} ${previous?'disabled':''}>${rewardFaces(item,pack.kind,!previous)}</button>`;
     }).join('');
-    const cardTitle=equipping?'Choose equipment for '+html(A.HEROES[draft.hero].name):'Choose your starter';
+    const cardTitle='Choose equipment for '+html(A.HEROES[draft.hero].name);
     const scene=`<section class="reveal-stage draft-reveal ${previous?'pack-arriving':''}" ${packPalette(pack)}>
       ${heading(cardTitle)}
       <div class="pull-row">${cards}</div>
@@ -542,7 +559,7 @@
     });
   }
   function openReward(pack) {
-    if(!A.open(p,pack.id)) return false;
+    if(!pack||!A.open(p,pack.id)) return false;
     p.reveal.returnTo=state.packReturn;
     save();
     return true;
@@ -620,13 +637,13 @@
     const previous=deal&&!reduced&&typeof source.animate==='function'?source.closest('.seal-stage'):null;
     const scene=`<section class="reveal-stage ${single?'single':''} ${previous?'pack-arriving':''}" ${packPalette(pack)}>
       <div class="reveal-light" aria-hidden="true"></div>
-      ${heading(single?(pending.kind==='hero'?'Recruit':'Equipment'):'Pack rewards')}
+      ${heading(pack.starter?(packDone(pending)?'Starter unlocked':'Starter recruit'):single?(pending.kind==='hero'?'Recruit':'Equipment'):'Pack rewards')}
       <div class="pull-row">${rendered}</div>
       <p class="sr-only" id="reveal-status" role="status"></p>
       <div class="row reveal-actions" id="reveal-actions"></div>
     </section>`;
 
-    const wrapper=mountReveal(scene,top(pack.name+' pack',p.run?'expedition':'hub'),previous,source);
+    const wrapper=mountReveal(scene,top(packTitle(pack),p.run?'expedition':'hub'),previous,source);
     revealControls();
     if(!deal) return;
     const stage=root.querySelector('.reveal-stage'),card=stage.querySelector('.pull');
@@ -681,6 +698,7 @@
     }
     pending.revealed.push(i);
     const item=(pending.kind==='hero'?A.HEROES:A.GEAR)[pull.id];
+    if(A.PACKS[pending.pack].starter) el.closest('.reveal-stage').querySelector('h1').textContent='Starter unlocked';
     el.classList.add('shown');
     const level=A.RARITIES[pull.rarity],label=level.name+' · '+rewardLabel(item);
     el.setAttribute('aria-label',label);
@@ -915,7 +933,7 @@
 
   function runScreen() {
     const r=p.run;
-    if(!r){show(p.draft?'starterDraft':p.reveal?'opening':'difficulty');return;}
+    if(!r){show(p.reveal?'opening':p.draft?'starterDraft':'difficulty');return;}
     show(r.mode==='map'?'party':r.mode);
   }
   const routeLink=(a,b,layer)=>Math.abs(a.lane-b.lane)<=1 || b.type==='boss' || !layer.some(q=>Math.abs(q.lane-a.lane)<=1);
@@ -1479,7 +1497,7 @@
   }
   const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
   const commands={
-    quickDraft:()=>{if(p.draft&&revealDraft(A.draftPack(p))){cue('packOpen');show('starterDraft');}},
+    quickDraft:()=>{if(p.draft?.hero&&revealDraft(A.STARTER_PACKS.starterGear)){cue('packOpen');show('starterDraft');}},
     chooseDraft:el=>{
       if(!A.pickDraft(p,el.dataset.id)){cue('deny');return;}
       cue('packPick');save();
@@ -1756,7 +1774,7 @@
   dialog.addEventListener('cancel',()=>cue('back'));
   A.app={profile:p,state,show,save,runScreen};
   A.media.load().then(()=>{
-    show(p.draft?'starterDraft':p.reveal?'opening':'hub');
+    show(p.reveal?'opening':p.draft?'starterDraft':'hub');
     A.media.loadAnimations().catch(()=>{ /* An arena visit can retry a failed preload. */ });
   }).catch(error=>{
     console.error(error);

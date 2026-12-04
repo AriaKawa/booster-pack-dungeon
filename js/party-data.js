@@ -179,6 +179,9 @@
   const bySlot = slot=>Object.keys(A.GEAR).filter(id=>A.GEAR[id].slot===slot);
   A.PACKS = {
     vanguard:{id:'vanguard',name:'Vanguard',kind:'hero',color:'#d48e70',light:'#f0c3a2',shape:'blade',price:70,caption:'Tanks and fighters',pool:byRole(['Tank','Fighter'])},
+    pathfinders:{id:'pathfinders',name:'Starter Recruit Pack',kind:'hero',starter:true,color:'#72aa89',light:'#d3ebba',price:55,
+      caption:'Unlock one Common hero as a permanent starter',art:'assets/packs/starter-foil.png',
+      pool:[...A.STARTERS,...Object.values(A.HEROES).filter(hero=>hero.rarity===0&&!A.STARTERS.includes(hero.id)).map(hero=>hero.id)]},
     arcana:{id:'arcana',name:'Arcana',kind:'hero',color:'#a897ce',light:'#dbcaed',shape:'spell',price:70,caption:'Mages and supports',pool:byRole(['Mage','Support'])},
     wilds:{id:'wilds',name:'Wilds',kind:'hero',color:'#9bba7a',light:'#cfdda2',shape:'bow',price:70,caption:'Rangers, supports and fighters',pool:byRole(['Ranger','Support','Fighter'])},
     armory:{id:'armory',name:'Armory',kind:'gear',color:'#8eb9cf',light:'#c5dfe5',shape:'shield',price:80,caption:'Weapons, armor and charms',pool:Object.keys(A.GEAR)},

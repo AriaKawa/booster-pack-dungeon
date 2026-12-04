@@ -38,6 +38,7 @@
   A.newProfile = (settings={}) => ({
     version:1, gold:100, xp:0, shards:0, wins:0, beaten:0, packed:0, cleared:0,
     heroes:Object.fromEntries(A.STARTERS.map(id=>[id,true])),
+    starters:Object.fromEntries(A.STARTERS.map(id=>[id,true])),
     gear:{g0_0:true,g5_0:true,g9_0:true},
     equips:{wren:{Weapon:'g0_0'},flint:{Armor:'g5_0'},moss:{Charm:'g9_0'}},
     party:A.STARTERS.slice(0,MAX_PARTY), formation:{}, plans:{}, heroGrowth:{},
@@ -95,6 +96,10 @@
         p[key]=Object.fromEntries(Object.keys(data).filter(id=>raw[key]?.[id]===true).map(id=>[id,true]));
       }
       for (const id of A.STARTERS) p.heroes[id]=true;
+      // Players keep their already-recruited Common heroes as starters when upgrading older saves.
+      for(const id of A.PACKS.pathfinders.pool) {
+        if(p.heroes[id]&&(!raw.starters||raw.starters[id]===true)) p.starters[id]=true;
+      }
       p.relics[A.STARTER_RELIC]=true;
       p.relic=Object.hasOwn(p.relics,raw.relic)?raw.relic:null;
       for(const id of Object.keys(A.HEROES)) {
@@ -199,6 +204,14 @@
   A.recruitOdds=(p,id)=>{
     const pack=A.PACKS[id], chances={};
     if(pack?.kind!=='hero') return chances;
+    if(pack.starter) {
+      const pool=A.starterPool(p);
+      for(const id of pool) {
+        const role=A.HEROES[id].role;
+        chances[role]=(chances[role]||0)+1/pool.length;
+      }
+      return chances;
+    }
     function distribute(list,probability) {
       if(!probability) return;
       const total=list.reduce((sum,key)=>sum+focusedWeight(p,key),0);
@@ -219,6 +232,7 @@
   };
   A.buy = (p,id) => {
     if(!A.canManage(p)||!A.packUnlocked(p,id)) return false;
+    if(A.PACKS[id].starter&&p.packs[id]>=A.starterPool(p).length) return false;
     const price=A.packPrice(p,id);
     if(p.gold<price) return false;
     p.gold-=price;
@@ -226,9 +240,26 @@
     p.acquired.pack[id]=(p.acquired.pack[id]||0)+1;
     return true;
   };
+  function recordPack(p,pack,pull,pity=false) {
+    const {id,kind}=pack;
+    p.packs[id]--;
+    if(p.acquired.pack[id]>1) p.acquired.pack[id]--;
+    else delete p.acquired.pack[id];
+    p.packed++;
+    return p.reveal={pack:id,kind,pity,pulls:[pull],revealed:[]};
+  }
   A.open = function (p,id,random=Math.random) {
     const pack=A.PACKS[id];
     if (!A.canManage(p) || !pack || !p.packs[id] || p.reveal) return null;
+    if(pack.starter) {
+      const pool=A.starterPool(p);
+      if(!pool.length) return null;
+      const hero=A.select(pool,random),newItem=!p.heroes[hero];
+      p.starters[hero]=true;
+      p.heroes[hero]=true;
+      if(newItem) p.acquired.hero[hero]=true;
+      return recordPack(p,pack,{id:hero,newItem,rarity:0,shards:0,heroXP:0});
+    }
     const owned=pack.kind==='hero'?p.heroes:p.gear;
     const catalog=pack.kind==='hero'?A.HEROES:A.GEAR;
     const pity=p.pity[pack.kind]===7;
@@ -247,11 +278,7 @@
     }
     p.shards+=shards;
     p.pity[pack.kind]=entry.rarity>=2?0:p.pity[pack.kind]+1;
-    p.packs[id]--;
-    if(p.acquired.pack[id]>1) p.acquired.pack[id]--;
-    else delete p.acquired.pack[id];
-    p.packed++;
-    return p.reveal={pack:id,kind:pack.kind,pity,pulls:[{id:entry.id,newItem,rarity:entry.rarity,shards,heroXP}],revealed:[]};
+    return recordPack(p,pack,{id:entry.id,newItem,rarity:entry.rarity,shards,heroXP},pity);
   };
   A.craft = (p,id,kind) => {
     const [catalog,owned]=kind==='hero'?[A.HEROES,p.heroes]:[A.GEAR,p.gear];
@@ -548,7 +575,7 @@
       if(A.heroLevel(total)>before.level) heroLevels.push(member.id);
     }
     const packs=[];
-    const unlocked=Object.values(A.PACKS).filter(pack=>A.packUnlocked(p,pack.id));
+    const unlocked=Object.values(A.PACKS).filter(pack=>!pack.starter&&A.packUnlocked(p,pack.id));
     const recruits=unlocked.filter(pack=>pack.kind==='hero');
     const equipment=unlocked.filter(pack=>pack.kind==='gear');
     const bonusPack=pool=>pool[room.seed%pool.length].id;
