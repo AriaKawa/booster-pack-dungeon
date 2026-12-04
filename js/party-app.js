@@ -31,7 +31,7 @@
   };
   function music() {
     if(!sfx.ctx()) return;
-    const tracks={hub:'title',difficulty:'title',packs:'hub',party:'hub',opening:'hub',roster:'hub',gear:'hub',talents:'hub',relics:'hub',modifiers:'hub',
+    const tracks={hub:'title',difficulty:'title',campTree:'hub',packs:'hub',party:'hub',opening:'hub',roster:'hub',gear:'hub',talents:'hub',relics:'hub',modifiers:'hub',
       map:'dungeon',prepare:'dungeon',event:'dungeon',reward:'dungeon',battle:p.run?.selected?.type==='boss'?'boss':'battle',end:p.run?.won?'hub':null};
     B.music.play(p.settings.music && !p.settings.muted ? tracks[state.screen]||null : null);
   }
@@ -68,7 +68,7 @@
   function top(title,back='hub',withParty=false) {
     const level=A.level(p);
     return `<header class="top">
-      ${back===null?'':back==='expedition'?button('delve','‹ Expedition','small'):button('go','‹ Camp','small','data-to="hub"')}<strong>${title}</strong>
+      ${back===null?'':back==='expedition'?button('delve','‹ Expedition','small'):button('go','‹ Camp','small','data-to="hub"')}${title?'<strong>'+html(title)+'</strong>':''}
       ${withParty?button('go','Party'+(partyPoints()?'<i class="skill-notice">'+partyPoints()+'</i>':''),'small party-jump','data-to="party" aria-label="Manage party"'):''}
       <div class="currencies"><span title="Player level">Lv <b>${level}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
       ${button('sound',icon(p.settings.muted?'muted':'sound','icon inline-icon'),'small audio',`aria-label="${p.settings.muted?'Enable sound':'Mute sound'}" title="Mute (M)"`)}
@@ -87,7 +87,7 @@
   function partyStrip(section) {
     return '<div class="manage-party" aria-label="Active party">'+p.party.map((id,i)=>{
       const hero=A.HEROES[id],g=A.heroProgress(p,id),member=p.run?.party[i];
-      const cap=member?A.stats(hero,member.gear,member.talents,p.run.relic).hp:0;
+      const cap=member?A.runMaxHP(p.run,member):0;
       const label=hero.role+' · Level '+g.level+(member?' · '+member.hp+'/'+cap+' HP':'')+
         (g.points?' · '+g.points+' skill '+(g.points===1?'point':'points'):'');
       const selected=section==='gear'?state.gearHero===id:section==='talents'?state.skillHero===id:
@@ -287,10 +287,10 @@
   applyDisplay();
   function help() {
     modal('How to play',`<div class="guide">
-      <p><b>Recruit.</b> Open Vanguard, Arcana and Wilds packs to unlock heroes. Armory packs hold gear. Each pack contains one Rare-or-better reward. Common recruits and equipment can be crafted with shards.</p>
+      <p><b>Recruit.</b> Start with Vanguard packs. The Camp Tree unlocks more recruit packs and separate packs for Weapons, Armor and Charms. Each pack contains one Rare-or-better reward. Common recruits and equipment can be crafted with shards.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
       <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
-      <p><b>Bring something home.</b> Bank rewards from every cleared room. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicate recruits grant XP to that hero. Duplicates also award shards you can spend to craft a hero or item or to study.</p>
+      <p><b>Bring something home.</b> Bank rewards from every cleared room. Every two cleared rooms and each boss win earn a Camp Point. Spend them between expeditions. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicate recruits grant XP to that hero. Duplicates also award shards you can spend to craft a hero or item or to study.</p>
       <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
     </div>`);
   }
@@ -302,7 +302,48 @@
         ${button('delve',p.run?'Continue expedition':'Enter dungeon','primary')}
         <div class="row">${button('options','Options','small')}${button('help','How to Play','small')}</div>
       </div>
-      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('packs','Packs','pack',countPacks())}${item('party','Party','cards')}${item('gear','Armory','shield')}</nav>`,'hub');
+      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('packs','Packs','pack',countPacks())}${item('party','Party','cards')}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
+  }
+  function campTree() {
+    const points=A.campPoints(p);
+    const nodeCard=(id)=>{
+      const node=A.CAMP_NODES[id],why=A.campBlock(p,id),learned=why==='learned',focus=node.focus;
+      const active=learned && !!focus && p.campFocus===focus;
+      const canSwitch=learned && !!focus && !p.run;
+      const price=plural(node.cost,'point');
+      const unmet=node.needs?.filter(need=>!p.camp.includes(need)).map(need=>A.CAMP_NODES[need].name);
+      const detail=why==='requires'?'Requires '+unmet.join(', '):
+        learned?active?'Active focus':focus?'Set focus':node.pack?'Unlocked':'Learned':
+        why==='points'?price+' needed':why==='expedition'?'Between expeditions':price;
+      const description=node.text||'Doubles the draw weight of '+focus+' recruits within their rarity.';
+      const attrs=tipAttrs(node.name,description+' '+detail)+
+        ' data-id="'+id+'"'+(learned&&focus?' aria-pressed="'+active+'"':'')+
+        (why&&!canSwitch?' aria-disabled="true"':'');
+      return button(canSwitch?'focusCamp':'learnCamp',icon(node.icon)+'<span><b>'+html(node.name)+'</b><small>'+html(detail)+'</small></span>',
+        'camp-node '+(active?'active':learned?'learned':why?'locked':'available')+(node.needs?' dependent':''),attrs);
+    };
+    const branches=A.CAMP_BRANCHES.map(([name,mark,paths])=>
+      '<section class="camp-branch"><h2>'+icon(mark)+name+'</h2>'+
+        paths.map(path=>'<div class="camp-path">'+path.map(nodeCard).join('')+'</div>').join('')+'</section>').join('');
+    set(`${top('')}<div class="camp-tree">
+      <header class="camp-tree-heading">
+        <div><h1>Camp Tree</h1><p>${p.run?'Spend Camp Points between expeditions.':'Earn a point every two rooms cleared and a bonus point for each boss win.'}</p></div>
+        <strong class="camp-points">${icon('crown')}${plural(points,'Camp Point')}</strong>
+      </header>
+      <div class="camp-branches">${branches}</div>
+      <footer class="camp-tree-footer">
+        <p>${p.campFocus?'Active recruit focus · '+html(p.campFocus):'One recruit focus can be active at a time.'}</p>
+        ${button('go','Pack Shop','small','data-to="packs"')}
+      </footer>
+    </div>`,'management-page camp-tree-page');
+  }
+  function updateCampNode(el,focus=false) {
+    const id=el.dataset.id,node=A.CAMP_NODES[id];
+    const changed=focus?A.setCampFocus(p,p.campFocus===node.focus?null:node.focus):A.learnCamp(p,id);
+    if(!changed) return;
+    const restore=el.matches(':focus-visible');
+    cue('treeLearn');save();campTree();
+    if(restore) root.querySelector('.camp-node[data-id="'+id+'"]')?.focus({preventScroll:true});
   }
   function difficulty() {
     set(`${top('Expedition')}${heading('Choose difficulty','Eight rooms. Rewards from cleared rooms are kept.')}
@@ -318,23 +359,24 @@
   }
   const wallet=()=>currency('Gold',p.gold,'gold')+currency('Shards',p.shards,'shards');
   function packShop() {
-    const packs=Object.values(A.PACKS).map(pack=>{
-      const available=p.packs[pack.id],locked=!A.canManage(p);
+    const packs=Object.values(A.PACKS).filter(pack=>A.packUnlocked(p,pack.id)||p.packs[pack.id]).map(pack=>{
+      const available=p.packs[pack.id],locked=!A.canManage(p),unlocked=A.packUnlocked(p,pack.id);
       const title=available?'Open '+pack.name:pack.name;
       const summary=available?available+' unopened · '+pack.caption+'.':pack.caption+' · Buy for '+pack.price+' gold.';
       const art='<img class="foil" src="'+A.packURL(pack.id)+'" alt="">'+
         (available?'<span class="pack-stock" aria-hidden="true">'+available+'</span>':'');
       return '<article class="manage-booster">'+
-        button('buy',icon('gold','icon inline-icon')+pack.price,'manage-icon pack-buy',
+        (unlocked?button('buy',icon('gold','icon inline-icon')+pack.price,'manage-icon pack-buy',
           tipAttrs('Buy '+pack.name,pack.price+' gold · '+pack.caption+'.')+' data-id="'+pack.id+'" '+
-          (locked||p.gold<pack.price?'aria-disabled="true"':''))+
+          (locked||p.gold<pack.price?'aria-disabled="true"':'')):'<span class="pack-buy pack-stashed">Stash only</span>')+
         button('open',art,'manage-icon manage-foil',tipAttrs(title,summary,acquired('pack',pack.id))+' data-id="'+pack.id+'" '+
           (locked||!available?'aria-disabled="true"':''))+'</article>';
     }).join('');
     return '<div class="pack-shop-header"><h2>Shop</h2>'+
-      symbol('odds','idol','Pack odds','Recruit pity '+p.pity.hero+'/7 · Armory pity '+p.pity.gear+'/7.')+'</div>'+
+      symbol('odds','idol','Pack odds','Recruit pity '+p.pity.hero+'/7 · Equipment pity '+p.pity.gear+'/7.')+'</div>'+
       '<div class="shop-wallet">'+wallet()+'</div>'+
       '<div class="manage-booster-grid">'+packs+'</div>'+
+      button('go','Camp Tree','small shop-camp-tree','data-to="campTree"')+
       (p.reveal?'<div class="manage-pack-tools">'+symbol('resumePack','cards','Continue pack reveal')+'</div>':'');
   }
   const plural=(n,word)=>n+' '+word+(n===1?'':'s');
@@ -342,7 +384,7 @@
   // Stats as they will apply in battle, including synergies when the hero is in the party.
   function heroStats(id) {
     const hero=A.HEROES[id],g=A.heroProgress(p,id);
-    return A.stats(hero,[A.equipped(p,id)].filter(Boolean),g.talents,p.relic,p.party.includes(id)?A.synergyStats(p.party,hero.role):null);
+    return A.stats(hero,[A.equipped(p,id)].filter(Boolean),g.talents,p.relic,A.campBonus(p.camp,hero,p.party.includes(id)?A.synergyStats(p.party,hero.role):{}));
   }
   function synergyStrip(ids,compact=false) {
     const active=A.activeSynergies(ids);
@@ -387,14 +429,23 @@
     const rail=root.querySelector('.pack-shop'),restore=control.matches(':focus-visible');
     hideTip();
     rail.innerHTML=packShop();
-    root.querySelector('.manage-currencies').innerHTML=wallet();
     if(restore) rail.querySelector('[data-act="buy"][data-id="'+control.dataset.id+'"]')?.focus({preventScroll:true});
   }
   function odds() {
-    modal('Pack odds',`<p>Each pack contains one reward. Recruit and Armory track pity separately. After seven packs of one kind without an Epic or Legendary, the eighth guarantees one.</p>
+    const roles=Object.keys(A.ROLES);
+    const rows=Object.values(A.PACKS).filter(pack=>pack.kind==='hero'&&(A.packUnlocked(p,pack.id)||p.packs[pack.id])).map(pack=>{
+      const chances=A.recruitOdds(p,pack.id);
+      return '<tr><th>'+pack.name+'</th>'+roles.map(role=>{
+        const pct=(chances[role]||0)*100;
+        return '<td>'+(pct?Math.round(pct*10)/10+'%':'—')+'</td>';
+      }).join('')+'</tr>';
+    }).join('');
+    modal('Pack odds',`<p>Each pack contains one reward. Recruit and equipment packs track pity separately. After seven packs of one kind without an Epic or Legendary, the eighth guarantees one.</p>
     <table><thead><tr><th>Rarity</th><th>Standard</th><th>With pity</th><th>Duplicate shards</th><th>Duplicate recruit XP</th></tr></thead><tbody>
     ${A.RARITIES.map((r,i)=>`<tr><th style="color:${r.color}">${r.name}</th>${A.ODDS.map(t=>`<td>${Math.round(t[i]*1000)/10}%</td>`).join('')}<td>${r.shards}</td><td>${A.DUPLICATE_RECRUIT_XP[i]}</td></tr>`).join('')}</tbody></table>
-    <p>Common rewards are available through crafting. Recruit pity ${p.pity.hero}/7 · Armory pity ${p.pity.gear}/7</p>`);
+    <p>Common rewards are available through crafting. Recruit pity ${p.pity.hero}/7 · Equipment pity ${p.pity.gear}/7</p>
+    <h3>Next recruit by role</h3><p>Current collection, pity and Camp focus are included. ${p.campFocus?'Active focus · '+html(p.campFocus):'No active focus.'}</p>
+    <div class="pack-role-odds"><table><thead><tr><th>Pack</th>${roles.map(role=>'<th>'+role+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>`);
   }
   const reducePackMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const packPalette=pack=>`style="--pack-light:${pack.light};--pack-color:${pack.color}"`;
@@ -783,7 +834,7 @@
   }
   function vitals(party,selected,editable) {
     return party.map(h=>{
-      const hero=A.HEROES[h.id], cap=A.stats(hero,h.gear,h.talents,p.run?.relic).hp;
+      const hero=A.HEROES[h.id], cap=A.runMaxHP(p.run,h);
       const fresh=acquired('hero',h.id),marker=fresh?' data-acquired="true"':'';
       const card=`${sprite(h.id)}<span class="member-body"><b class="member-name">${html(hero.name)}</b>
         ${fresh?'<span class="sr-only">New this round</span>':''}<i class="vital"><i class="vital-fill" style="width:${Math.max(0,h.hp/cap*100)}%"></i><small class="vital-text">${h.hp}/${cap}</small></i></span>`;
@@ -860,7 +911,7 @@
   }
   function prepPartyCard(member) {
     const id=member.id,hero=A.HEROES[id],g=A.heroProgress(p,id);
-    const cap=A.stats(hero,member.gear,member.talents,p.run.relic).hp;
+    const cap=A.runMaxHP(p.run,member);
     const gearItem=A.GEAR[A.equipped(p,id)],selected=state.selected===id;
     return `<article class="prep-card party ${selected?'selected':''}" ${rarity(hero.rarity)}>
       <button type="button" class="prep-card-main" data-act="prepSelect" data-id="${id}" aria-pressed="${selected}"
@@ -1178,7 +1229,7 @@
     const messages={
       camp:['Campfire','camp',
         [['heal','Rest','Recover up to '+pct(e.rest)+' max HP.'],['train','Train','+'+e.train+' attack for the rest of this run. No healing.']]],
-      treasure:['Supply cache','cache',[['open','Open the cache','Take an Armory pack and gold.']]],
+      treasure:['Supply cache','cache',[['open','Open the cache','Take a pack and gold.']]],
       event:['Strange shrine','shrine',
         [['offer','Accept the ward','+'+e.ward+' Shield at the start of every remaining battle. Lose '+pct(e.wardCost)+' max HP now.'],
           ['leave','Gather herbs','Recover up to '+pct(e.herbs)+' max HP now.']]],
@@ -1221,7 +1272,7 @@
     const r=p.run, recent=r.recent,relic=A.RELICS[recent.relic],pending=A.relicPending(p),points=partyPoints();
     set(`${top('Cleared · '+r.floor+'/8','hub',true)}<div class="panel result${r.report||pending?' detailed':''}${pending?' choosing':''}">
       ${scene('cleared')}<h1>Room cleared</h1><p>${html(recent.description)}</p>
-      <div class="row gains">${badge(icon('gold','icon inline-icon')+'+'+recent.gold+' gold','gold')}${badge('+'+recent.xp+' player XP')}${badge('+'+recent.xp+' hero XP each')}${recent.level?badge('Level '+A.level(p),'gold'):''}</div>
+      <div class="row gains">${badge(icon('gold','icon inline-icon')+'+'+recent.gold+' gold','gold')}${badge('+'+recent.xp+' player XP')}${badge('+'+recent.xp+' hero XP each')}${recent.campPoints?badge('+'+plural(recent.campPoints,'Camp Point'),'gold'):''}${recent.level?badge('Level '+A.level(p),'gold'):''}</div>
       ${recent.packs.length?`<p>${recent.packs.map(id=>A.PACKS[id].name+' pack').join(' · ')} added to your stash.</p>`:''}
       ${relic?'<div class="row gains">'+icon(relic.icon)+badge(html(relic.name),'gold')+button('go','Relics','small','data-to="relics"')+'</div>':''}
       ${recent.heroLevels?.length?'<p class="hero-levels">'+recent.heroLevels.map(id=>html(A.HEROES[id].name)).join(' · ')+' leveled up.</p>':''}
@@ -1236,20 +1287,22 @@
       <h1>${r.won?'Dungeon cleared':'Party defeated'}</h1>
       <p>${r.won?'Boss packs added to your stash.':'Rewards from cleared rooms are kept.'}</p>
       ${found.length?'<div class="row gains">'+found.map(relic=>badge(icon(relic.icon,'icon inline-icon')+html(relic.name),'gold')).join('')+'</div>':''}
-      <div class="row gains">${badge(r.floor+' / 8 rooms')}${badge(icon('gold','icon inline-icon')+'+'+r.gold+' gold','gold')}${badge('+'+r.xp+' XP')}${badge(plural(r.packs,'pack'))}</div>
+      <div class="row gains">${badge(r.floor+' / 8 rooms')}${badge(icon('gold','icon inline-icon')+'+'+r.gold+' gold','gold')}${badge('+'+r.xp+' XP')}${badge(plural(r.packs,'pack'))}${r.campPoints?badge('+'+plural(r.campPoints,'Camp Point'),'gold'):''}</div>
       ${battleReport(r.report)}${relicChoice(r)}
       <div class="row">${button('collect','Return to camp','primary',A.relicPending(p)?'disabled':'')}${button('collectPacks','Open packs','',A.relicPending(p)?'disabled':'')}</div>
       </div>`,'dungeon-page result-page');
   }
 
-  const screens={hub,difficulty,packs:shop,party,opening,roster,gear,bestiary,talents,relics,modifiers,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
+  const screens={hub,difficulty,campTree,packs:shop,party,opening,roster,gear,bestiary,talents,relics,modifiers,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
   function refreshManagement() {
     const name=state.screen;
     if(name==='roster'||name==='gear') screens[name](true);
     else if(currentTab(name)) screens[name]();
   }
-  const customSound=new Set(['learn','sound','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
+  const customSound=new Set(['learn','learnCamp','focusCamp','sound','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
   const commands={
+    learnCamp:el=>updateCampNode(el),
+    focusCamp:el=>updateCampNode(el,true),
     go:el=>{
       const restore=el.classList.contains('manage-tab')&&el.matches(':focus-visible');
       show(el.dataset.to);

@@ -41,7 +41,8 @@
     gear:{g0_0:true,g5_0:true,g9_0:true},
     equips:{wren:{Weapon:'g0_0'},flint:{Armor:'g5_0'},moss:{Charm:'g9_0'}},
     party:A.STARTERS.slice(0,MAX_PARTY), formation:{}, plans:{}, heroGrowth:{},
-    packs:{vanguard:1,arcana:1,wilds:1,armory:1}, pity:{hero:0,gear:0}, acquired:emptyAcquisitions(),
+    packs:Object.fromEntries(Object.keys(A.PACKS).map(id=>[id,id==='vanguard'?3:0])),
+    camp:[], campFocus:null, pity:{hero:0,gear:0}, acquired:emptyAcquisitions(),
     relics:{[A.STARTER_RELIC]:true}, relic:A.STARTER_RELIC,
     settings:{muted:!!settings.muted,music:settings.music!==false,quick:!!(settings.quick??settings.quickReveal),
       speed:[1,2,4].includes(settings.speed)?settings.speed:1,
@@ -61,7 +62,7 @@
   function settleRoom(r,p) {
     r.visits=Array.isArray(r.visits)?r.visits.filter(id=>typeof id==='string'):[];
     r.lane=Number.isInteger(r.lane)&&r.lane>=-1&&r.lane<=2?r.lane:-1;
-    for(const key of ['gold','xp','packs','ward','trained']) r[key]=safeInt(r[key]);
+    for(const key of ['gold','xp','packs','ward','trained','campPoints']) r[key]=safeInt(r[key]);
     if(['prepare','battle','event'].includes(r.mode)) {
       const room=r.rooms[r.floor]?.find(n=>n.id===r.selected?.id);
       if(!room) r.mode='map';
@@ -88,6 +89,8 @@
       for (const key of ['gold','xp','shards','wins','packed','cleared']) p[key]=safeInt(raw[key]);
       // Older saves unlocked difficulty i after i boss wins of any kind; keep those unlocks.
       p.beaten=Number.isFinite(raw.beaten)?safeInt(raw.beaten,A.DIFFICULTY.length):Math.min(A.DIFFICULTY.length,p.wins);
+      p.camp=A.validCamp(raw.camp);
+      p.campFocus=A.hasCampFocus(p,raw.campFocus)?raw.campFocus:null;
       for (const [key,data] of [['heroes',A.HEROES],['gear',A.GEAR],['relics',A.RELICS]]) {
         p[key]=Object.fromEntries(Object.keys(data).filter(id=>raw[key]?.[id]===true).map(id=>[id,true]));
       }
@@ -126,6 +129,7 @@
         const legacyDefault=r.mode!=='battle' && r.mode!=='end' && !Object.keys(p.formation).length &&
           OLD_DEPLOY.every(([x,y])=>r.party.some(h=>h.spot?.[0]===x && h.spot?.[1]===y));
         const spots=A.formation(r.party.map(h=>h.id),legacyDefault?{}:stored);
+        r.camp=A.validCamp(r.camp);
         r.relic=r.mode==='battle'?(Object.hasOwn(p.relics,r.relic)?r.relic:null):p.relic;
         r.relicDrops=Array.isArray(r.relicDrops)?[...new Set(r.relicDrops.filter(id=>Object.hasOwn(p.relics,id)))]:[];
         // Runs saved before the HP multiplier existed hold HP on the old scale; bring them up to it.
@@ -138,7 +142,7 @@
         r.party.forEach((h,i)=>{
           h.spot=spots[i];
           h.gear=A.SLOTS.map(slot=>h.gear.find(id=>A.GEAR[id]?.slot===slot && p.gear[id])).filter(Boolean).slice(0,1);
-          h.hp=Math.min(safeInt(h.hp),maxHP(h,r.relic));
+          h.hp=Math.min(safeInt(h.hp),maxHP(h,r.relic,r.camp));
           h.talents=A.validTalents(h.id,A.heroProgress(p,h.id).xp,h.talents);
         });
         r.reserve=Object.fromEntries(Object.keys(p.heroes).filter(id=>Number.isFinite(r.reserve?.[id])).map(id=>[id,safeInt(r.reserve[id])]));
@@ -176,9 +180,41 @@
     }
     return table.length-1;
   }
+  const freshChance=.7;
+  const focusedWeight=(p,id)=>A.HEROES[id].role===p.campFocus?A.CAMP_FOCUS_WEIGHT:1;
+  function recruitPick(p,list,random) {
+    if(!p.campFocus) return A.select(list,random);
+    let roll=random()*list.reduce((total,id)=>total+focusedWeight(p,id),0);
+    for(const id of list) {
+      roll-=focusedWeight(p,id);
+      if(roll<0) return id;
+    }
+    return list.at(-1);
+  }
+  A.recruitOdds=(p,id)=>{
+    const pack=A.PACKS[id], chances={};
+    if(pack?.kind!=='hero') return chances;
+    function distribute(list,probability) {
+      if(!probability) return;
+      const total=list.reduce((sum,key)=>sum+focusedWeight(p,key),0);
+      for(const key of list) {
+        const {role}=A.HEROES[key];
+        chances[role]=(chances[role]||0)+probability*focusedWeight(p,key)/total;
+      }
+    }
+    odds[p.pity.hero===7?1:0].forEach((chance,tier)=>{
+      if(!chance) return;
+      const candidates=pack.pool.filter(key=>A.HEROES[key].rarity===tier);
+      const fresh=candidates.filter(key=>!p.heroes[key]);
+      const boost=fresh.length?freshChance:0;
+      distribute(fresh,chance*boost);
+      distribute(candidates,chance*(1-boost));
+    });
+    return chances;
+  };
   A.buy = (p,id) => {
     const pack=A.PACKS[id];
-    if (!A.canManage(p) || !pack || p.gold<pack.price) return false;
+    if (!A.canManage(p) || !A.packUnlocked(p,id) || p.gold<pack.price) return false;
     p.gold-=pack.price;
     p.packs[id]++;
     p.acquired.pack[id]=(p.acquired.pack[id]||0)+1;
@@ -193,7 +229,8 @@
     const tier=rarity(odds[pity?1:0],random);
     const candidates=pack.pool.filter(key=>catalog[key].rarity===tier);
     const fresh=candidates.filter(key=>!owned[key]);
-    const entry=catalog[A.select(fresh.length && random()<.7?fresh:candidates,random)];
+    const pool=fresh.length && random()<freshChance?fresh:candidates;
+    const entry=catalog[pack.kind==='hero'?recruitPick(p,pool,random):A.select(pool,random)];
     const newItem=!owned[entry.id], shards=newItem?0:A.RARITIES[entry.rarity].shards;
     owned[entry.id]=true;
     if(newItem) p.acquired[pack.kind][entry.id]=true;
@@ -327,7 +364,11 @@
 
   const build=(p,id)=>({id,gear:[A.equipped(p,id)].filter(Boolean),
     talents:[...A.heroProgress(p,id).talents],plan:p.plans[id]||'hold'});
-  const maxHP=(member,relic)=>A.stats(A.HEROES[member.id],member.gear,member.talents,relic).hp;
+  const maxHP=(member,relic,camp)=>{
+    const hero=A.HEROES[member.id];
+    return A.stats(hero,member.gear,member.talents,relic,A.campBonus(camp,hero)).hp;
+  };
+  A.runMaxHP=(run,member)=>maxHP(member,run.relic,run.camp);
   // Gear, relic and talent changes keep each hero's share of HP, so swapping a build back restores it.
   const rescale=(hp,before,after)=>hp<=0?0:Math.min(after,Math.max(1,Math.round(hp*after/Math.max(1,before))));
   function syncRunBuild(p) {
@@ -335,9 +376,9 @@
     const relic=p.run.relic;
     p.run.relic=p.relic;
     for(const member of p.run.party) {
-      const before=maxHP(member,relic);
+      const before=maxHP(member,relic,p.run.camp);
       Object.assign(member,build(p,member.id));
-      member.hp=rescale(member.hp,before,maxHP(member,p.run.relic));
+      member.hp=rescale(member.hp,before,A.runMaxHP(p.run,member));
     }
   }
   A.assignParty=(p,slot,id)=>{
@@ -353,8 +394,8 @@
       const outgoing=run.party[slot],incoming={...build(p,id),spot:outgoing.spot};
       const reserve=run.reserve??={};
       reserve[outgoing.id]=outgoing.hp;
-      const cap=maxHP(incoming,run.relic);
-      const carried=outgoing.hp?Math.max(1,Math.floor(outgoing.hp/maxHP(outgoing,run.relic)*cap)):0;
+      const cap=A.runMaxHP(run,incoming);
+      const carried=outgoing.hp?Math.max(1,Math.floor(outgoing.hp/A.runMaxHP(run,outgoing)*cap)):0;
       incoming.hp=Math.min(cap,reserve[id]??carried);
       delete reserve[id];
       run.party[slot]=incoming;
@@ -385,12 +426,12 @@
   A.start = (p,difficulty,seed=Math.floor(Math.random()*2**32)) => {
     const d=A.DIFFICULTY[difficulty];
     if(p.run || !d || !A.unlocked(p,difficulty) || p.party.length!==4) return false;
-    const spots=A.formation(p.party,p.formation);
+    const spots=A.formation(p.party,p.formation),camp=[...p.camp];
     const party=p.party.map((id,i)=>{
       const member=build(p,id);
-      return {...member,spot:spots[i],hp:maxHP(member,p.relic)};
+      return {...member,spot:spots[i],hp:maxHP(member,p.relic,camp)};
     });
-    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,mode:'map',selected:null,visits:[],reserve:{},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
+    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,camp,mode:'map',selected:null,visits:[],reserve:{},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
     return true;
   };
   A.enter = (p,id) => {
@@ -459,7 +500,7 @@
     // A hero with a gold passive (the Goblin King) raises every room's payout while in the party.
     const greed=Math.max(0,...r.party.map(h=>A.HEROES[h.id]?.passive?.gold||0));
     const gold=Math.round((baseGold+room.floor*2)*multiplier*(1+greed)),xp=Math.round(baseXp*multiplier);
-    const previous=A.level(p);
+    const previous=A.level(p),previousCampPoints=A.campPoints(p);
     p.gold+=gold; p.xp+=xp; p.cleared++; r.gold+=gold; r.xp+=xp;
     const heroLevels=[];
     for(const member of r.party) {
@@ -468,10 +509,16 @@
       if(A.heroLevel(total)>before.level) heroLevels.push(member.id);
     }
     const packs=[];
-    if(room.type==='treasure' || room.type==='elite') packs.push(room.type==='treasure'?'armory':Object.keys(A.PACKS)[room.seed%4]);
+    const unlocked=Object.values(A.PACKS).filter(pack=>A.packUnlocked(p,pack.id));
+    const recruits=unlocked.filter(pack=>pack.kind==='hero');
+    const equipment=unlocked.filter(pack=>pack.kind==='gear');
+    const bonusPack=pool=>pool[room.seed%pool.length].id;
+    const supplies=equipment.length?equipment:recruits;
+    if(room.type==='treasure') packs.push(bonusPack(supplies));
+    if(room.type==='elite') packs.push(bonusPack(unlocked));
     if(room.type==='boss') {
-      packs.push('armory',Object.keys(A.PACKS)[room.seed%3]);
-      if(r.difficulty) packs.push('armory');
+      packs.push(bonusPack(supplies),bonusPack(recruits));
+      if(r.difficulty) packs.push(bonusPack(supplies));
       p.wins++;
       p.beaten=Math.max(p.beaten,r.difficulty+1);
     }
@@ -480,9 +527,11 @@
       const unowned=Object.keys(A.RELICS).filter(id=>!p.relics[id]);
       if(unowned.length) relicOptions=A.shuffle(unowned,A.rng(room.seed)).slice(0,3);
     }
-    if(A.level(p)>previous) packs.push(Object.keys(A.PACKS)[(A.level(p)+room.seed)%4]);
+    if(A.level(p)>previous) packs.push(unlocked[(A.level(p)+room.seed)%unlocked.length].id);
     for(const id of packs) p.packs[id]++;
-    Object.assign(r,{floor:r.floor+1,lane:room.lane,recent:{description,gold,xp,packs,relic:null,relicOptions,heroLevels,level:A.level(p)>previous},mode:room.type==='boss'?'end':'reward'});
+    const campPoints=A.campPoints(p)-previousCampPoints;
+    r.campPoints=(r.campPoints||0)+campPoints;
+    Object.assign(r,{floor:r.floor+1,lane:room.lane,recent:{description,gold,xp,packs,relic:null,relicOptions,heroLevels,campPoints,level:A.level(p)>previous},mode:room.type==='boss'?'end':'reward'});
     r.visits.push(room.id);
     r.packs+=packs.length;
     if(room.type==='boss') r.won=true;
@@ -493,7 +542,7 @@
   const pct=n=>Math.round(n*100)+'%';
   const restore=(r,share)=>{
     for(const h of r.party) {
-      const cap=maxHP(h,r.relic);
+      const cap=A.runMaxHP(r,h);
       h.hp=Math.min(cap,h.hp+Math.ceil(cap*share));
     }
   };
@@ -526,11 +575,11 @@
       r.trained=(r.trained||0)+1;
       description='+'+e.train+' attack for each hero for the rest of this run.';
     } else if(type==='treasure' && choice==='open') {
-      description='Armory pack and gold added.';
+      description='A pack and gold added.';
     } else if(type==='event' && ['offer','leave'].includes(choice)) {
       if(choice==='offer') {
         r.ward=(r.ward||0)+e.ward;
-        for(const h of r.party) h.hp=Math.max(1,h.hp-Math.ceil(maxHP(h,r.relic)*e.wardCost));
+        for(const h of r.party) h.hp=Math.max(1,h.hp-Math.ceil(A.runMaxHP(r,h)*e.wardCost));
         description='+'+e.ward+' starting Shield in every remaining battle. Each hero lost '+pct(e.wardCost)+' of max HP.';
       } else {
         restore(r,e.herbs);
@@ -555,7 +604,7 @@
       return true;
     }
     for(const h of r.party) {
-      const cap=maxHP(h,r.relic);
+      const cap=A.runMaxHP(r,h);
       h.hp=Math.min(cap,Math.max(0,result.hp[h.id]||0)+Math.ceil(cap*A.ROOM_EFFECTS.recover));
     }
     finishRoom(p,r.selected.type==='boss'?'You defeated the dungeon boss.':'Each hero recovered up to '+pct(A.ROOM_EFFECTS.recover)+' of max HP.');

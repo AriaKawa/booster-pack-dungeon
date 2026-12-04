@@ -176,12 +176,21 @@
     oath:'Start combat with 36 Shield.', leech:'Heal for 20% of basic attack damage.',
   };
   const byRole = roles=>Object.keys(A.HEROES).filter(k=>roles.includes(A.HEROES[k].role));
+  const bySlot = slot=>Object.keys(A.GEAR).filter(id=>A.GEAR[id].slot===slot);
   A.PACKS = {
     vanguard:{id:'vanguard',name:'Vanguard',kind:'hero',color:'#d48e70',light:'#f0c3a2',shape:'blade',price:70,caption:'Tanks and fighters',pool:byRole(['Tank','Fighter'])},
     arcana:{id:'arcana',name:'Arcana',kind:'hero',color:'#a897ce',light:'#dbcaed',shape:'spell',price:70,caption:'Mages and supports',pool:byRole(['Mage','Support'])},
     wilds:{id:'wilds',name:'Wilds',kind:'hero',color:'#9bba7a',light:'#cfdda2',shape:'bow',price:70,caption:'Rangers, supports and fighters',pool:byRole(['Ranger','Support','Fighter'])},
     armory:{id:'armory',name:'Armory',kind:'gear',color:'#8eb9cf',light:'#c5dfe5',shape:'shield',price:80,caption:'Weapons, armor and charms',pool:Object.keys(A.GEAR)},
   };
+  Object.assign(A.PACKS,{
+    weapons:{id:'weapons',name:'Weapons',kind:'gear',color:'#de797b',light:'#ffd7ac',shape:'blade',price:80,
+      caption:'Swords, bows, staves and hammers',pool:bySlot('Weapon'),art:'assets/packs/weapons-foil.png'},
+    armor:{id:'armor',name:'Armor',kind:'gear',color:'#78b9cb',light:'#c9f9ff',shape:'mail',price:80,
+      caption:'Mail, plate, coats and mantles',pool:bySlot('Armor'),art:'assets/packs/armor-foil.png'},
+    charms:{id:'charms',name:'Charms',kind:'gear',color:'#b77ace',light:'#ffccfe',shape:'ring',price:80,
+      caption:'Rings, lanterns, idols and compasses',pool:bySlot('Charm'),art:'assets/packs/charms-foil.png'},
+  });
   A.STARTER_RELIC='wayfarer';
   A.RELICS={
     wayfarer:{name:'Wayfarer’s Standard',icon:'compass',stats:{hp:16},text:'Every hero gains 16 maximum HP.'},

@@ -21,7 +21,7 @@
   let encounterAtlases=new Set();
   const requiredEnemyAtlases=ids=>new Set(['classic', ...ids.map(id=>A.enemyMotion.art[id].family)]);
   const enemySheet=family=>'monster-'+family;
-  const packs=Object.keys(A.PACKS);
+  const packs=['vanguard','arcana','wilds','armory'];
 
   let animationLoad=null, animationsReady=false, bowTips=null;
   const bowColumns=17, bowRows=45;
@@ -220,6 +220,6 @@
       const [base,affix]=id.slice(1).split('_').map(Number);
       return this.url('gear',base*10+affix);
     },
-    packURL(id) { return this.url('packs',packs.indexOf(id)); },
+    packURL(id) { return A.PACKS[id].art||this.url('packs',packs.indexOf(id)); },
   };
 })(globalThis.ArenaParty);

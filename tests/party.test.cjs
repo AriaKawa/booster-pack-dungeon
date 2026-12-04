@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'monsters', 'arenas', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'camp', 'monsters', 'arenas', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -120,6 +120,126 @@ test('56 heroes each have an Ability, a Passive or both, and 120 distinct items'
   assert(legends.every(id=>A.HEROES[id].rarity===3 && A.HEROES[id].passive && A.HEROES[id].sheet==='Legends'));
 });
 
+test('camp unlocks gate new packs while legacy stock remains usable', () => {
+  const p=A.newProfile(), db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  assert.deepEqual(Object.entries(p.packs).filter(([,stock])=>stock),[['vanguard',3]]);
+  assert.deepEqual(Object.keys(A.PACKS).filter(id=>A.packUnlocked(p,id)),['vanguard']);
+  assert(!A.learnCamp(p,'weapons') && !A.buy(p,'weapons'));
+  p.cleared=10;
+  p.gold=400;
+  for(const id of ['arcana','wilds','weapons','armor','charms']) {
+    assert(A.learnCamp(p,id));
+    assert(A.packUnlocked(p,id));
+    assert(A.buy(p,id));
+  }
+  assert.equal(A.campPoints(p),0);
+  assert(!A.learnCamp(p,'weapons'));
+  for(const [pack,slot] of [['weapons','Weapon'],['armor','Armor'],['charms','Charm']]) {
+    assert.equal(A.PACKS[pack].pool.length,40);
+    assert(A.PACKS[pack].pool.every(id=>A.GEAR[id].slot===slot));
+    const {pulls:[reward]}=A.open(p,pack,()=>0);
+    assert.equal(A.GEAR[reward.id].slot,slot);
+    assert.equal(reward.heroXP,0);
+    p.reveal=null;
+  }
+  p.packs.armory=2;
+  assert(A.save(p,driver));
+  const q=A.load(driver);
+  assert.deepEqual(q.camp,p.camp);
+  assert.equal(q.packs.armory,2);
+  assert(!A.buy(q,'armory'));
+  assert(A.open(q,'armory',()=>0));
+  assert.equal(q.packs.armory,1);
+});
+
+test('camp training is permanent, respects role and prerequisites, and is snapshotted into combat', () => {
+  const p=A.newProfile(), db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  p.cleared=10;
+  assert.equal(A.campBlock(p,'hardening'),'requires');
+  assert(!A.learnCamp(p,'hardening'));
+  assert(A.learnCamp(p,'drills'));
+  assert(A.learnCamp(p,'hardening'));
+  assert(A.learnCamp(p,'veterans'));
+  assert(A.learnCamp(p,'attunement'));
+  assert.equal(A.campBlock(p,'company'),'points');
+  p.wins=1;
+  assert(A.learnCamp(p,'company'));
+  assert.equal(A.campPoints(p),0);
+  const tank=A.HEROES.flint,fighter=A.HEROES.wren;
+  assert.deepEqual(A.campBonus(p.camp,tank),{hp:Math.round(tank.hp*.2),guard:2,power:Math.round(tank.power*.05),opening:12});
+  assert.deepEqual(A.campBonus(p.camp,fighter),{hp:Math.round(fighter.hp*.08),power:Math.round(fighter.power*.15),opening:12});
+  assert(A.start(p,0,81));
+  p.cleared+=2;
+  assert(!A.learnCamp(p,'arcana'));
+  assert(!A.setCampFocus(p,null));
+  assert(A.enter(p,A.available(p.run)[0].id));
+  assert(A.begin(p));
+  const member=p.run.party[0],base=A.stats(tank,member.gear,member.talents,p.run.relic).hp;
+  assert(member.hp>base);
+  assert.equal(member.hp,A.runMaxHP(p.run,member));
+  assert(A.save(p,driver));
+  const q=A.load(driver);
+  assert.deepEqual(q.camp,p.camp);
+  assert.deepEqual(q.run.camp,p.run.camp);
+  assert.equal(q.run.party[0].hp,member.hp);
+  assert.equal(A.simulate(q.run).frames[0].units.find(unit=>unit.id==='flint').max,member.hp);
+});
+
+test('one recruit focus changes draw odds and outcomes without changing rarity or pity', () => {
+  const p=A.newProfile();
+  p.cleared=8;
+  assert(!A.learnCamp(p,'focusMage'));
+  assert(A.learnCamp(p,'arcana'));
+  assert(A.learnCamp(p,'focusMage'));
+  assert.equal(p.campFocus,'Mage');
+  assert(A.learnCamp(p,'focusTank'));
+  assert.equal(p.campFocus,'Tank');
+  const focused=A.recruitOdds(p,'vanguard');
+  assert(A.setCampFocus(p,null));
+  const neutral=A.recruitOdds(p,'vanguard');
+  assert(focused.Tank>neutral.Tank);
+  assert(Math.abs(Object.values(focused).reduce((a,b)=>a+b,0)-1)<1e-9);
+  assert(A.setCampFocus(p,'Mage'));
+  assert.deepEqual(A.recruitOdds(p,'vanguard'),neutral);
+  assert(!A.setCampFocus(p,'Ranger'));
+  assert(A.setCampFocus(p,'Tank'));
+  p.pity.hero=7;
+  const {pulls:[reward]}=A.open(p,'vanguard',()=>0);
+  assert.equal(reward.rarity,2);
+  assert.equal(p.pity.hero,0);
+
+  let tankPulls=0,controlPulls=0;
+  for(let seed=0;seed<300;seed++) {
+    const a=A.newProfile(),b=A.newProfile();
+    a.cleared=2;
+    assert(A.learnCamp(a,'focusTank'));
+    const rollA=A.open(a,'vanguard',A.rng(seed)).pulls[0],rollB=A.open(b,'vanguard',A.rng(seed)).pulls[0];
+    assert.equal(rollA.rarity,rollB.rarity);
+    tankPulls+=Number(A.HEROES[rollA.id].role==='Tank');
+    controlPulls+=Number(A.HEROES[rollB.id].role==='Tank');
+  }
+  assert(tankPulls>controlPulls);
+});
+
+test('cleared rooms and bosses earn Camp Points and drop unlocked packs only', () => {
+  const p=A.newProfile();
+  assert(A.start(p,0,10));
+  for(let i=0;i<8;i++) {
+    const r=p.run, room=A.available(r)[0];
+    assert(A.enter(p,room.id));
+    if(r.mode==='prepare') {
+      assert(A.begin(p));
+      const hp=Object.fromEntries(r.party.map(member=>[member.id,member.hp]));
+      assert(A.finish(p,room.id,{won:true,hp}));
+    } else assert(A.utility(p,{treasure:'open',event:'leave',camp:'heal'}[room.type]));
+    assert.equal(A.campPoints(p),Math.floor((i+1)/2)+(room.type==='boss'?1:0));
+    assert(r.recent.packs.every(id=>id==='vanguard'));
+    if(r.mode==='reward') r.mode='map';
+  }
+  assert.equal(p.run.mode,'end');
+  assert.equal(p.run.campPoints,5);
+});
+
 test('each pack grants exactly one Rare+ reward and awards it once', () => {
   for (const [id,pack] of Object.entries(A.PACKS)) for (let seed=0;seed<70;seed++) {
     const p=A.newProfile();
@@ -157,6 +277,7 @@ test('each eighth unlucky pack guarantees Epic+ and duplicates award shards once
   p.reveal=null;
   for (const id of Object.keys(A.GEAR)) p.gear[id]=true;
   const before=p.shards;
+  p.packs.armory=1;
   const {pulls:[duplicate]}=A.open(p,'armory',A.rng(1));
   assert.equal(duplicate.newItem,false);
   assert.equal(p.shards-before,A.RARITIES[duplicate.rarity].shards);
@@ -199,6 +320,7 @@ test('first-time recruits and duplicate equipment award zero recruit XP', () => 
   assert.equal(recruit.heroXP,0);
   p.reveal=null;
   for(const id of A.PACKS.armory.pool) p.gear[id]=true;
+  p.packs.armory=1;
   const [gear]=A.open(p,'armory',()=>0).pulls;
   assert(!gear.newItem);
   assert.equal(gear.heroXP,0);
@@ -220,6 +342,7 @@ test('new recruits, forged gear and bought packs stay marked until the encounter
   assert(A.craft(p,'g0_1','gear'));
   assert.equal(p.acquired.gear.g0_1,true);
   for(const id of Object.keys(A.GEAR)) p.gear[id]=true;
+  p.packs.armory=1;
   const [duplicate]=A.open(p,'armory',()=>0).pulls;
   assert.equal(duplicate.newItem,false);
   assert(!p.acquired.gear[duplicate.id]);
@@ -274,6 +397,7 @@ test('save round-trip preserves a reveal, old five-reward reveals, and the origi
   const p=A.load(driver);
   assert.equal(p.settings.music,false);
   assert.equal(p.settings.muted,true);
+  p.packs.arcana=1;
   const v=A.open(p,'arcana',A.rng(8));
   v.returnTo='talents';
   assert(A.save(p,driver));
@@ -701,6 +825,7 @@ test('floor management carries gear and talents into combat without healing or r
   assert.equal(r.party[0].hp,hurt);
   assert(A.setPlan(p,'flint','break'));
   assert.equal(r.party[0].plan,'break');
+  p.packs.armory=1;
   assert(A.open(p,'armory',A.rng(77)));
   const db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
   A.save(p,driver);
