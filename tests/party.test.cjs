@@ -7,6 +7,50 @@ function test(label, fn) {
   console.log('ok - ' + label);
 }
 
+test('twenty hero abilities charge Mana or Energy from damage and spend it on cast', () => {
+  const charged=Object.values(A.HEROES).filter(hero=>hero.resource);
+  assert.equal(charged.length,20);
+  for(const hero of charged) {
+    const definition=A.kitText(hero).ability;
+    assert.deepEqual(definition.resource,hero.resource);
+    if(hero.role==='Mage') assert.equal(hero.resource.type,'Mana');
+  }
+  assert.equal(charged.filter(hero=>hero.resource.type==='Energy').length,10);
+  const p=A.newProfile();
+  assert(A.assignParty(p,3,'cinder'));
+  const r=startBattle(3,0,p).run;
+  const replay=A.simulate(r);
+  assert.equal(replay.frames[0].units[0].resource,undefined);
+  assert.equal(replay.frames[0].units[2].resource.type,'Energy');
+  assert.equal(replay.frames[0].units[3].resource.type,'Mana');
+  for(const uid of ['p2','p3']) {
+    let gainsFromDealing=false,casts=false;
+    for(let i=1;i<replay.frames.length;i++) {
+      const before=replay.frames[i-1].units.find(unit=>unit.uid===uid).resource;
+      const {units,events}=replay.frames[i];
+      const after=units.find(unit=>unit.uid===uid).resource;
+      const castsThisTick=events.some(event=>event.type==='skill'&&event.from===uid);
+      if(castsThisTick) {
+        casts=true;
+        assert.equal(before.value,before.cost,uid);
+        assert(after.value<after.cost,uid);
+      } else if(events.some(event=>event.type==='hit'&&event.n>0&&event.from===uid)&&before.value<before.cost) {
+        assert(after.value>before.value,uid);
+        gainsFromDealing=true;
+      }
+      assert(after.value>=0&&after.value<=after.cost,uid);
+    }
+    assert(gainsFromDealing&&casts,uid);
+  }
+  const wounded=replay.frames.some((frame,i)=>i>0&&frame.events.some(e=>e.type==='hit'&&e.to==='p1'&&e.n>0)&&
+    !frame.events.some(e=>e.type==='attack'&&e.from==='p1'||e.type==='skill'&&e.from==='p1')&&
+    frame.units[1].resource.value>replay.frames[i-1].units[1].resource.value);
+  assert(wounded,'taking damage without attacking also charges Energy');
+  const legacy={...r};
+  delete legacy.resourceCasting;
+  assert(A.simulate(legacy).frames[0].units.every(unit=>!unit.resource));
+});
+
 test('arena art preserves the six saved routes, covers, and hazard cells', () => {
   const expected = [
     ['lantern-gate', [], []],
@@ -408,59 +452,58 @@ test('an unequipped starter keeps the free pack and changing heroes resets a pen
 });
 
 
-test('starter recruit packs give permanent, unique Common unlocks without consuming pity', () => {
+test('owned heroes of any rarity start alone, and recruit packs prioritize new Common heroes', () => {
   const p=A.newProfile(),record=new Map(), storage={getItem:k=>record.get(k),setItem:(k,v)=>record.set(k,v)};
-  const allowed=A.starterPool(p),id=allowed[0],second=allowed[1],pack='pathfinders';
-  const original=A.starterRoster(p);
-  p.heroes[id]=true; // Already recruited, eligible as a starter only after the separate reward.
+  const [common,first,second]=A.starterPool(p),rare='tide',pack='pathfinders';
+  p.heroes[common]=p.heroes[rare]=true;
+  assert(!p.starters[common]&&!p.starters[rare]);
+  assert(A.chooseStarter(p,common)&&A.chooseStarter(p,rare));
+  assert(!A.chooseStarter(p,first));
   p.pity.hero=7;
   p.gold=1000;
   assert(A.beginDraft(p,0,8));
-  assert(!A.pickDraft(p,id));
-  assert(!A.pickDraft(p,Object.values(A.HEROES).find(hero=>hero.rarity>0).id));
-  assert(A.buy(p,pack));
-  assert(A.buy(p,pack));
+  assert(A.pickDraft(p,rare));
+  assert(A.buy(p,pack)&&A.buy(p,pack));
   assert.equal(p.gold,1000-2*A.packPrice(p,pack));
   const {pulls:[reward]}=A.open(p,pack,()=>0);
-  assert.deepEqual(reward,{id,newItem:false,rarity:0,shards:0,heroXP:0});
-  assert(p.starters[id]);
+  assert.deepEqual(reward,{id:first,newItem:true,rarity:0,shards:0,heroXP:0});
+  assert(p.starters[first]);
   assert(!A.open(p,pack,()=>0));
-  assert(!A.pickDraft(p,id));
   assert(A.save(p,storage));
   const q=A.load(storage);
   assert.deepEqual(q.reveal,p.reveal);
-  assert(q.starters[id]);
+  assert.equal(A.selectedStarter(q),rare);
+  assert.equal(q.draft.hero,rare);
   q.reveal=null;
   const secondReward=A.open(q,pack,()=>0).pulls[0];
-  assert.equal(secondReward.id,second);
-  assert(secondReward.newItem&&q.heroes[second]&&q.starters[second]);
-  assert.deepEqual(A.starterRoster(q),[...original,id,second]);
+  assert(secondReward.id===second&&secondReward.newItem&&q.heroes[second]&&q.starters[second]);
+  assert(A.starterRoster(q).includes(rare));
   assert.equal(q.pity.hero,7);
   assert.equal(q.shards,0);
   q.reveal=null;
-  assert(A.pickDraft(q,second));
   assert(A.openDraft(q,'starterGear')&&A.pickDraft(q,q.draft.gear[0]));
   assert(A.enter(q,A.available(q.run)[0].id));
   assert.equal(A.encounter(q.run).length,1);
   assert(A.begin(q));
   assert(A.save(q,storage));
   const active=A.load(storage);
-  assert.equal(active.run.party[0].id,second);
+  assert.equal(active.run.party[0].id,rare);
   assert(A.simulate(active.run).frames.length>1);
-  assert(A.finish(active,active.run.selected.id,{won:true,hp:{[second]:20}}));
-  assert(A.heroProgress(active,second).xp>0);
+  assert(A.finish(active,active.run.selected.id,{won:true,hp:{[rare]:20}}));
+  assert(A.heroProgress(active,rare).xp>0);
   A.endRun(active);
-  assert(A.save(active,storage));
-  assert(A.starterRoster(A.load(storage)).includes(second));
 
-  // Outstanding packs and the unowned pool cannot oversell the last starter.
+  // A previously purchased pack still opens if another reward fills the remaining pool.
   const remaining=A.starterPool(active);
-  for(const hero of remaining.slice(0,-1)) active.starters[hero]=active.heroes[hero]=true;
+  for(const hero of remaining.slice(0,-1)) active.heroes[hero]=true;
   assert.equal(A.starterPool(active).length,1);
   assert(A.buy(active,pack));
   assert(!A.buy(active,pack));
-  assert(A.open(active,pack));
+  active.heroes[remaining.at(-1)]=true;
   assert.equal(A.starterPool(active).length,0);
+  const duplicate=A.open(active,pack,()=>0).pulls[0];
+  assert.equal(duplicate.newItem,false);
+  assert.equal(duplicate.heroXP,A.DUPLICATE_RECRUIT_XP[0]);
   assert(!A.buy(active,pack));
 });
 

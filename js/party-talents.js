@@ -1,4 +1,4 @@
-// Hero kits and personal upgrade trees. A kit is an Ability (cast on a cooldown), a Passive (triggered
+// Hero kits and personal upgrade trees. A kit is an Ability (charged by damage or a cooldown), a Passive (triggered
 // hooks), or both. Every hero has its own tree: a body branch of stats and passives, an ability branch
 // that changes how the ability works, and a final choice between two capstones.
 (function (A) {
@@ -38,7 +38,8 @@
     if(node.edit) parts.push(editText(def,node.edit));
     if(node.add) parts.push('Ability also: '+A.skillText(node.add));
     if(node.twice) parts.push('Ability casts twice.');
-    if(node.cool) parts.push('Ability cooldown is '+secs(node.cool)+' shorter.');
+    if(node.cool) parts.push(def.resource?'Reduces the '+def.resource.type+' needed to cast.':
+      'Ability cooldown is '+secs(node.cool)+' shorter.');
     if(node.pedit) parts.push('Passive: '+editText(def,node.pedit));
     if(node.pfreq) parts.push('Timed passives trigger '+secs(node.pfreq)+' sooner.');
     if(node.pn) parts.push('Attack passives trigger one attack sooner.');
@@ -382,7 +383,10 @@
     const raise=[...steps,...hooks.flatMap(h=>h.steps)].find(step=>step[0]==='raise'&&step[2]);
     // Steps that raise "the same kind" follow whatever the ability raises after upgrades.
     if(raise) for(const list of [steps,...hooks.map(h=>h.steps)]) for(const step of list) if(step[0]==='raise'&&!step[2]) step[2]=raise[2];
-    return {steps,charge,stanceSteps,stances:def.stances||null,hooks,twice,raiseKind:raise?.[2]||null,creature,creatureCap:cap};
+    const resource=def.resource&&steps.length?{
+      type:def.resource.type,cost:Math.max(20,Math.round(def.resource.cost*charge/def.charge)),
+    }:null;
+    return {steps,charge,resource,stanceSteps,stances:def.stances||null,hooks,twice,raiseKind:raise?.[2]||null,creature,creatureCap:cap};
   };
   A.skillBuild=(def,selected=[])=>{
     const kit=A.kit(def,selected);
@@ -391,7 +395,10 @@
   // Display text for a hero's Ability and Passive with the given perks.
   A.kitText=(def,selected=[])=>{
     const kit=A.kit(def,selected);
-    const ability=kit.steps.length?{name:def.skill,cooldown:kit.charge,text:A.skillText(kit.steps)+(kit.twice?' Casts twice.':'')}:null;
+    const ability=kit.steps.length?{
+      name:def.skill,cooldown:kit.charge,resource:kit.resource,
+      text:A.skillText(kit.steps)+(kit.twice?' Casts twice.':''),
+    }:null;
     let passive=null;
     if(def.passive) {
       const parts=[];

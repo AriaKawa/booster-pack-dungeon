@@ -146,6 +146,14 @@
     colossus:{name:['bone colossus','bone colossi'],role:'Tank',hp:200,power:.8,cap:1,size:46,look:{id:'knight',enemy:true}},
   };
   A.creatureName=(kind,n)=>kind&&A.CREATURES[kind]?A.CREATURES[kind].name[n===1?0:1]:(n===1?'raised ally':'raised allies');
+  // A fixed sample of four active kits per role gains damage-charged abilities.
+  const abilityCosts={
+    Energy:{tide:46,goblinking:54,ox:46,ink:48,kestrel:43,wren:39,catkin:45,mink:37,winter:49,reed:39},
+    Mana:{copper:42,cairn:45,orbit:50,necro:54,nacre:43,cinder:40,juniper:42,aurora:56,druid:47,rill:43},
+  };
+  for(const [type,costs] of Object.entries(abilityCosts)) {
+    for(const [id,cost] of Object.entries(costs)) A.HEROES[id].resource={type,cost};
+  }
   A.STARTERS = ['flint','wren','reed','moss','cinder'];
   A.SLOTS = ['Weapon','Armor','Charm'];
   const bases = [

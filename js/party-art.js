@@ -258,7 +258,12 @@
       shape(d,'#261e12df',x-width/2-.75,bar-.65,width+1.5,3.6,1.6);
       shape(d,u.side==='party'?'#bed3a1':'#e99c88',x-width/2,bar,Math.max(1,width*hp/u.max),2.25,1.1);
       if(shield>0) shape(d,'#a2d8e3',x-width/2,bar+4,Math.min(width,width*shield/u.max),1.2,.6);
-      if(u.status.length) shape(d,'#d5b2e4ac',x-width/2,bar+6.6,Math.min(u.status.length,7)*2,1,.5);
+      if(u.resource) {
+        shape(d,'#1a1816df',x-width/2,bar+6,width,1.75,.6);
+        if(u.resource.value) shape(d,u.resource.type==='Mana'?'#9dbeef':'#e8b979',
+          x-width/2,bar+6,width*u.resource.value/u.resource.cost,1.75,.6);
+      }
+      if(u.status.length) shape(d,'#d5b2e4ac',x-width/2,bar+(u.resource?9:6.6),Math.min(u.status.length,7)*2,1,.5);
     }
     A.vfx.draw(d,fx,reduced.matches);
   };

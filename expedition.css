@@ -1432,23 +1432,12 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
   #game.party-management .manage-party{justify-self:center}
 }
 
-/* Pre-run starter lineup and collection. */
-#game.party-management .starter-setup{
-  width:min(1080px,100%);margin:0 auto;padding:clamp(14px,5dvh,48px) 10px 12px;
-  display:grid;justify-items:center;gap:clamp(12px,2.2dvh,24px)
-}
-#game.party-management .starter-lineup{
-  width:min(752px,100%);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:clamp(5px,1.25vw,16px)
-}
-#game.party-management :is(.starter-slot,.starter-locked){
+/* Starter preview in the Armory sidebar. */
+#game.party-management .starter-slot{
   min-width:0;min-height:clamp(130px,23dvh,211px);padding:clamp(6px,1.05vw,14px) 5px;
   display:grid;justify-items:center;align-content:center;gap:5px;text-align:center;
-  border:1px solid #8c9c8c68;border-radius:var(--corner-panel);
-  text-shadow:0 2px 3px #121812
-}
-#game.party-management .starter-slot{
-  color:#ecf3e3;border-color:#a7c7a486;background:#19241eb8
+  border:1px solid #a7c7a486;border-radius:var(--corner-panel);
+  color:#ecf3e3;background:#19241eb8;text-shadow:0 2px 3px #121812
 }
 #game.party-management .starter-slot-label{
   color:#c1dcba;font:clamp(14px,1.65vw,20px)/1 'Vault Small',sans-serif;text-transform:uppercase
@@ -1468,43 +1457,10 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
 #game.party-management .starter-slot-loadout small{overflow-wrap:anywhere;text-align:left;font-size:12px}
 #game.party-management .starter-slot .starter-gear-socket{width:34px;height:34px;padding:3px;flex:none}
 #game.party-management .starter-slot .starter-gear-socket img{width:24px;height:24px}
-#game.party-management .starter-locked{
-  background:#171b19a8;border-color:#89918d4f;color:#c1c7bf;gap:17px
-}
-#game.party-management .starter-locked small{font:400 clamp(15px,1.7vw,20px)/1 'Vault Small',sans-serif}
-#game.party-management .starter-lock-mark{scale:2}
-#game.party-management .starter-links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
-#game.party-management .starter-text-button{color:#e8e2d5;background:#1e211acb;box-shadow:var(--t-edge)}
-#game.party-management .starter-text-button:hover{background:#37372b}
-#game.party-management .starter-collection{
-  width:100%;display:grid;gap:9px;padding:clamp(6px,1.3vw,16px);
-  border:1px solid #b6a5824a;border-radius:var(--corner-panel);background:#191812d9
-}
-#game.party-management .starter-collection-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#game.party-management .starter-collection-head h2{font:400 clamp(22px,2.3vw,33px)/1 'Vault Small',sans-serif;color:#f3e8d3}
-#game.party-management .starter-roster{
-  display:flex;flex-wrap:wrap;justify-content:center;gap:7px;
-  max-height:clamp(123px,30dvh,286px);overflow:auto;padding:2px;scrollbar-color:#7a806d #24241b
-}
-#game.party-management .starter-roster-hero{
-  flex:0 1 clamp(103px,10vw,125px);min-width:0;min-height:87px;display:grid;justify-items:center;align-content:center;gap:4px;
-  color:#eee7d8;background:#211f19;border:1px solid #8d835358;box-shadow:none;
-  padding:4px 3px;white-space:normal;overflow-wrap:anywhere;font:400 17px/1.05 'Vault Small',sans-serif;
-  cursor:grab;touch-action:pan-y
-}
-#game.party-management .starter-roster-hero.current{border-color:#b4dab1;background:#29352a}
-#game.party-management .starter-roster-hero.locked{color:#c4c2b6;cursor:default}
-#game.party-management .starter-roster-hero.locked .sprite{filter:grayscale(.6) brightness(.65)}
-#game.party-management .starter-roster-hero .sprite{width:53px;height:54px;image-rendering:pixelated}
-#game.party-management .starter-roster-hero:not(.locked):is(:hover,:focus-visible){border-color:#c6dda6;background:#313921}
 #game.party-management .with-party-column .starter-slot{margin-bottom:4px}
 @media(max-width:560px){
-  #game.party-management .starter-setup{padding:12px 4px;gap:9px}
-  #game.party-management .starter-lineup{gap:4px}
-  #game.party-management :is(.starter-slot,.starter-locked){min-height:117px;border-radius:var(--corner-control)}
+  #game.party-management .starter-slot{min-height:117px;border-radius:var(--corner-control)}
   #game.party-management .starter-slot-loadout small{display:none}
-  #game.party-management .starter-roster{max-height:min(46dvh,340px)}
-  #game.party-management .starter-roster-hero{flex-basis:calc((100% - 14px)/3)}
 }
 
 #game .starter-booster .manage-foil{grid-template-rows:minmax(0,1fr) auto;gap:3px}
@@ -1577,4 +1533,93 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
 #game.merchant-page .merchant-pending{margin:4px 0 0;text-align:center;color:#e4d9d1}
 @media(max-width:580px){
   #game.merchant-page .merchant-stock{padding:20px 0 10px}
+}
+
+/* The pre-run tavern uses the floor itself for the party and the complete roster. */
+#game.tavern-party{
+  color:#f3e8d5;
+  background:linear-gradient(180deg,#120d162a,transparent 28%,transparent 90%,#140e1238),
+    #2e2421 url('assets/ui/starter-tavern.webp') center bottom/100% 105% no-repeat;
+}
+#game.tavern-party .starter-setup{
+  min-height:100dvh;display:grid;align-content:end;justify-items:center;
+  gap:clamp(45px,8.8dvh,85px);
+  padding:60px clamp(18px,4vw,60px) clamp(25px,6dvh,65px);
+}
+#game.tavern-party .tavern-party-lineup{width:min(100%,520px);text-align:center}
+#game.tavern-party h1{
+  margin:0 0 18px;font:400 clamp(30px,4vw,42px)/.95 'Vault Small',sans-serif;
+  text-transform:uppercase;letter-spacing:.08em;text-shadow:0 3px #1b1411;
+}
+#game.tavern-party .starter-lineup{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:8px
+}
+#game.tavern-party :is(.starter-slot,.starter-locked){
+  display:grid;grid-template-rows:clamp(105px,17dvh,144px) auto;justify-items:center;min-width:0
+}
+#game.tavern-party .tavern-shadow{
+  grid-area:1/1;align-self:end;width:62%;max-width:73px;height:11px;margin-bottom:5px;
+  border-radius:50%;background:#0b0705a3;filter:blur(1px)
+}
+#game.tavern-party .starter-locked .tavern-shadow{opacity:.65}
+#game.tavern-party .starter-locked .difficulty-lock{
+  grid-area:1/1;align-self:center;scale:1.5;color:#a8a093;margin:0
+}
+#game.tavern-party .button{
+  background:none;border:0;box-shadow:none;padding:0;min-width:0;min-height:0;
+  color:inherit;text-shadow:0 2px #1b1411;
+}
+#game.tavern-party .button:focus-visible{outline:1px dashed #f3e8d5;outline-offset:2px}
+#game.tavern-party .tavern-back{
+  position:absolute;top:18px;left:20px;z-index:2;min-width:46px;min-height:38px;
+  text-align:left;font:400 22px/1 'Vault Small',sans-serif
+}
+#game.tavern-party .tavern-starter-portrait{
+  grid-area:1/1;align-self:end;width:100%;max-width:112px;height:100%;z-index:1;
+  display:grid;align-items:end;justify-items:center;padding-bottom:7px;
+}
+#game.tavern-party .tavern-starter-sprite{
+  display:block;width:100%;height:100%;max-height:132px;object-fit:contain;
+  object-position:center bottom;image-rendering:pixelated;
+}
+#game.tavern-party .starter-slot b{
+  grid-row:2;font:400 clamp(16px,2vw,20px)/1.05 'Vault Small',sans-serif;text-shadow:0 2px #1b1411;
+}
+#game.tavern-party .starter-roster{
+  display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:clamp(5px,1vw,10px);
+  width:min(100%,1050px);
+}
+#game.tavern-party .starter-roster-hero{
+  display:grid;place-items:end center;height:clamp(42px,6.3dvh,58px);cursor:grab;touch-action:pan-y
+}
+#game.tavern-party .starter-roster-hero:active{cursor:grabbing}
+#game.tavern-party .starter-roster-hero .sprite{
+  display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;image-rendering:pixelated
+}
+#game.tavern-party .starter-roster-hero.locked{cursor:default}
+#game.tavern-party .starter-roster-hero.locked .sprite{filter:brightness(0);opacity:.93}
+#game.tavern-party .starter-slot.loadout-drop-ready{outline:0;box-shadow:none}
+#game.tavern-party .starter-slot.loadout-drop-ready .tavern-starter-sprite{filter:brightness(1.18)}
+body:has(#game.tavern-party) #party-tooltip{
+  max-width:min(222px,calc(100vw - 16px));padding:8px 10px;border:1px solid #766552;border-radius:8px;
+  background:#25211f;box-shadow:0 4px 12px #09060580;color:#f3e8d5
+}
+body:has(#game.tavern-party) #party-tooltip :is(strong,span,em){
+  margin:0;padding:0;border:0;box-shadow:none;background:none;text-align:left;white-space:pre-line
+}
+body:has(#game.tavern-party) #party-tooltip strong{
+  font:400 20px/1 'Vault Small',sans-serif;text-transform:none;letter-spacing:0;margin-bottom:3px
+}
+body:has(#game.tavern-party) #party-tooltip span{color:#d9ccbf}
+body:has(#game.tavern-party) #party-tooltip em{
+  color:#ead1a8;font:400 12px/1.35 system-ui,sans-serif;margin-top:4px;text-transform:none;letter-spacing:0
+}
+.fight-stats .battle-resource{display:block;color:#efc589;font-size:11px}
+.fight-stats .battle-resource[data-type="Mana"]{color:#b0cdf4}
+@media(max-width:740px){
+  #game.tavern-party{
+    background-position:center,18% bottom;background-size:auto,auto 130%
+  }
+  #game.tavern-party .starter-setup{gap:40px;min-height:max(100dvh,650px);padding:55px 15px 27px}
+  #game.tavern-party .starter-roster{grid-template-columns:repeat(8,minmax(0,1fr))}
 }

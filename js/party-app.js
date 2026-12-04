@@ -453,32 +453,42 @@
       <div class="starter-slot-loadout">${gearSocket(id,'starter-gear-socket')}<small>${item?html(item.name):'Empty gear slot'}</small></div>
     </div>`;
   }
+  const abilityCost=ability=>ability.resource?
+    ability.resource.cost+' '+ability.resource.type:(ability.cooldown/10).toFixed(1)+'s cooldown';
+  function starterDetails(hero) {
+    const rarity=A.RARITIES[hero.rarity].name;
+    if(!A.canStartWith(p,hero.id)) return tipAttrs('Undiscovered',hero.role+' · '+rarity);
+    const {level,talents}=A.heroProgress(p,hero.id);
+    const kit=A.kitText(hero,talents),stats=heroStats(hero.id);
+    const detail=hero.role+' · '+rarity+(level>1?' · Lv '+level:'')+'\n'+stats.hp+' HP · '+stats.power+' ATK';
+    const ability=kit.ability;
+    const foot=ability?ability.name+' · '+abilityCost(ability)+'\n'+ability.text:
+      kit.passive?kit.passive.name+' · Passive\n'+kit.passive.text:'';
+    return tipAttrs(hero.name,detail)+(foot?' data-foot="'+attr(foot)+'"':'');
+  }
   function starterParty() {
-    const selected=A.selectedStarter(p),available=A.starterRoster(p);
-    const collection=[...available,...Object.keys(p.heroes).filter(id=>p.starters[id]!==true)];
-    const slots=starterSlot(selected)+Array.from({length:3},(_,index)=>
-      `<div class="starter-locked" title="Allies can join during an expedition" aria-label="Slot ${index+2}, locked until the expedition">
-        <i class="difficulty-lock starter-lock-mark" aria-hidden="true"></i><small>Locked</small></div>`).join('');
-    const choices=collection.map(id=>{
-      const hero=A.HEROES[id],locked=!p.starters[id];
-      const detail=locked?(hero.rarity===0?'Unlock this starter in Packs.':'Only Common heroes can start an expedition.'):
-        hero.role+' · '+draftHeroText(hero);
-      return button('selectStarter',sprite(id)+'<b>'+html(hero.name)+'</b>',
-        'starter-roster-hero'+(selected===id?' current':'')+(locked?' locked':''),
-        `data-id="${id}" aria-pressed="${id===selected}" ${locked?'aria-disabled="true"':''} ${tipAttrs(hero.name,detail)}`);
+    const selected=A.selectedStarter(p),hero=A.HEROES[selected];
+    const slot=`<div class="starter-slot" data-id="${selected}">
+      <span class="tavern-shadow" aria-hidden="true"></span>
+      ${button('hero',sprite(selected,false,'tavern-starter-sprite'),'tavern-starter-portrait',
+        `data-id="${selected}" ${starterDetails(hero)}`)}
+      <b>${html(hero.name)}</b></div>`;
+    const locked=Array.from({length:3},(_,index)=>
+      `<div class="starter-locked" aria-label="Slot ${index+2}, locked until the expedition">
+        <span class="tavern-shadow" aria-hidden="true"></span><i class="difficulty-lock" aria-hidden="true"></i></div>`).join('');
+    const portraits=Object.values(A.HEROES).map(recruit=>{
+      const owned=A.canStartWith(p,recruit.id);
+      const classes='starter-roster-hero'+(recruit.id===selected?' current':'')+(owned?'':' locked');
+      return button('selectStarter',sprite(recruit.id),classes,
+        `data-id="${recruit.id}" aria-pressed="${recruit.id===selected}" ${owned?'':'aria-disabled="true"'} ${starterDetails(recruit)}`);
     }).join('');
-    const free=p.draft&&!p.draft.hero&&A.equipped(p,selected)?
-      button('chooseFreeStarterGear','Free gear pack','small starter-text-button'):'';
-    manageScreen('party',`<div class="starter-setup">
-      <div class="starter-lineup" role="group" aria-label="Starting party slots">${slots}</div>
-      <div class="starter-links">
-        ${button('go','Armory','small starter-text-button','data-to="gear"')}${free}
-      </div>
-      <section class="starter-collection" aria-label="Hero collection">
-        <div class="starter-collection-head"><h2>Collection</h2>${button('go','Unlock starters','small starter-text-button','data-to="merchant"')}</div>
-        <div class="starter-roster">${choices}</div>
-      </section>
-    </div>`);
+    set(`${button('go','‹ Back','tavern-back','data-to="hub"')}
+      <div class="starter-setup">
+        <section class="tavern-party-lineup"><h1>Party</h1>
+          <div class="starter-lineup" role="group" aria-label="Starting party slots">${slot+locked}</div>
+        </section>
+        <section class="starter-roster" aria-label="Hero collection">${portraits}</section>
+      </div>`,'tavern-party');
   }
   function party() {
     if(!p.run){starterParty();return;}
@@ -568,14 +578,10 @@
     save();
     return true;
   }
-  function draftHeroText(hero) {
-    const kit=A.kitText(hero);
-    return [kit.ability,kit.passive].filter(Boolean).map(part=>part.name+' · '+part.text).join(' ');
-  }
   function starterDraft(source=null) {
     const draft=p.draft;
     if(!draft){runScreen();return;}
-    if(!draft.hero){show('party');return;}
+    if(!draft.hero){runScreen();return;}
     const pack=A.STARTER_PACKS.starterGear;
     if(!draft.opened) {
       sealedPack(pack,pack.name,pack.name,button('go','Back to camp','small','data-to="hub"'),'quickDraft',
@@ -852,7 +858,7 @@
       p.run.ward?'Shrine ward: '+p.run.ward+' starting Shield':'',
       p.run.trained?'Camp training: +'+p.run.trained*A.ROOM_EFFECTS.train+' attack':'',
     ].filter(Boolean).join(' · '):'';
-    const choose=inParty&&state.screen==='party'
+    const choose=!p.run&&state.screen==='party'?'':inParty&&state.screen==='party'
       ? button('go','Swap hero','primary','data-to="roster" '+(!A.canManage(p)?'disabled':''))
       : button('assign',adding?'Add to party':'Assign to slot '+(state.slot+1),'primary',
       `data-id="${id}" ${!A.canManage(p)||(adding&&p.party.includes(id))?'disabled':''}`);
@@ -910,7 +916,8 @@
     ['M350 140V45H420','c1'],['M650 140V45H580','c2'],['M500 250V315','']];
   function kitBlock(hero,talents,cls='kit') {
     const {ability,passive}=A.kitText(hero,talents);
-    return (ability?`<div class="${cls}-part"><h3>${html(ability.name)} <small>Ability · ${(ability.cooldown/10).toFixed(1)}s</small></h3><p>${html(ability.text)}</p></div>`:'')+
+    return (ability?`<div class="${cls}-part"><h3>${html(ability.name)} <small>${abilityCost(ability)}</small></h3>
+      <p>${html(ability.text)}${ability.resource?' Charges when dealing or taking HP damage.':''}</p></div>`:'')+
       (passive?`<div class="${cls}-part"><h3>${html(passive.name)} <small>Passive</small></h3><p>${html(passive.text)}</p></div>`:'');
   }
   function talents() {
@@ -979,6 +986,10 @@
     const clampX=x=>Math.max(8,Math.min(innerWidth-w-8,x));
     const clampY=y=>Math.max(8,Math.min(innerHeight-h-8,y));
     let x=clampX(b.left+(b.width-w)/2),y=clampY(b.top>=h+18?b.top-h-9:b.bottom+9);
+    if(target.matches('.tavern-starter-portrait')) {
+      x=clampX(b.left-w>=17?b.left-w-9:b.right+9);
+      y=clampY(b.top+3);
+    }
     if(target.matches('.talent-node,.tree-equipment,.points-badge,.camp-node,.node-tile')){
       const neighbors=[...root.querySelectorAll('.talent-node,.tree-equipment,.points-badge,.camp-node,.node-tile')]
         .map(el=>el.getBoundingClientRect());
@@ -999,7 +1010,13 @@
 
   function runScreen() {
     const r=p.run;
-    if(!r){show(p.reveal?'opening':p.draft?.hero?'starterDraft':p.draft?'party':'difficulty');return;}
+    if(!r){
+      if(p.reveal) show('opening');
+      else if(p.draft?.hero) show('starterDraft');
+      else if(p.draft) confirmStarter();
+      else show('difficulty');
+      return;
+    }
     show(r.mode==='map'?'party':r.mode);
   }
   const routeLink=(a,b,layer)=>Math.abs(a.lane-b.lane)<=1 || b.type==='boss' || !layer.some(q=>Math.abs(q.lane-a.lane)<=1);
@@ -1255,7 +1272,7 @@
     let kind,key,owner;
     if(act==='item'||act==='prepEquip') {kind='gear';key=id;owner=state.screen==='gear'?state.gearHero:state.selected;}
     if(act==='loadoutSlot'||(act==='prepFocus'&&tab==='gear')) {kind='gear';owner=hero||id;key=A.equipped(p,owner);}
-    if(act==='selectStarter'&&p.starters[id]!==true) return null;
+    if(act==='selectStarter'&&!A.canStartWith(p,id)) return null;
     if(['selectStarter','benchSwap','prepSelect','deployHero','pickManagementHero'].includes(act)||(act==='hero'&&el.matches('.collection-tile'))) {
       kind='hero';key=id;
     }
@@ -1272,7 +1289,7 @@
     if(!hit||!root.contains(hit)) return null;
     const starter=hit.closest('.starter-slot');
     if(starter&&payload.kind==='hero'&&!p.run) {
-      return state.screen==='party'&&p.starters[payload.id]===true&&starter.dataset.id!==payload.id?
+      return state.screen==='party'&&A.canStartWith(p,payload.id)&&starter.dataset.id!==payload.id?
         {element:starter,starter:true}:null;
     }
     const slot=hit.closest('.starter-slot,.party-slot,.hero-slot[data-i],.manage-hero,.prep-card.party,.stage-unit.party,.gear-slot[data-hero]');
@@ -1371,8 +1388,12 @@
       const rows=A.battleReport(record,r,tick);
       const top=key=>Math.max(1,...rows.map(row=>row[key]));
       const cell=(n,key,extra='')=>`<td><span class="fight-bar ${key}" style="--w:${n/top(key)*100}%"></span><b>${extra||n}</b></td>`;
-      statsRows.innerHTML=rows.map(row=>`<tr class="${row.fell?'fell':''}"><th>${sprite(row.id)}<span>${html(A.HEROES[row.id].name)}</span></th>
-        ${cell(row.dealt,'dealt',Math.round(row.dealt/seconds)+'<small>'+row.dealt+'</small>')}${cell(row.support,'support')}${cell(row.taken,'taken')}</tr>`).join('');
+      statsRows.innerHTML=rows.map(row=>{
+        const resource=frames[tick].units.find(unit=>!unit.echo&&unit.side==='party'&&unit.id===row.id)?.resource;
+        const meter=resource?`<small class="battle-resource" data-type="${resource.type}">${resource.value}/${resource.cost} ${resource.type}</small>`:'';
+        return `<tr class="${row.fell?'fell':''}"><th>${sprite(row.id)}<span>${html(A.HEROES[row.id].name)}${meter}</span></th>
+          ${cell(row.dealt,'dealt',Math.round(row.dealt/seconds)+'<small>'+row.dealt+'</small>')}${cell(row.support,'support')}${cell(row.taken,'taken')}</tr>`;
+      }).join('');
       clock.textContent=(tick*A.TICK).toFixed(1)+'s';
     };
     function hud() {
@@ -1571,9 +1592,9 @@
     resetPartySelection();
     show('map');
   }
-  function confirmStarter(useEquipped) {
+  function confirmStarter() {
     const id=A.selectedStarter(p);
-    const accepted=useEquipped&&A.equipped(p,id)?A.startEquippedStarter(p):A.pickDraft(p,id);
+    const accepted=A.equipped(p,id)?A.startEquippedStarter(p):A.pickDraft(p,id);
     if(accepted) afterStarterChoice();
     else cue('deny');
   }
@@ -1593,10 +1614,11 @@
     selectStarter:el=>{
       const id=el.dataset.id,restore=el.matches(':focus-visible');
       if(!A.chooseStarter(p,id))return;
+      const scroll=window.scrollY;
       state.gearHero=id;save();starterParty();
+      window.scrollTo(0,scroll);
       if(restore) root.querySelector('.starter-roster-hero.current')?.focus({preventScroll:true});
     },
-    chooseFreeStarterGear:()=>confirmStarter(false),
     addSlot:()=>{if(A.canAddHero(p)){state.addSlot=true;show('roster');}},
     learnCamp:el=>updateCampNode(el),
     focusCamp:el=>updateCampNode(el,true),
@@ -1629,7 +1651,6 @@
       else cue('deny');
     },
     partyAdvance:()=>{
-      if(state.screen==='party'&&!p.run&&p.draft&&!p.draft.hero&&!p.reveal){confirmStarter(true);return;}
       if(A.relicPending(p)){runScreen();return;}
       if(p.run?.mode==='prepare'){commands.fight();return;}
       if(p.run?.mode==='reward'){commands.nextRoom();return;}
@@ -1649,7 +1670,7 @@
         cue('buff');save();dialog.close();relics();
       } else cue('deny');
     },
-    start:el=>{if(A.beginDraft(p,Number(el.dataset.i))){cue('packPick');save();show('party');}else{cue('deny');flash('This expedition is locked.',true);}},
+    start:el=>{if(A.beginDraft(p,Number(el.dataset.i))) confirmStarter();else{cue('deny');flash('This expedition is locked.',true);}},
     buy:el=>{if(A.buy(p,el.dataset.id)){cue('coin');save();refreshShop(el);}else cue('deny');},
     open:el=>openPack(el.dataset.id),
     resumePack:()=>{if(p.reveal) openPack(p.reveal.pack);},
@@ -1868,7 +1889,7 @@
   dialog.addEventListener('cancel',()=>cue('back'));
   A.app={profile:p,state,show,save,runScreen};
   A.media.load().then(()=>{
-    show(p.reveal?'opening':p.draft?.hero?'starterDraft':p.draft?'party':'hub');
+    show(p.reveal?'opening':p.draft?.hero?'starterDraft':'hub');
     A.media.loadAnimations().catch(()=>{ /* An arena visit can retry a failed preload. */ });
   }).catch(error=>{
     console.error(error);

@@ -78,7 +78,8 @@
       range:stats.range,period:stats.period,move:stats.move,guard:stats.guard,heal:stats.heal,skill:stats.skill,scale,
       triggers:stats.triggers,status:{},shield:stats.opening+stats.triggers.filter(g=>g==='oath').length*36+(meta.ward||0),
       attackAt:0,path:null,gait:'idle',stride:0,travelHeading:null,heading:meta.side==='enemy'?4:0,
-      castAt:def.steps.length&&def.charge?Math.round(def.charge*.68):Infinity,attacks:0,phased:false,
+      castAt:def.steps.length&&def.charge?Math.round(def.charge*.68):Infinity,
+      resource:kit.resource&&meta.resourceCasting!==false?{...kit.resource,value:0,spentAt:-1}:null,attacks:0,phased:false,
       hooks:kit.hooks.map(hook=>({...hook,done:false})),stance:null,
       // AI memory: committed target, when to reconsider it, how long the unit has been unable to reach it.
       target:null,retarget:0,blocked:0,holdUntil:0,anchored:false,
@@ -99,8 +100,9 @@
 
   function lineup(run) {
     const ids=run.party.map(member=>member.id);
+    const resourceCasting=run.mode!=='battle'||run.resourceCasting===true;
     return [
-      ...run.party.map((member,i)=>pawn({...member,uid:'p'+i,side:'party',relic:run.relic,ward:run.ward,trained:run.trained,
+      ...run.party.map((member,i)=>pawn({...member,uid:'p'+i,side:'party',resourceCasting,relic:run.relic,ward:run.ward,trained:run.trained,
         bonus:A.campBonus(run.camp,A.HEROES[member.id],A.synergyStats(ids,A.HEROES[member.id].role),run.campRevision)},A.HEROES[member.id])),
       ...A.encounter(run).map(meta=>pawn(meta,A.ENEMIES[meta.id])),
     ];
@@ -109,6 +111,7 @@
     return units.map(u=>({
       id:u.id,uid:u.uid,x:u.x,y:u.y,hp:u.hp,max:u.max,side:u.side,role:u.role,shield:u.shield,boss:!!u.def.boss,
       echo:!!u.echo,look:u.look||null,size:u.size||null,stance:u.stance,heading:u.heading,travelHeading:u.travelHeading,gait:u.gait,stride:u.stride,status:Object.keys(u.status),castAt:u.castAt,charge:u.def.charge,
+      ...(u.resource?{resource:{type:u.resource.type,value:u.resource.value,cost:u.resource.cost}}:{}),
     }));
   }
   A.preview=(run)=>snapshot(lineup(run));
@@ -243,6 +246,9 @@
       u.status[id]={n:Math.max(n,old?.n||0),until:Math.max(t+dur,old?.until||0)};
       emit('status',{to:u.uid,status:id,n});
     }
+    function chargeResource(u,damage,divisor) {
+      if(u?.resource&&damage>0) u.resource.value=Math.min(u.resource.cost,u.resource.value+Math.ceil(damage/divisor));
+    }
     function hit(a,b,raw,kind='strike') {
       if(b.hp<=0) return 0;
       const isDot=['poison','burn','bleed','hazard','thorns'].includes(kind);
@@ -252,6 +258,8 @@
       b.shield-=blocked;
       const loss=Math.min(b.hp,n-blocked);
       b.hp-=loss;
+      if(a?.resource?.spentAt!==t) chargeResource(a,loss,4);
+      chargeResource(b,loss,6);
       emit('hit',{from:a?.uid,to:b.uid,n:loss,blocked,kind});
       if(!b.hp) {
         const undying=b.hooks?.find(h=>h.on==='undying'&&!h.done);
@@ -365,7 +373,10 @@
           case 'raise': raise(u,n,r); break;
           case 'nova': around(u,r,u.side==='party'?'enemy':'party').forEach(e=>hit(u,e,amount(n),'skill')); break;
           case 'entangle': around(u,n,u.side==='party'?'enemy':'party').forEach(e=>status(e,'stun',0,r)); break;
-          case 'ready': u.castAt=Math.min(u.castAt,t+1); break;
+          case 'ready':
+            if(u.resource) u.resource.value=u.resource.cost;
+            else u.castAt=Math.min(u.castAt,t+1);
+            break;
           case 'stance':
             setStance(u,u.stance==='guard'?'edge':'guard');
             emit('status',{to:u.uid,status:'stance',n:0});
@@ -438,8 +449,12 @@
         cast(u,target,u.def.boss);
         return;
       }
-      if(t>=u.castAt && u.def.steps.length && wantsSkill(u,target,units.filter(a=>a.side===u.side),board)) {
-        u.castAt=t+int(u.def.charge*interval);
+      const ready=u.resource?u.resource.value>=u.resource.cost:t>=u.castAt;
+      if(ready && u.def.steps.length && wantsSkill(u,target,units.filter(a=>a.side===u.side),board)) {
+        if(u.resource) {
+          u.resource.value=0;
+          u.resource.spentAt=t;
+        } else u.castAt=t+int(u.def.charge*interval);
         u.attackAt=Math.max(t+3,u.attackAt);
         const chosen=skillTarget(u,target,u.def.steps);
         if(inReach(u,chosen,board)) keepDistance(u,chosen,targets,speed);

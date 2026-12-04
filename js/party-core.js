@@ -100,8 +100,8 @@
       for(const id of A.PACKS.pathfinders.pool) {
         if(p.heroes[id]&&(!raw.starters||raw.starters[id]===true)) p.starters[id]=true;
       }
-      if(p.starters[raw.starterHero]===true) p.starterHero=raw.starterHero;
-      else if(p.starters[raw.draft?.hero]===true) p.starterHero=raw.draft.hero;
+      if(A.canStartWith(p,raw.starterHero)) p.starterHero=raw.starterHero;
+      else if(A.canStartWith(p,raw.draft?.hero)) p.starterHero=raw.draft.hero;
       p.relics[A.STARTER_RELIC]=true;
       p.relic=Object.hasOwn(p.relics,raw.relic)?raw.relic:null;
       for(const id of Object.keys(A.HEROES)) {
@@ -255,12 +255,16 @@
     if (!A.canManage(p) || !pack || !p.packs[id] || p.reveal) return null;
     if(pack.starter) {
       const pool=A.starterPool(p);
-      if(!pool.length) return null;
-      const hero=A.select(pool,random),newItem=!p.heroes[hero];
+      const hero=A.select(pool.length?pool:pack.pool,random),newItem=!p.heroes[hero];
       p.starters[hero]=true;
       p.heroes[hero]=true;
+      let heroXP=0;
       if(newItem) p.acquired.hero[hero]=true;
-      return recordPack(p,pack,{id:hero,newItem,rarity:0,shards:0,heroXP:0});
+      else {
+        const growth=A.heroProgress(p,hero);
+        heroXP=grantHeroXP(p,hero,A.DUPLICATE_RECRUIT_XP[0],growth)-growth.xp;
+      }
+      return recordPack(p,pack,{id:hero,newItem,rarity:0,shards:0,heroXP});
     }
     const owned=pack.kind==='hero'?p.heroes:p.gear;
     const catalog=pack.kind==='hero'?A.HEROES:A.GEAR;
@@ -660,6 +664,7 @@
   A.begin = (p) => {
     if(p.run?.mode!=='prepare') return false;
     p.run.mirroredEnemyDeployment=true;
+    p.run.resourceCasting=true;
     p.run.mode='battle';
     return true;
   };

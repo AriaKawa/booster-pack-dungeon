@@ -2,12 +2,14 @@
   A.STARTER_PACKS={
     starterGear:{id:'starterGear',name:'Starter Equipment Pack',kind:'gear',color:'#7997ca',light:'#d3dfff',caption:'Three Common items. Choose one for your starter.',art:'assets/packs/starter-gear-foil.png'},
   };
-  const starters=()=>A.PACKS.pathfinders.pool;
-  A.starterRoster=p=>starters().filter(id=>p.starters[id]===true);
-  A.starterPool=p=>starters().filter(id=>p.starters[id]!==true);
-  A.selectedStarter=p=>p.starters[p.starterHero]===true?p.starterHero:A.starterRoster(p)[0];
+  const packPool=A.PACKS.pathfinders.pool;
+  const starterOrder=[...packPool,...Object.keys(A.HEROES).filter(id=>!packPool.includes(id))];
+  A.canStartWith=(p,id)=>Object.hasOwn(A.HEROES,id)&&p.heroes[id]===true;
+  A.starterRoster=p=>starterOrder.filter(id=>A.canStartWith(p,id));
+  A.starterPool=p=>packPool.filter(id=>!A.canStartWith(p,id));
+  A.selectedStarter=p=>A.canStartWith(p,p.starterHero)?p.starterHero:A.starterRoster(p)[0];
   A.chooseStarter=(p,id)=>{
-    if(p.run||p.starters[id]!==true) return false;
+    if(p.run||!A.canStartWith(p,id)) return false;
     p.starterHero=id;
     if(p.draft?.hero&&p.draft.hero!==id) {
       Object.assign(p.draft,{hero:null,gear:null,opened:false});
@@ -30,10 +32,10 @@
     if(!draft||!A.unlocked(p,draft.difficulty)||!Number.isInteger(draft.seed)) return null;
     // A hero already chosen in an older random draft can finish their free equipment pick.
     const legacyOffer=validOffers(draft.heroes,A.HEROES)&&draft.heroes.includes(draft.hero);
-    const hero=(p.starters[draft.hero]===true||legacyOffer)?draft.hero:null;
+    const hero=(A.canStartWith(p,draft.hero)||legacyOffer)?draft.hero:null;
     if(hero&&(!validOffers(draft.gear,A.GEAR)||!draft.gear.every(id=>A.canFitGear(hero,id)))) return null;
     const clean={difficulty:draft.difficulty,seed:draft.seed,hero,gear:hero?[...draft.gear]:null,opened:!!hero&&draft.opened===true};
-    if(hero&&legacyOffer&&!p.starters[hero]) clean.heroes=[...draft.heroes];
+    if(hero&&legacyOffer&&!A.canStartWith(p,hero)) clean.heroes=[...draft.heroes];
     return clean;
   };
   A.beginDraft=(p,difficulty,seed=Math.floor(Math.random()*2**32))=>{
@@ -66,7 +68,7 @@
   };
 
   A.validStarter=(p,starter)=>{
-    if(!starter||A.HEROES[starter.hero]?.rarity!==0) return null;
+    if(!starter||(!A.canStartWith(p,starter.hero)&&A.HEROES[starter.hero]?.rarity!==0)) return null;
     const freeItem=starter.item;
     if(freeItem!==null&&(A.GEAR[freeItem]?.rarity!==0||!A.canFitGear(starter.hero,freeItem))) return null;
     const home=[...new Set(Array.isArray(starter.home)?starter.home:[])].filter(id=>p.heroes[id]).slice(0,4);
