@@ -1011,10 +1011,21 @@ test('battle and route progress reload and bank each reward exactly once', () =>
   assert(A.save(p,driver));
   const q=A.load(driver);
   assert.deepEqual(A.simulate(q.run),result);
-  assert(A.finish(p,r.selected.id,result));
+  assert(result.won&&A.finish(p,r.selected.id,result));
+  const field=p.run.recent.battlefield;
+  assert.equal(field.layout,r.selected.layout);
+  assert(field.units.length>0);
+  const survivors=result.frames.at(-1).units.filter(u=>u.side==='party'&&!u.echo&&u.hp>0);
+  assert.deepEqual(field.units.map(u=>[u.id,u.x,u.y,u.hp]),survivors.map(u=>[u.id,u.x,u.y,u.hp]));
   const gold=p.gold;
   assert(!A.finish(p,r.selected.id,result));
   assert.equal(p.gold,gold);
+  assert(A.save(p,driver));
+  const cleared=A.load(driver);
+  assert.equal(cleared.run.mode,'reward');
+  assert.deepEqual(cleared.run.recent.battlefield,field);
+  assert(!A.finish(cleared,r.selected.id,result));
+  assert.equal(cleared.gold,gold);
 });
 
 test('every hero has its own tree of stats, passives and ability changes, ending in a capstone choice', () => {

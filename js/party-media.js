@@ -48,7 +48,7 @@
         const revision=motionSheets.includes(name)||name==='gear'?'?v='+actorRevision:'';
         return [name,name.toLowerCase()+'.png'+revision];
       });
-      requests.push(['monsterPortraits','enemy-motion/portraits.webp?v=gen1']);
+      requests.push(['monsterPortraits','enemy-motion/portraits.webp?v=painted3']);
       return Promise.all(requests.map(loadSheet));
     },
     animationsReady:()=>animationsReady,
@@ -64,7 +64,7 @@
         const sheet=enemySheet(family);
         if(images[sheet]) return;
         if(!enemyLoads.has(family)) {
-          const promise=loadSheet([sheet,'enemy-motion/'+family+'.webp?v='+(['bones','beasts','classic'].includes(family)?'gen1':2)]).finally(()=>{
+          const promise=loadSheet([sheet,'enemy-motion/'+family+'.webp?v='+(['bones','classic'].includes(family)?'gen1':'painted3')]).finally(()=>{
             enemyLoads.delete(family);
             if(!encounterAtlases.has(family)) delete images[sheet];
           });

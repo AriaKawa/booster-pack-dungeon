@@ -60,6 +60,18 @@
     Number.isInteger(room.layout) && room.layout>=0 && room.layout<6 && Number.isFinite(room.seed);
   const validRoute=r=>Array.isArray(r.rooms) && r.rooms.length===8 &&
     r.rooms.every((layer,floor)=>Array.isArray(layer) && layer.length>=1 && layer.length<=3 && layer.every(room=>validRoom(room,floor)));
+  // A won battle can be reopened over its arena without replaying the fight or paying rewards again.
+  function clearedBattlefield(run,field) {
+    const room=run.rooms[run.floor-1]?.find(node=>node.id===run.selected?.id);
+    if(!room||!['battle','elite','boss'].includes(room.type)||field?.layout!==room.layout||!Array.isArray(field.units)) return null;
+    const units=field.units.filter(u=>u&&run.party.some(member=>member.id===u.id)&&
+      [u.x,u.y,u.hp,u.max].every(Number.isFinite)&&u.x>=0&&u.x<A.W&&u.y>=0&&u.y<A.H&&u.hp>0&&u.max>=u.hp)
+      .slice(0,MAX_PARTY).map((u,i)=>({
+        id:u.id,uid:'p'+i,side:'party',role:A.HEROES[u.id].role,x:u.x,y:u.y,hp:u.hp,max:u.max,shield:0,
+        heading:safeInt(u.heading,7),gait:'idle',stride:0,status:[],
+      }));
+    return {layout:room.layout,units:[...new Map(units.map(u=>[u.id,u])).values()]};
+  }
   function settleRoom(r,p) {
     r.visits=Array.isArray(r.visits)?r.visits.filter(id=>typeof id==='string'):[];
     r.lane=Number.isInteger(r.lane)&&r.lane>=-1&&r.lane<=2?r.lane:-1;
@@ -73,6 +85,7 @@
     if(r.recent && typeof r.recent==='object') {
       const options=Array.isArray(r.recent.relicOptions)?r.recent.relicOptions.filter(id=>Object.hasOwn(A.RELICS,id) && !p.relics[id]):[];
       r.recent.relicOptions=options.length?[...new Set(options)].slice(0,3):null;
+      r.recent.battlefield=clearedBattlefield(r,r.recent.battlefield);
     }
     if(r.report && !Array.isArray(r.report)) r.report=null;
     if(r.mode==='map' && r.floor>=8) r.mode='end';
@@ -690,6 +703,9 @@
       h.hp=Math.min(cap,Math.max(0,result.hp[h.id]||0)+Math.ceil(cap*recovery));
     }
     finishRoom(p,r.selected.type==='boss'?'You defeated the dungeon boss.':'Each hero recovered up to '+pct(recovery)+' of max HP.');
+    if(r.mode==='reward'&&result.frames?.length) r.recent.battlefield=clearedBattlefield(r,{
+      layout:r.selected.layout,units:result.frames.at(-1).units.filter(unit=>unit.side==='party'&&!unit.echo),
+    });
     return true;
   };
 })(globalThis.ArenaParty ||= {});

@@ -1133,6 +1133,8 @@ def main():
                 return generated.skeleton(index,view)
             if monsters[index][0]=="cave-bat":
                 return generated.flying_bat(view)
+            if family in generated.families:
+                return generated.creature(family,index,view,monsters[index][8])
             if view==0:
                 palette=colors[index*3:index*3+3]
                 cels=[paint(family,monsters[index][8],index,palette,direction,pose)

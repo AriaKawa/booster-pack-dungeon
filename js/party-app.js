@@ -174,11 +174,12 @@
     B.UI.state.screen=name;
     const version=++screenVersion;
     const render=()=>{screens[name]();window.scrollTo(0,0);music();};
-    const arena=name==='prepare'||name==='battle';
-    const enemies=arena?A.encounter(p.run).map(unit=>unit.id):[];
-    if(arena && (!A.media.animationsReady()||!A.media.enemyArtReady(enemies))) {
+    const liveFight=name==='prepare'||name==='battle';
+    const cleared=name==='reward'&&p.run?.recent?.battlefield;
+    const enemies=liveFight?A.encounter(p.run).map(unit=>unit.id):[];
+    if((liveFight||cleared) && (!A.media.animationsReady()||(liveFight&&!A.media.enemyArtReady(enemies)))) {
       set('<div class="asset-error"><p>Preparing the arena…</p></div>');
-      Promise.all([A.media.loadAnimations(),A.media.loadEnemyArt(enemies)]).then(()=>{
+      Promise.all([A.media.loadAnimations(),liveFight?A.media.loadEnemyArt(enemies):null]).then(()=>{
         if(version===screenVersion) render();
       }).catch(error=>{
         if(version!==screenVersion) return;
@@ -1387,21 +1388,22 @@
       if(!changed) state.prepDrag.draw();
     });
   const lookup=(u)=>(u?.side==='enemy'?A.ENEMIES:A.HEROES)[u?.id];
+  const fightStage=controls=>`<div class="fight-stage"><div class="fight-arena" id="fight-arena">
+    <canvas class="arena" id="arena" aria-label="Top-down dungeon arena" width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
+    ${controls}</div></div>`;
   function fightView() {
     const r=p.run, room=r.selected, record=A.simulate(r), frames=record.frames;
     const replay={record,position:0,tick:0,last:0,painted:null,paused:false,hold:true,finished:false,effects:[],audio:[],log:[]};
     state.battle=replay;
     // Nothing but the arena during the fight; stats and replay controls sit behind the button in its corner.
-    set(`<div class="fight-stage"><div class="fight-arena" id="fight-arena">
-      <canvas class="arena" id="arena" aria-label="Top-down automatic battle" width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
-      <div class="fight-count" id="fight-count" aria-live="polite"></div>
+    set(fightStage(`<div class="fight-count" id="fight-count" aria-live="polite"></div>
       ${button('battleStats',icon('idol')+'<span>Stats</span>','fight-stats-toggle','aria-expanded="false" aria-controls="fight-stats"')}
       <aside class="fight-stats" id="fight-stats" hidden aria-label="Battle stats">
         <table><thead><tr><th>Hero</th><th>DPS</th><th>Heal + Shield</th><th>Tanked</th></tr></thead><tbody id="fight-stats-rows"></tbody></table>
         <footer class="fight-controls"><span id="battle-clock">0.0s</span>
           ${button('pause','Pause','small','id="pause"')}${[1,2,4].map(s=>button('speed',s+'×',s===p.settings.speed?'small active':'small',`data-i="${s}" aria-pressed="${s===p.settings.speed}"`)).join('')}
           ${button('skip','Skip','small skip')}</footer>
-      </aside></div></div>`,'dungeon-page battle-page fight-page');
+      </aside>`),'dungeon-page battle-page fight-page');
     const canvas=document.getElementById('arena'), board=A.board(room.layout);
     const lastTick=frames.length-1, tailTicks=12;
     const clock=document.getElementById('battle-clock'),statsPanel=document.getElementById('fight-stats'),statsRows=document.getElementById('fight-stats-rows');
@@ -1472,7 +1474,15 @@
     function end() {
       if(replay.finished || state.battle!==replay) return;
       replay.finished=true;
-      if(A.finish(p,room.id,record)){save();cue(record.won?(room.type==='boss'?'victory':'coin'):'defeat');runScreen();}
+      if(!A.finish(p,room.id,record)) return;
+      save();
+      cue(record.won?(room.type==='boss'?'victory':'coin'):'defeat');
+      if(p.run.mode==='reward'&&p.run.recent.battlefield) {
+        state.battle=null;
+        state.screen=B.UI.state.screen=p.run.mode;
+        clearedArena(true);
+        music();
+      } else runScreen();
     }
     replay.finish=end;
     replay.draw=(now)=>{
@@ -1499,7 +1509,8 @@
       if(replay.position>=lastTick+tailTicks) {end();return;}
       requestAnimationFrame(replay.draw);
     };
-    new ResizeObserver(()=>{replay.painted=null;}).observe(canvas);
+    arenaObserver=new ResizeObserver(()=>{replay.painted=null;});
+    arenaObserver.observe(canvas);
     hud(frames[0]);
     // 3-2-1: the arena grows from where the pre-battle stage was to its full size, then the fight runs.
     const arena=document.getElementById('fight-arena'),count=document.getElementById('fight-count');
@@ -1576,16 +1587,47 @@
       return `<button class="choice" data-act="pickRelic" data-id="${id}">${icon(relic.icon)}<b>${html(relic.name)}</b><span>${html(relic.text)}</span></button>`;
     }).join('')}</div>`;
   }
+  function clearLoot(recent) {
+    return `<p class="clear-loot">${icon('gold','icon inline-icon')}<b>+${recent.gold} gold</b><span>+${recent.xp} XP</span>
+      ${recent.packs.length?'<span>+'+plural(recent.packs.length,'pack')+'</span>':''}
+      ${recent.campPoints?'<span>+'+plural(recent.campPoints,'Camp Point')+'</span>':''}</p>`;
+  }
+  function clearedArena(keepCanvas=false) {
+    const r=p.run,recent=r.recent,pending=A.relicPending(p);
+    if(!keepCanvas) set(fightStage(''),'dungeon-page battle-page fight-page cleared-fight');
+    else {
+      root.classList.add('cleared-fight');
+      root.querySelector('.fight-stats-toggle')?.remove();
+      root.querySelector('.fight-stats')?.remove();
+      root.querySelector('.fight-count')?.remove();
+    }
+    const arena=root.querySelector('.fight-arena'),canvas=arena.querySelector('canvas');
+    arena.querySelector('.clear-overlay')?.remove();
+    const relic=A.RELICS[recent.relic];
+    arena.insertAdjacentHTML('beforeend',`<section class="clear-overlay" aria-labelledby="clear-title">
+      <div class="clear-panel"><h1 id="clear-title">Room cleared</h1>${clearLoot(recent)}
+      ${relic?`<p class="clear-relic">${html(relic.name)} acquired</p>`:''}
+      ${pending?relicChoice(r):button('nextRoom','Continue','primary clear-continue')}
+      </div></section>`);
+    const field=recent.battlefield,board=A.board(field.layout);
+    const draw=()=>A.drawArena(canvas,board,field,null,0,[],{ownedHeroes:p.heroes});
+    arenaObserver?.disconnect();
+    arenaObserver=new ResizeObserver(draw);
+    arenaObserver.observe(canvas);
+    draw();
+    arena.querySelector('.clear-overlay button')?.focus({preventScroll:true});
+  }
   function reward() {
-    const r=p.run, recent=r.recent,relic=A.RELICS[recent.relic],pending=A.relicPending(p),points=partyPoints();
+    const r=p.run, recent=r.recent,relic=A.RELICS[recent.relic],pending=A.relicPending(p);
+    if(recent.battlefield){clearedArena();return;}
     set(`${top('Cleared · '+r.floor+'/8','hub',true)}<div class="panel result${r.report||pending?' detailed':''}${pending?' choosing':''}">
       ${scene('cleared')}<h1>Room cleared</h1><p>${html(recent.description)}</p>
       <div class="row gains">${badge(icon('gold','icon inline-icon')+'+'+recent.gold+' gold','gold')}${badge('+'+recent.xp+' player XP')}${badge('+'+recent.xp+' hero XP each')}${recent.campPoints?badge('+'+plural(recent.campPoints,'Camp Point'),'gold'):''}${recent.level?badge('Level '+A.level(p),'gold'):''}</div>
       ${recent.packs.length?`<p>${recent.packs.map(id=>A.PACKS[id].name+' pack').join(' · ')} added to your stash.</p>`:''}
-      ${relic?'<div class="row gains">'+icon(relic.icon)+badge(html(relic.name),'gold')+button('go','Relics','small','data-to="relics"')+'</div>':''}
+      ${relic?'<div class="row gains">'+icon(relic.icon)+badge(html(relic.name),'gold')+'</div>':''}
       ${recent.heroLevels?.length?'<p class="hero-levels">'+recent.heroLevels.map(id=>html(A.HEROES[id].name)).join(' · ')+' leveled up.</p>':''}
       ${battleReport(r.report)}${relicChoice(r)}
-      <div class="row">${button('go','Upgrade party'+(points?' · '+plural(points,'point'):''),'primary','data-to="talents" '+(pending?'disabled':''))}${button('nextRoom','Back to route','small',pending?'disabled':'')}</div></div>`,'dungeon-page result-page');
+      <div class="row">${pending?'':button('nextRoom','Continue','primary')}</div></div>`,'dungeon-page result-page clear-summary');
   }
   function endView() {
     const r=p.run;
@@ -1671,7 +1713,12 @@
       bestiary();
       root.querySelector('.bestiary-family.current')?.focus({preventScroll:true});
     },
-    pickRelic:el=>{if(A.chooseRelic(p,el.dataset.id)){cue('buff');save();show(p.run.mode==='end'?'end':'reward');}else cue('deny');},
+    pickRelic:el=>{
+      if(!A.chooseRelic(p,el.dataset.id)){cue('deny');return;}
+      cue('buff');save();
+      if(root.classList.contains('cleared-fight')) clearedArena(true);
+      else show(p.run.mode==='end'?'end':'reward');
+    },
     study:el=>{
       if(A.study(p,el.dataset.id)){cue('shards');save();refreshManagement();detailsHero(el.dataset.id);flash('Studied +'+A.STUDY.xp+' XP');}
       else cue('deny');

@@ -170,6 +170,10 @@ class GeneratedEnemies:
         self.bones=Image.open(root/'skeleton-turnarounds.webp').convert('RGBA')
         self.bat=Image.open(root/'cave-bat-flight.webp').convert('RGBA')
         self.bonebow=Image.open(root/'bonebow-draw.webp').convert('RGBA')
+        self.families={
+            path.stem.removesuffix('-turnarounds'):Image.open(path).convert('RGBA')
+            for path in root.glob('*-turnarounds.webp') if path.name!='skeleton-turnarounds.webp'
+        }
 
     def skeleton(self, index, view):
         style=('duelist','crossbow','spear','shield','priest','flinger','hexer','glaive','marshal','regent')[index]
@@ -187,3 +191,68 @@ class GeneratedEnemies:
         cels=[tile(self.bat,i,view) for i in range(4)]
         for frame in flight(cels,view):
             yield frame,(43 if view in (0,1,4) else 32, 34)
+
+    def creature(self, family, index, view, style):
+        source=self.families[family]
+        stand=tile(source, int(view in (3,4)), index)
+        # Front and rear are separate painted poses. Cardinal angles shorten the silhouette.
+        if view in (2,3):
+            stand=stretch(stand,.84 if view==2 else .80)
+        hovering=(family,index) in {
+            ('beasts',7),('fiends',7),('haunts',0),('haunts',1),('haunts',2),('haunts',6),
+            ('haunts',7),('haunts',8),('elementals',0),('elementals',2),('elementals',4),
+            ('elementals',6),('elementals',7),('constructs',5),
+        }
+        walkers=family in ('goblins','fiends','fungi','haunts','constructs') or (family,index)==('wyrms',0)
+        if walkers and not hovering and (family,index) not in {('constructs',1),('constructs',2),('constructs',7)}:
+            cels=grounded(stand,view)
+        else:
+            cels=creature_cels(stand,view,family,hovering)
+        tip_style={'bow':'archer','turret':'crossbow'}.get(style,style)
+        for frame in cels:
+            frame=shift(frame)
+            yield frame,ranged_tip(frame,view,tip_style)
+
+
+def stretch(sprite,widen=1,height=1,x=0,y=0):
+    """Squash or stretch a pixel cel around its existing contact point."""
+    l,t,r,b=sprite.getbbox()
+    width=max(1,min(CELL-2,round((r-l)*widen)))
+    depth=max(1,min(CELL-2,round((b-t)*height)))
+    left=max(1,min(CELL-width-1,round((l+r-width)/2)+x))
+    top=max(1,min(CELL-depth-1,b-depth+y))
+    out=Image.new('RGBA',(CELL,CELL))
+    out.paste(sprite.crop((l,t,r,b)).resize((width,depth),Image.Resampling.NEAREST),(left,top))
+    return out
+
+
+def creature_cels(stand,view,family,hovering):
+    turn=int(view in (0,1,4))
+    ooze=family=='oozes'
+    yield stand
+    wave=(0,-1,-2,-1,0,1,2,1)
+    for fast in (False,True):
+        for i,delta in enumerate(wave):
+            force=2 if fast else 1
+            if hovering:
+                yield stretch(stand,1-.025*delta,1+.025*delta,turn*int(fast),delta*force)
+            elif ooze:
+                yield stretch(stand,1+.043*delta,1-.071*delta,round(delta*turn*.75))
+            else:
+                c=stretch(stand,1+.018*delta,1,round(delta*turn*.8),-int(i in (2,6))*force)
+                yield offset_torso(c,round(delta*.6)*turn,False,0)
+    yield stretch(stand,1.035,.95,y=1 if hovering else 0)
+    yield stretch(stand,.98,1.03,y=-1 if hovering else 0)
+    for skill in (False,True):
+        force=2 if skill else 1
+        for wide,high,dip,bend in ((1.035,.97,0,-1),(1.10,.90,1,-3),(.94,1.12,-3,4),(1.02,1.00,-1,2)):
+            yield stretch(stand,wide,high,bend*turn*force,dip if hovering or not ooze else 0)
+    for scale,x,y in ((.97,-2,1),(.84,-4,4),(.94,-2,2)):
+        yield stretch(stand,2-scale,scale,x*turn,y if hovering else 0)
+    for i in range(3):
+        if hovering or ooze:
+            yield stretch(stand,1+i*.12,.86-.18*i,y=3*i if hovering else 0)
+        else:
+            yield collapse(stand,i,False,view)
+    for wide,high,y in ((1.09,.88,1),(.95,1.12,-2),(1.02,1.03,-1)):
+        yield stretch(stand,wide,high,y*turn,y if hovering else 0)
