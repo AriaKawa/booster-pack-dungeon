@@ -132,7 +132,7 @@
       if (r && validRoute(r) && Number.isInteger(r.floor) && r.floor>=0 && r.floor<=8 && A.DIFFICULTY[r.difficulty] &&
           ['map','prepare','battle','event','reward','end'].includes(r.mode) && Array.isArray(r.party) &&
           r.party.length>=(starter?1:MAX_PARTY) && r.party.length<=MAX_PARTY &&
-          r.party.every(h=>A.HEROES[h?.id] && (p.heroes[h.id]||starter?.hero===h.id) && A.PLANS[h.plan] && Array.isArray(h.gear)) &&
+          r.party.every(h=>A.HEROES[h?.id] && (p.heroes[h.id]||A.isRunStarter(starter,h.id)) && A.PLANS[h.plan] && Array.isArray(h.gear)) &&
           new Set(r.party.map(h=>h.id)).size===r.party.length && settleRoom(r,p)) {
         r.starter=starter;
         const stored=Object.fromEntries(r.party.map(h=>[h.id,h.spot]));
@@ -156,7 +156,7 @@
           h.hp=Math.min(safeInt(h.hp),A.runMaxHP(r,h));
           h.talents=A.validTalents(h.id,A.heroProgress(p,h.id).xp,h.talents);
         });
-        r.reserve=Object.fromEntries([...new Set([...Object.keys(p.heroes),starter?.hero].filter(Boolean))].filter(id=>Number.isFinite(r.reserve?.[id])).map(id=>[id,safeInt(r.reserve[id])]));
+        r.reserve=Object.fromEntries([...new Set([...Object.keys(p.heroes),starter?.hero,starter?.recruit].filter(Boolean))].filter(id=>Number.isFinite(r.reserve?.[id])).map(id=>[id,safeInt(r.reserve[id])]));
         p.run=r;
         p.party=r.party.map(h=>h.id);
         syncRunBuild(p);
@@ -297,12 +297,15 @@
     return true;
   };
   const savedGear=(p,hero)=>A.SLOTS.map(slot=>p.equips[hero]?.[slot]).find(Boolean);
+  const runGearSlot=(starter,hero)=>!starter||!hero?null:starter.hero===hero?'loadout':starter.recruit===hero?'recruitGear':null;
   A.equip = (p,hero,id) => {
     const item=A.GEAR[id],starter=p.run?.starter;
     if(!A.canManage(p)||!A.hasHero(p,hero)||!A.canUseGear(p,hero,id)||!A.canFitGear(hero,id)) return false;
-    if(starter?.hero===hero) starter.loadout=id;
+    const key=runGearSlot(starter,hero);
+    if(starter?.loadout===id) starter.loadout=null;
+    if(starter?.recruitGear===id) starter.recruitGear=null;
+    if(key) starter[key]=id;
     else {
-      if(starter?.loadout===id) starter.loadout=null;
       const owner=Object.keys(p.equips).find(key=>savedGear(p,key)===id);
       if(owner&&owner!==hero) p.equips[owner]={};
       p.equips[hero]={[item.slot]:id};
@@ -311,13 +314,16 @@
     return true;
   };
   A.equipped=(p,hero)=>{
-    const starter=p.run?.starter,gear=savedGear(p,hero);
-    if(starter?.hero===hero) return starter?.loadout||undefined;
-    return starter?.loadout===gear?undefined:gear;
+    const starter=p.run?.starter,key=runGearSlot(starter,hero),gear=savedGear(p,hero);
+    if(key) return starter[key]||undefined;
+    return gear===starter?.loadout||gear===starter?.recruitGear?undefined:gear;
   };
   A.equipOwner=(p,id)=>{
     const starter=p.run?.starter;
-    return starter?.loadout===id?starter?.hero:Object.keys(p.equips).find(hero=>A.equipped(p,hero)===id);
+    if(!id) return undefined;
+    if(starter?.loadout===id) return starter.hero;
+    if(starter?.recruitGear===id) return starter.recruit;
+    return Object.keys(p.equips).find(hero=>A.equipped(p,hero)===id);
   };
   A.equipRelic=(p,id)=>{
     if(!A.canManage(p)||(id!==null && !Object.hasOwn(p.relics,id))) return false;
@@ -326,9 +332,9 @@
     return true;
   };
   A.unequip=(p,hero,id)=>{
-    const starter=p.run?.starter;
+    const starter=p.run?.starter,key=runGearSlot(starter,hero);
     if(!A.canManage(p)||!A.GEAR[id]||A.equipped(p,hero)!==id) return false;
-    if(starter?.hero===hero) starter.loadout=null;
+    if(key) starter[key]=null;
     else p.equips[hero]={};
     syncRunBuild(p);
     return true;
@@ -487,13 +493,15 @@
     !(run.rooms[run.floor]||[]).some(other=>Math.abs(other.lane-run.lane)<=1));
   A.start = (p,difficulty,seed=Math.floor(Math.random()*2**32),kit=null) => {
     if(p.run||!A.unlocked(p,difficulty)||p.party.length!==MAX_PARTY) return false;
-    const starter=kit?A.validStarter(p,{...kit,loadout:kit.loadout??kit.item,home:p.party}):null;
+    const starter=kit?A.validStarter(p,{...kit,loadout:kit.loadout??kit.item,
+      recruitGear:A.equipped(p,kit.recruit),home:p.party}):null;
     if(kit&&!starter) return false;
-    const ids=starter?[starter.hero]:p.party,camp=[...p.camp];
-    const spots=starter?[[2.5,5]]:A.formation(ids,p.formation);
+    const ids=starter?[starter.hero,starter.recruit].filter(Boolean):p.party,camp=[...p.camp];
+    const spots=starter?(starter.recruit?[[2.5,4],[2.5,6]]:[[2.5,5]]):A.formation(ids,p.formation);
     const party=ids.map((id,i)=>{
       const member=build(p,id);
-      if(starter) member.gear=[starter.loadout].filter(Boolean);
+      const key=runGearSlot(starter,id);
+      if(key) member.gear=[starter[key]].filter(Boolean);
       return {...member,spot:spots[i],hp:maxHP(member,p.relic,camp)};
     });
     p.party=[...ids];

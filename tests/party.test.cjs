@@ -340,64 +340,76 @@ test('cleared rooms and bosses earn Camp Points and drop unlocked packs only', (
   assert.equal(p.run.campPoints,5);
 });
 
-test('starter selection offers unlocked heroes and the free equipment pack resumes across reloads', () => {
+test('a free starter recruit and gear draft resume across reloads without unlocking the recruit', () => {
   const p=A.newProfile(),home=[...p.party],record=new Map();
   const storage={getItem:key=>record.get(key),setItem:(key,value)=>record.set(key,value)};
   const currencies=[p.gold,p.shards,p.packed,p.pity.hero,p.pity.gear];
-  assert(!A.buy(p,'starter')&&!A.open(p,'starter')&&!A.openDraft(p,'starter'));
+  assert(!A.buy(p,'starterRecruit')&&!A.open(p,'starterRecruit')&&!A.openDraft(p,'starterRecruit'));
   assert(!A.beginDraft(p,2,56));
   assert(A.beginDraft(p,0,56));
-  const offer=A.starterRoster(p);
-  assert.deepEqual(offer,A.STARTERS);
-  assert(offer.every(id=>A.HEROES[id].rarity===0));
+  assert.deepEqual(A.starterRoster(p),A.STARTERS);
   assert(!A.beginDraft(p,0,57));
   assert(!A.pickDraft(p,A.starterPool(p)[0]));
+  assert(!A.openDraft(p,'starterRecruit'));
+  const hero='reed';
+  assert(A.pickDraft(p,hero));
+  const {recruitOffers,gear}=p.draft;
+  assert.equal(new Set(recruitOffers).size,3);
+  assert(recruitOffers.every(id=>id!==hero&&A.HEROES[id].rarity===0));
+  const recruit=recruitOffers.find(id=>!p.heroes[id]);
+  assert(recruit);
   assert(!A.openDraft(p,'starterGear'));
-  assert(!A.openDraft(p,'starter'));
+  assert(!A.pickDraft(p,recruit));
+  assert(A.openDraft(p,'starterRecruit'));
+  assert(!A.openDraft(p,'starterRecruit'));
   assert(A.save(p,storage));
   const q=A.load(storage);
   assert.deepEqual(q.draft,p.draft);
-  const hero=offer[0];
-  assert(A.pickDraft(q,hero));
-  const gear=q.draft.gear;
+  assert(!A.pickDraft(q,hero));
+  assert(A.pickDraft(q,recruit));
+  assert(!q.run);
+  assert.equal(q.draft.recruit,recruit);
+  assert.equal(A.draftPack(q.draft).id,'starterGear');
   assert.equal(new Set(gear.map(id=>A.GEAR[id].slot)).size,3);
   assert(gear.every(id=>A.GEAR[id].rarity===0&&A.canFitGear(hero,id)));
-  assert(!A.pickDraft(q,gear[0]));
   assert(A.openDraft(q,'starterGear'));
   assert(A.save(q,storage));
-  const ready=A.load(storage);
-  const item=ready.draft.gear[0];
-  const owned=Object.keys(ready.gear);
+  const ready=A.load(storage),item=gear[0];
   assert(!A.pickDraft(ready,'g0_9'));
   assert(A.pickDraft(ready,item));
   assert.equal(ready.draft,null);
-  assert.deepEqual(ready.party,[hero]);
+  assert.deepEqual(ready.party,[hero,recruit]);
+  assert(ready.run.party.every(member=>A.deployPoint(member.spot)&&member.hp===A.runMaxHP(ready.run,member)));
   assert.deepEqual(ready.run.party[0].gear,[item]);
-  assert.equal(ready.run.party[0].hp,A.runMaxHP(ready.run,ready.run.party[0]));
-  assert.deepEqual(Object.keys(ready.gear),owned);
+  assert(!ready.heroes[recruit]&&A.hasHero(ready,recruit));
   assert.deepEqual([ready.gold,ready.shards,ready.packed,ready.pity.hero,ready.pity.gear],currencies);
   assert(!A.pickDraft(ready,item));
   assert(!A.beginDraft(ready,0,58));
+  assert(A.equip(ready,recruit,'g0_0'));
+  assert.equal(A.equipOwner(ready,'g0_0'),recruit);
   assert(A.save(ready,storage));
   const active=A.load(storage);
-  assert.deepEqual(active.party,[hero]);
+  assert.deepEqual(active.party,[hero,recruit]);
   assert.equal(A.equipped(active,hero),item);
-  assert(A.unequip(active,hero,item));
-  assert(!A.equipped(active,hero));
-  assert(A.equip(active,hero,item));
-  assert(A.assignParty(active,1,A.bench(active)[0]));
-  assert.equal(active.run.party.length,2);
+  assert.equal(A.equipped(active,recruit),'g0_0');
+  assert.equal(A.equipOwner(active,'g0_0'),recruit);
+  assert(A.assignParty(active,1,'wren'));
+  assert(A.bench(active).includes(recruit));
   assert(A.save(active,storage));
-  const joined=A.load(storage);
-  assert.deepEqual(joined.party,active.party);
-  assert.equal(A.equipped(joined,hero),item);
-  A.endRun(joined);
-  assert.deepEqual(joined.party,home);
-  assert.deepEqual(Object.keys(joined.gear),owned);
-  assert(A.beginDraft(joined,0,57));
+  const swapped=A.load(storage);
+  assert(A.bench(swapped).includes(recruit));
+  assert(A.assignParty(swapped,1,recruit));
+  assert.equal(A.equipped(swapped,recruit),'g0_0');
+  A.endRun(swapped);
+  assert.deepEqual(swapped.party,home);
+  assert(!A.hasHero(swapped,recruit)&&swapped.gear.g0_0);
+  assert.equal(A.equipped(swapped,'wren'),'g0_0');
+  assert(A.beginDraft(swapped,0,57));
+  assert(A.pickDraft(swapped,hero));
+  assert.equal(A.draftPack(swapped.draft).id,'starterRecruit');
 });
 
-test('a configured starter and owned gear survive reload and start the expedition alone', () => {
+test('an equipped starter still opens the recruit pack and keeps existing gear', () => {
   const p=A.newProfile(),record=new Map(),storage={getItem:k=>record.get(k),setItem:(k,v)=>record.set(k,v)};
   const home=[...p.party],id='wren',item='g0_9';
   assert.equal(A.selectedStarter(p),'flint');
@@ -411,9 +423,13 @@ test('a configured starter and owned gear survive reload and start the expeditio
   assert.equal(A.selectedStarter(saved),id);
   assert.equal(A.equipped(saved,id),item);
   assert(A.beginDraft(saved,0,8));
-  assert(A.startEquippedStarter(saved));
+  assert(A.pickDraft(saved,id));
+  assert(!saved.run&&A.draftPack(saved.draft).id==='starterRecruit');
+  assert(A.openDraft(saved,'starterRecruit'));
+  const recruit=saved.draft.recruitOffers[0];
+  assert(A.pickDraft(saved,recruit));
   assert.equal(saved.draft,null);
-  assert.deepEqual(saved.party,[id]);
+  assert.deepEqual(saved.party,[id,recruit]);
   assert.equal(saved.run.starter.item,null);
   assert.deepEqual(saved.run.party[0].gear,[item]);
   assert(!A.chooseStarter(saved,'reed'));
@@ -431,28 +447,32 @@ test('a configured starter and owned gear survive reload and start the expeditio
   assert.equal(A.equipped(unarmed,id),item);
 });
 
-test('an unequipped starter keeps the free pack and changing heroes resets a pending gear draft', () => {
+test('changing the starter resets both recruit and gear choices', () => {
   const p=A.newProfile();
   assert(A.chooseStarter(p,'reed'));
   assert(A.beginDraft(p,0,8));
-  assert(!A.equipped(p,'reed'));
-  assert(!A.startEquippedStarter(p));
   assert(A.pickDraft(p,A.selectedStarter(p)));
+  assert(A.openDraft(p,'starterRecruit'));
+  assert(A.pickDraft(p,p.draft.recruitOffers[0]));
   assert(A.openDraft(p,'starterGear'));
   assert(A.chooseStarter(p,'cinder'));
   assert.equal(p.draft.hero,null);
+  assert.equal(p.draft.recruit,undefined);
+  assert.equal(p.draft.recruitOffers,undefined);
   assert.equal(p.draft.opened,false);
   assert(A.pickDraft(p,A.selectedStarter(p)));
+  assert(A.openDraft(p,'starterRecruit'));
+  const recruit=p.draft.recruitOffers[0];
+  assert(A.pickDraft(p,recruit));
   assert(A.openDraft(p,'starterGear'));
   const gear=p.draft.gear[0];
   assert(A.pickDraft(p,gear));
   assert.equal(p.run.starter.item,gear);
   assert.deepEqual(p.run.party[0].gear,[gear]);
-  assert.deepEqual(p.party,['cinder']);
+  assert.deepEqual(p.party,['cinder',recruit]);
 });
 
-
-test('owned heroes of any rarity start alone, and recruit packs prioritize new Common heroes', () => {
+test('owned heroes of any rarity can lead the party and paid packs prioritize new Common heroes', () => {
   const p=A.newProfile(),record=new Map(), storage={getItem:k=>record.get(k),setItem:(k,v)=>record.set(k,v)};
   const [common,first,second]=A.starterPool(p),rare='tide',pack='pathfinders';
   p.heroes[common]=p.heroes[rare]=true;
@@ -481,9 +501,11 @@ test('owned heroes of any rarity start alone, and recruit packs prioritize new C
   assert.equal(q.pity.hero,7);
   assert.equal(q.shards,0);
   q.reveal=null;
+  assert(A.openDraft(q,'starterRecruit')&&A.pickDraft(q,q.draft.recruitOffers[0]));
   assert(A.openDraft(q,'starterGear')&&A.pickDraft(q,q.draft.gear[0]));
   assert(A.enter(q,A.available(q.run)[0].id));
-  assert.equal(A.encounter(q.run).length,1);
+  assert.equal(q.run.party.length,2);
+  assert.equal(A.encounter(q.run).length,2);
   assert(A.begin(q));
   assert(A.save(q,storage));
   const active=A.load(storage);

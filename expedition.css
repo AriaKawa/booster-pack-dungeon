@@ -1051,7 +1051,7 @@ body:has(#game.camp-tree-page) #party-tooltip :is(strong,span,em){background:non
 @media(prefers-reduced-motion:reduce){.camp-node img{transition:none}}
 
 /* ===== Pre-battle loadout: your party | the arena | enemies, with the loadout tray underneath ===== */
-#game.prep-page{overflow:hidden;--prep-side:clamp(200px,19vw,330px);--prep-tray:104px}
+#game.prep-page{overflow:hidden;--prep-side:clamp(200px,19vw,330px);--prep-tray:166px}
 .prep-board{height:calc(100dvh - 60px);box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--prep-tray);
   gap:12px 14px;padding:10px 14px 12px}
 /* Side columns */
@@ -1109,23 +1109,43 @@ body:has(#game.camp-tree-page) #party-tooltip :is(strong,span,em){background:non
 .stage-unit:focus-visible{outline:2px solid #ffe49a;outline-offset:2px}
 .prep-stage.dragging,.prep-stage.dragging *{cursor:grabbing}
 /* The tray */
-.prep-tray{grid-column:1/-1;grid-row:2;justify-self:center;width:min(100%,1500px);min-width:0;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
-  align-items:center;gap:20px;padding:4px;background:none}
-.prep-tabs{display:flex;gap:8px}
+.prep-tray{grid-column:1/-1;grid-row:2;justify-self:center;width:100%;min-width:0;box-sizing:border-box;display:grid;grid-template-columns:minmax(132px,1fr) minmax(0,830px) minmax(132px,1fr);
+  align-items:end;gap:16px;padding:0;background:none}
+.prep-tray-center{display:grid;grid-column:2;grid-row:1;justify-items:center;gap:7px;min-width:0}
+.prep-tabs{display:flex;justify-content:center;gap:8px}
 .prep-tab{position:relative;display:grid;justify-items:center;gap:5px;width:70px;padding:0;border:0;background:transparent;cursor:pointer;
-  color:var(--t-muted);font:400 14px/1 'Vault Small',sans-serif;letter-spacing:.03em;text-shadow:0 2px 0 #0b0705,0 0 8px rgba(0,0,0,.9)}
-.prep-tab-disc{width:56px;height:56px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(60% 60% at 50% 40%,#3b2a1b,#140d08);
+  color:var(--t-muted);font:400 13px/1 'Vault Small',sans-serif;letter-spacing:.03em;text-shadow:0 2px 0 #0b0705,0 0 8px rgba(0,0,0,.9)}
+.prep-tab-disc{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(60% 60% at 50% 40%,#3b2a1b,#140d08);
   box-shadow:inset 0 0 0 2px #8a6a42,inset 0 0 0 4px #120c08,inset 0 -6px 10px rgba(0,0,0,.4),0 3px 8px rgba(0,0,0,.45)}
-.prep-tab-disc img{width:28px;height:28px}
+.prep-tab-disc img{width:23px;height:23px}
 .prep-tab:hover{color:var(--t-parchment)}
 .prep-tab:hover .prep-tab-disc{box-shadow:inset 0 0 0 2px #e6c25a,inset 0 0 0 4px #120c08,0 0 12px rgba(240,190,90,.35)}
 .prep-tab.current{color:#ffe2b0}
 .prep-tab.current .prep-tab-disc{background:radial-gradient(60% 60% at 50% 40%,#9a5a26,#3a200e);box-shadow:inset 0 0 0 2px #ffd98a,inset 0 0 0 4px #120c08,0 0 16px rgba(255,170,80,.5)}
 .prep-tab em{position:absolute;top:-4px;right:2px;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;display:grid;place-items:center;font-style:normal;
   font:15px/1 'Vault Small',sans-serif;color:#2a1a0c;background:linear-gradient(#ffe49a,#e8a443);box-shadow:0 0 0 2px #2a1a0c,0 0 10px rgba(255,200,90,.7)}
-.prep-panel{height:100%;display:flex;align-items:center;gap:12px;min-width:0;padding-left:16px;box-shadow:-2px 0 0 #120c08,-3px 0 0 #4d3a28}
-.prep-strip{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:6px 3px;scrollbar-width:thin;scrollbar-color:#6b5236 transparent}
+.prep-panel{position:relative;width:100%;min-width:0}
+.prep-strip{display:flex;align-items:center;justify-content:safe center;gap:12px;overflow-x:auto;padding:6px 6px 8px;
+  min-height:94px;scrollbar-width:thin;scrollbar-color:#6b5236 transparent}
 .prep-strip.upgrades,.prep-strip.tactics{overflow:visible}
+.prep-strip .hero-tile{width:80px;height:80px}
+.prep-strip .party-upgrade-tile{width:86px;height:86px}
+.prep-tile .prep-upgrade-pip{
+  position:absolute;top:0;right:0;min-width:20px;height:20px;padding:0 4px;
+  display:grid;place-items:center;border-radius:50%;background:#e9c182;color:#231508;
+  font:400 15px/1 'Vault Small',sans-serif;box-shadow:0 0 0 2px #20140c
+}
+.prep-upgrade-popover{
+  position:absolute;z-index:120;bottom:calc(100% + 64px);inset-inline:0;margin-inline:auto;
+  display:flex;align-items:center;flex-wrap:wrap;gap:12px;width:max-content;max-width:min(100%,550px);
+  padding:12px;border:1px solid #786044;border-radius:12px;background:#221a14;box-shadow:0 6px 24px #100a07a6
+}
+.prep-upgrade-nodes{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.prep-upgrade-popover .node-tile{width:49px;height:49px}
+.prep-tray .prep-relic{
+  grid-column:1;grid-row:1;justify-self:start;width:max-content;max-width:100%;min-height:48px;padding:0
+}
+.prep-tray .prep-relic[aria-expanded="true"] img{box-shadow:inset 0 0 0 2px #ffd98a,0 0 12px #cf9d4355}
 .prep-tile{position:relative;flex:none;width:64px;height:64px;display:grid;place-items:center;padding:5px;border:0;border-radius:50%;cursor:pointer;
   background:radial-gradient(60% 60% at 50% 40%,color-mix(in srgb,var(--rarity,#8a6a3e) 30%,#2a1e14),#140d08);
   box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--rarity,#8a6a3e) 70%,#3d2d1e),inset 0 0 0 4px #120c08,0 3px 8px rgba(0,0,0,.5)}
@@ -1151,30 +1171,33 @@ body:has(#game.camp-tree-page) #party-tooltip :is(strong,span,em){background:non
 .prep-plan b{font:400 17px/1 'Vault Small',sans-serif;color:var(--t-parchment)}
 .prep-plan small{font-size:11.5px;line-height:1.25;color:var(--t-muted)}
 .prep-empty{margin:0;font-size:14px;color:var(--t-text);text-shadow:0 2px 0 #0b0705,0 0 8px rgba(0,0,0,.9)}
-#game .prep-battle{min-width:180px;min-height:68px;font-size:32px;letter-spacing:.08em;border-radius:12px}
+#game .prep-battle{grid-column:3;grid-row:1;justify-self:end;min-width:180px;min-height:68px;font-size:32px;letter-spacing:.08em;border-radius:12px}
 body:has(#game.prep-page) #notices{bottom:auto;top:76px}
+@media(min-width:901px){
+  #game.prep-page{display:flex;flex-direction:column;height:100dvh}
+  .prep-board{flex:1;min-height:0;height:auto}
+}
 /* Narrower desktops: slimmer side columns and tabs */
 @media(max-width:1180px) and (min-width:901px){
-  #game.prep-page{--prep-side:190px;--prep-tray:96px}
-  .prep-tab{width:52px}.prep-tab span{display:none}.prep-tab-disc{width:50px;height:50px}
+  #game.prep-page{--prep-side:190px}
+  .prep-tab{width:58px}
   .prep-plan small{display:none}
   #game .prep-battle{min-width:130px;font-size:26px}
 }
 @media(max-height:820px) and (min-width:901px){
-  #game.prep-page{--prep-tray:96px}
   .prep-side{gap:6px}.prep-cards{gap:6px}
   .prep-card{gap:5px;padding:6px 7px}
   .prep-card-text{gap:4px}
   .prep-side-head{min-height:34px}.prep-relic{height:40px}
-  .prep-tab-disc{width:50px;height:50px}.prep-tab-disc img{width:25px;height:25px}
   #game .prep-battle{min-height:60px}
 }
 @media(max-height:680px) and (min-width:901px){
-  #game.prep-page{--prep-tray:90px}
+  #game.prep-page{--prep-tray:149px}
   .prep-card{gap:4px;padding:5px 7px}
   .prep-card-text>small{display:none}
-  .prep-relic{height:36px}
-  .prep-tab-disc{width:46px;height:46px}
+  .prep-strip{min-height:81px}
+  .prep-strip .party-upgrade-tile{width:75px;height:75px}
+  .prep-tab-disc{width:34px;height:34px}
 }
 /* Phones: arena first, then the party, the enemies and the tray in one column */
 @media(max-width:900px){
@@ -1185,11 +1208,13 @@ body:has(#game.prep-page) #notices{bottom:auto;top:76px}
   .prep-side.party{grid-row:2}.prep-side.enemy{grid-row:3}
   .prep-cards{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));overflow:visible}
   .prep-card{height:84px;max-height:none}
-  .prep-tray{grid-row:4;grid-template-columns:minmax(0,1fr);gap:8px}
-  .prep-tabs{justify-content:space-between}.prep-tab{flex:1;width:auto}
-  .prep-panel{flex-direction:column;align-items:stretch;padding-left:0;box-shadow:none}
-  .prep-strip.upgrades,.prep-strip.tactics{flex-wrap:wrap}
-  #game .prep-battle{width:100%}
+  .prep-tray{grid-row:4;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .prep-tray-center{grid-column:1/-1}
+  .prep-tray .prep-relic,#game .prep-battle{grid-row:2}
+  #game .prep-battle{grid-column:2;min-width:120px;min-height:48px;font-size:25px}
+  .prep-strip{min-height:76px;gap:8px}
+  .prep-strip .hero-tile,.prep-strip .party-upgrade-tile{width:clamp(58px,17vw,80px);height:clamp(58px,17vw,80px)}
+  .prep-strip.tactics{flex-wrap:wrap}
 }
 /* Party and enemy cards share their column: fewer cards are drawn bigger, more cards smaller. */
 .prep-card.party{grid-template-columns:minmax(0,1fr) auto;align-items:center}

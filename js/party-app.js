@@ -134,8 +134,9 @@
       return `<button type="button" class="manage-tab ${currentTab(screen)}" id="manage-tab-${screen}" data-act="go" data-to="${screen}" role="tab" aria-controls="manage-view" aria-selected="${on}" tabindex="${on?'0':'-1'}"${on?' aria-current="page"':''}>${label}</button>`;
     }).join('');
     const go=p.run?.mode==='prepare'?'Battle':p.run||p.draft?'Continue':section==='party'?'New Run':'Delve';
+    const fromBattle=state.skillReturn==='prepare'&&p.run?.mode==='prepare';
     const back=section==='talents'
-      ? button('go','‹ Party','small manage-back','data-to="party"')
+      ? button('go',fromBattle?'‹ Battle setup':'‹ Party','small manage-back',`data-to="${fromBattle?'prepare':'party'}"`)
       : p.run?.mode==='map'
         ? button('go','‹ Route','small manage-back','data-to="map"')
         : button(p.run?'delve':'go',p.run?'‹ Expedition':'‹ Camp','small manage-back',p.run?'':'data-to="hub"');
@@ -582,19 +583,22 @@
     const draft=p.draft;
     if(!draft){runScreen();return;}
     if(!draft.hero){runScreen();return;}
-    const pack=A.STARTER_PACKS.starterGear;
+    const pack=A.draftPack(draft),recruiting=pack.kind==='hero';
     if(!draft.opened) {
       sealedPack(pack,pack.name,pack.name,button('go','Back to camp','small','data-to="hub"'),'quickDraft',
         ()=>revealDraft(pack),tear=>starterDraft(tear));
       return;
     }
     const previous=source&&!reducePackMotion.matches&&typeof source.animate==='function'?source.closest('.seal-stage'):null;
-    const cards=draft.gear.map(id=>{
-      const item=A.GEAR[id];
+    const cards=(recruiting?draft.recruitOffers:draft.gear).map(id=>{
+      const item=recruiting?A.HEROES[id]:A.GEAR[id];
+      const {ability,passive}=recruiting?A.kitText(item):{};
+      const kit=ability||passive;
+      const detail=recruiting?(kit?kit.name+' · '+kit.text:'Joins this expedition.'):gearText(item);
       return `<button type="button" class="pull draft-option ${previous?'':'shown'}" ${rarity(item.rarity)} data-tier="${item.rarity}" data-act="chooseDraft" data-id="${id}"
-        ${tipAttrs('Choose '+rewardLabel(item),A.RARITIES[item.rarity].name+' · '+gearText(item))} ${previous?'disabled':''}>${rewardFaces(item,pack.kind,!previous)}</button>`;
+        ${tipAttrs('Choose '+rewardLabel(item),A.RARITIES[item.rarity].name+' · '+detail)} ${previous?'disabled':''}>${rewardFaces(item,pack.kind,!previous)}</button>`;
     }).join('');
-    const cardTitle='Choose equipment for '+html(A.HEROES[draft.hero].name);
+    const cardTitle=recruiting?'Choose your second hero':'Choose equipment for '+html(A.HEROES[draft.hero].name);
     const scene=`<section class="reveal-stage draft-reveal ${previous?'pack-arriving':''}" ${packPalette(pack)}>
       ${heading(cardTitle)}
       <div class="pull-row">${cards}</div>
@@ -1088,8 +1092,7 @@
   // ---------- Pre-battle loadout: party on the left, the arena in the middle, enemies on the right ----------
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const PREP_TABS=[['heroes','cards','Heroes','Swap a hero in from your collection.'],['gear','blade','Gear','Equip one item on the selected hero.'],
-    ['upgrades','spell','Upgrades','Spend upgrade points or study for XP.'],['tactics','compass','Tactics','Choose who the selected hero targets.'],
-    ['relic','idol','Relic','One relic buffs the whole party.']];
+    ['upgrades','spell','Upgrades','Upgrade a hero in your party.'],['tactics','compass','Tactics','Choose who the selected hero targets.']];
   function treeIcon(hero,node) {
     return node.group==='capstone'?'crown':node.id[0]==='a'?A.ROLES[hero.role].mark:
       node.hook||node.trigger||node.pedit||node.pfreq||node.pn?'lantern':'mail';
@@ -1135,14 +1138,15 @@
   }
   function prepRelicSlot() {
     const relic=A.RELICS[p.relic];
-    return `<button type="button" class="prep-relic ${relic?'filled':''}" data-act="prepFocus" data-tab="relic" data-id="${state.selected}"
-      ${tipAttrs(relic?relic.name:'No relic',relic?relic.text:'Equip a relic to buff the whole party.')}>${icon(relic?relic.icon:'idol')}<span><small>Relic</small><b>${relic?html(relic.name):'None'}</b></span></button>`;
+    return `<button type="button" class="prep-relic ${relic?'filled':''}" data-act="prepFocus" data-tab="relic"
+      aria-expanded="${state.prepTab==='relic'}" aria-controls="prep-loadout"
+      ${tipAttrs(relic?relic.name:'Relic',relic?relic.text:'Equip a relic to buff the whole party.')}>${icon(relic?relic.icon:'idol')}<span><small>Relic</small><b>${relic?html(relic.name):'None'}</b></span></button>`;
   }
   function prepTile(act,id,art,cls,tip,attrs='') {
     return `<button type="button" class="prep-tile ${cls}" data-act="${act}" data-id="${id}" ${tip} ${attrs}>${art}</button>`;
   }
   function prepStrip(tab,id) {
-    const hero=A.HEROES[id],g=A.heroProgress(p,id),r=p.run;
+    const hero=A.HEROES[id],r=p.run;
     if(tab==='heroes') {
       const adding=A.canAddHero(p);
       const bench=A.bench(p)
@@ -1167,17 +1171,14 @@
           'gear-tile'+(item===mine?' current':'')+(blocked?' blocked':''),tipAttrs(def.name,def.slot+' · '+gearText(def)+' · '+state,acquired('gear',item)),rarity(def.rarity));
       }).join('');
     }
-    if(tab==='upgrades') {
-      const nodes=A.TREES[id]||[];
-      const learned=nodes.filter(n=>g.talents.includes(n.id)).length;
-      const open=nodes.filter(n=>!A.perkBlock(id,n,g.talents,g.level,g.points));
-      const xp=g.next?g.xp+'/'+g.next+' XP':'Max level';
-      const tiles=open.map(n=>prepTile('prepLearn',n.id,icon(treeIcon(hero,n)),'node-tile',tipAttrs(n.name,n.text+(n.group?' Choose one of two.':'')+' · Learn for 1 point'))).join('');
-      return `<div class="prep-upgrade-info"><b>${plural(g.points,'point')}</b><small>Lv ${g.level} · ${xp}</small><small>${learned}/${nodes.length} learned</small></div>
-        ${tiles||`<p class="prep-empty">${g.points?'Nothing to learn at this level yet.':'No points to spend. Heroes earn XP from cleared rooms.'}</p>`}
-        <div class="prep-upgrade-actions">${button('prepStudy','Study +'+A.STUDY.xp+' XP '+icon('shard','icon inline-icon')+A.STUDY.cost,'small prep-text-button',`${p.shards<A.STUDY.cost||!g.next?'disabled':''}`)}
-        ${button('skillHero','Full tree','small prep-text-button',`data-id="${id}"`)}</div>`;
-    }
+    if(tab==='upgrades') return r.party.map(member=>{
+      const unit=A.HEROES[member.id],g=A.heroProgress(p,member.id);
+      const open=state.prepUpgradeOpen&&state.selected===member.id;
+      const portrait=sprite(member.id)+`<em>Lv ${g.level}</em>`+(g.points?`<small class="prep-upgrade-pip">${g.points}</small>`:'');
+      return prepTile('prepUpgradeHero',member.id,portrait,'hero-tile party-upgrade-tile'+(open?' current':''),
+        tipAttrs(unit.name,unit.role+' · '+plural(g.points,'upgrade point')),
+        `${rarity(unit.rarity)} aria-expanded="${!!open}" aria-controls="prep-hero-upgrades"`);
+    }).join('');
     if(tab==='tactics') {
       const plan=p.plans[id]||'hold';
       return Object.entries(A.PLANS).map(([key,pl])=>`<button type="button" class="prep-plan ${plan===key?'current':''}" data-act="prepPlan" data-id="${key}" aria-pressed="${plan===key}">
@@ -1190,6 +1191,27 @@
       return prepTile('prepRelic',rid,icon(rel.icon),'relic-tile'+(on?' current':''),tipAttrs(rel.name,rel.text+(on?' · Equipped · click to remove':' · Click to equip')));
     }).join('');
   }
+  function prepUpgradeDetails(id) {
+    if(!state.prepUpgradeOpen||state.prepTab!=='upgrades'||!p.party.includes(id)) {
+      return '<div id="prep-hero-upgrades" hidden></div>';
+    }
+    const hero=A.HEROES[id],g=A.heroProgress(p,id),nodes=A.TREES[id];
+    const learned=g.talents.length;
+    const open=nodes.filter(n=>!A.perkBlock(id,n,g.talents,g.level,g.points));
+    const tiles=open.map(n=>prepTile('prepLearn',n.id,icon(treeIcon(hero,n)),'node-tile',
+      tipAttrs(n.name,n.text+(n.group?' Choose one of two.':'')+' · Learn for 1 point'))).join('');
+    const xp=g.next?g.xp+'/'+g.next+' XP':'Max level';
+    return `<section class="prep-upgrade-popover" id="prep-hero-upgrades" aria-label="Upgrades for ${attr(hero.name)}">
+      <div class="prep-upgrade-info"><b>${html(hero.name)}</b><small>${plural(g.points,'point')} · ${xp}</small><small>${learned}/${nodes.length} learned</small></div>
+      <div class="prep-upgrade-nodes">${tiles||'<p class="prep-empty">No upgrades available yet.</p>'}</div>
+      <div class="prep-upgrade-actions">${button('prepStudy','Study +'+A.STUDY.xp+' XP '+icon('shard','icon inline-icon')+A.STUDY.cost,'small prep-text-button',`${p.shards<A.STUDY.cost||!g.next?'disabled':''}`)}
+        ${button('skillHero','Full tree','small prep-text-button',`data-id="${id}"`)}</div>
+    </section>`;
+  }
+  function prepPanel() {
+    return '<div class="prep-strip '+state.prepTab+'">'+prepStrip(state.prepTab,state.selected)+'</div>'+
+      prepUpgradeDetails(state.selected);
+  }
   function prepTabs() {
     const points=p.party.reduce((n,id)=>n+A.heroProgress(p,id).points,0);
     return PREP_TABS.map(([key,glyph,label,desc])=>`<button type="button" class="prep-tab ${key===state.prepTab?'current':''}" data-act="prepTab" data-id="${key}"
@@ -1200,16 +1222,15 @@
     // Draft reinforcements can add enemies from another family to the deployment preview.
     if(!A.media.enemyArtReady(A.encounter(r).map(unit=>unit.id))){show('prepare');return;}
     if(!r.party.some(member=>member.id===state.selected)) state.selected=r.party[0].id;
-    if(!PREP_TABS.some(([t])=>t===state.prepTab)) state.prepTab='heroes';
+    if(state.prepTab!=='relic'&&!PREP_TABS.some(([t])=>t===state.prepTab)) state.prepTab='upgrades';
     const keepScroll=root.querySelector('.prep-strip')?.scrollLeft||0;
-    const units=A.preview(r),tab=state.prepTab,zone=A.deploymentZone('party');
+    const units=A.preview(r),zone=A.deploymentZone('party');
     const zoneStyle=`left:${zone.left/A.W*100}%;top:${zone.top/A.H*100}%;width:${(zone.right-zone.left+1)/A.W*100}%;height:${(zone.bottom-zone.top+1)/A.H*100}%`;
     set(`${top(board.name+' · '+A.ROOMS[room.type].name,null)}
       <div class="prep-board">
         <aside class="prep-side party" aria-label="Your party">
           <header class="prep-side-head"><h2>Your Party</h2></header>
           <div class="prep-cards">${r.party.map(prepPartyCard).join('')}</div>
-          ${prepRelicSlot()}
         </aside>
         <section class="prep-stage" aria-label="${attr(board.name)} arena">
           <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena. Drag heroes or use arrow keys to move the selected hero."
@@ -1222,8 +1243,11 @@
           <div class="prep-cards">${prepEnemyCards(units)}</div>
         </aside>
         <footer class="prep-tray">
-          <nav class="prep-tabs" role="tablist" aria-label="Loadout">${prepTabs()}</nav>
-          <div class="prep-panel"><div class="prep-strip ${tab}">${prepStrip(tab,state.selected)}</div></div>
+          ${prepRelicSlot()}
+          <div class="prep-tray-center">
+            <nav class="prep-tabs" role="tablist" aria-label="Loadout">${prepTabs()}</nav>
+            <div class="prep-panel" id="prep-loadout">${prepPanel()}</div>
+          </div>
           ${button('fight','Battle','primary prep-battle')}
         </footer>
       </div>`,'dungeon-page battle-page prep-page');
@@ -1260,10 +1284,10 @@
     const panel=root.querySelector('.prep-panel'),cards=root.querySelector('.prep-side.party .prep-cards');
     if(!panel||!p.run) return;
     cards.innerHTML=p.run.party.map(prepPartyCard).join('');
-    root.querySelector('.prep-side.party .prep-relic').outerHTML=prepRelicSlot();
+    root.querySelector('.prep-tray .prep-relic').outerHTML=prepRelicSlot();
     root.querySelector('.prep-tabs').innerHTML=prepTabs();
     const keep=panel.querySelector('.prep-strip').scrollLeft;
-    panel.innerHTML='<div class="prep-strip '+state.prepTab+'">'+prepStrip(state.prepTab,state.selected)+'</div>';
+    panel.innerHTML=prepPanel();
     panel.querySelector('.prep-strip').scrollLeft=keep;
   }
   function loadoutSource(el) {
@@ -1582,7 +1606,7 @@
     show(p.reveal?'opening':'difficulty');
   }
   function resetPartySelection() {
-    state.slot=0;state.addSlot=false;state.partyPick=null;
+    state.slot=0;state.addSlot=false;state.partyPick=null;state.prepTab='upgrades';state.prepUpgradeOpen=false;
     state.skillHero=state.selected=p.party[0];
     state.gearHero=p.run?p.party[0]:A.selectedStarter(p);
   }
@@ -1593,8 +1617,7 @@
     show('map');
   }
   function confirmStarter() {
-    const id=A.selectedStarter(p);
-    const accepted=A.equipped(p,id)?A.startEquippedStarter(p):A.pickDraft(p,id);
+    const accepted=A.pickDraft(p,A.selectedStarter(p));
     if(accepted) afterStarterChoice();
     else cue('deny');
   }
@@ -1606,7 +1629,10 @@
   }
   const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
   const commands={
-    quickDraft:()=>{if(p.draft?.hero&&revealDraft(A.STARTER_PACKS.starterGear)){cue('packOpen');show('starterDraft');}},
+    quickDraft:()=>{
+      const pack=A.draftPack(p.draft);
+      if(pack&&revealDraft(pack)){cue('packOpen');show('starterDraft');}
+    },
     chooseDraft:el=>{
       if(!A.pickDraft(p,el.dataset.id)){cue('deny');return;}
       afterStarterChoice();
@@ -1693,6 +1719,8 @@
     },
     equipHero:el=>{state.gearHero=el.dataset.id;state.gearSlot='All';show('gear');},
     skillHero:el=>{
+      if(state.screen==='prepare'&&!p.party.includes(el.dataset.id)) return;
+      state.skillReturn=state.screen==='prepare'?'prepare':null;
       state.skillHero=el.dataset.id;
       const slot=p.party.indexOf(state.skillHero);
       if(slot>=0) state.slot=slot;
@@ -1728,6 +1756,7 @@
     room:el=>{
       if(A.enter(p,el.dataset.id)) {
         const type=p.run.selected.type;
+        state.prepUpgradeOpen=false;
         cue(type==='camp'?'camp':type==='event'?'mystery':'door');save();runScreen();
       }
     },
@@ -1736,9 +1765,32 @@
       state.previewDraw?.();
       document.getElementById('arena').focus();
     },
-    prepTab:el=>{state.prepTab=el.dataset.id;cue('click');refreshPrep();},
+    prepTab:el=>{
+      const restore=el.matches(':focus-visible');
+      state.prepTab=el.dataset.id;state.prepUpgradeOpen=false;cue('click');refreshPrep();
+      if(restore) root.querySelector('.prep-tab.current')?.focus({preventScroll:true});
+    },
     prepSelect:el=>{state.selected=el.dataset.id;cue('click');state.previewDraw?.();},
-    prepFocus:el=>{state.selected=el.dataset.id;state.prepTab=el.dataset.tab;cue('click');state.previewDraw?.();},
+    prepUpgradeHero:el=>{
+      const id=el.dataset.id,restore=el.matches(':focus-visible');
+      if(!p.party.includes(id)) return;
+      state.prepUpgradeOpen=state.selected!==id||!state.prepUpgradeOpen;
+      state.selected=id;
+      state.previewDraw?.();
+      if(restore) root.querySelector('[data-act="prepUpgradeHero"][data-id="'+id+'"]')?.focus({preventScroll:true});
+    },
+    prepFocus:el=>{
+      state.prepUpgradeOpen=false;
+      if(el.dataset.tab==='relic') {
+        const restore=el.matches(':focus-visible');
+        state.prepTab=state.prepTab==='relic'?'upgrades':'relic';
+        refreshPrep();
+        if(restore) root.querySelector('.prep-tray .prep-relic')?.focus({preventScroll:true});
+      } else {
+        state.selected=el.dataset.id;state.prepTab=el.dataset.tab;state.previewDraw?.();
+      }
+      cue('click');
+    },
     benchSwap:el=>{
       const slot=A.canAddHero(p)?p.party.length:p.party.indexOf(state.selected);
       if(slot>=0&&A.assignParty(p,slot,el.dataset.id)){cue('buff');state.selected=el.dataset.id;save();prepare();flash(A.HEROES[el.dataset.id].name+' joins the party');}
@@ -1750,14 +1802,14 @@
       else cue('deny');
     },
     prepLearn:el=>{
-      if(A.learn(p,state.selected,el.dataset.id)){
+      if(p.party.includes(state.selected)&&A.learn(p,state.selected,el.dataset.id)){
         const box=B.UI.rectInStage(el);
         cue('treeLearn');save();prepare();
         B.UI.burst(box.x+box.w/2,box.y+box.h/2,['#ffe49a','#e88b3c','#fff6d8','#b9d45a'],20,{spread:100,size:3,speed:3});
       } else cue('treeLocked');
     },
     prepStudy:()=>{
-      if(A.study(p,state.selected)){cue('shards');save();prepare();flash('Studied +'+A.STUDY.xp+' XP');}
+      if(p.party.includes(state.selected)&&A.study(p,state.selected)){cue('shards');save();prepare();flash('Studied +'+A.STUDY.xp+' XP');}
       else cue('deny');
     },
     prepPlan:el=>{if(A.setPlan(p,state.selected,el.dataset.id)){cue('click');save();refreshPrep();}else cue('deny');},
