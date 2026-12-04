@@ -830,72 +830,74 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 }
 .dungeon-page .arena-caption h1{white-space:nowrap}
 #game .choice-list .choice{align-content:start;justify-content:flex-start}
-/* Camp progression */
+/* Camp progression board */
+#game.camp-tree-page{
+  --menu-ink:#171819;--menu-edge:#45433a;--camp-paper:#e0cf9b;
+  background:var(--menu-ink)
+}
 #game.camp-tree-page .top{background:var(--menu-ink);box-shadow:none;border-bottom:1px solid var(--menu-edge)}
+#game.camp-tree-page .top strong{color:var(--camp-paper)}
 #game.camp-tree-page .top .currencies{margin-left:auto}
 .camp-tree{
-  max-width:1120px;margin:14px auto 0;padding:clamp(16px,3vw,34px);
-  background:
-    radial-gradient(100% 110% at 45% 0%,#6bc9ad35,transparent 76%),
-    linear-gradient(140deg,#080b1414,#080b14ab),
-    var(--menu-ink) url('assets/ui/management-texture.webp') center/cover;
-  border:1px solid var(--menu-edge);border-radius:12px;box-shadow:0 12px 30px #0006
+  max-width:1100px;margin:clamp(12px,4vh,38px) auto 0;
+  background:#1d1e1e;border:1px solid #3d3d35;border-top-color:#5a513b;
+  box-shadow:0 10px 30px #0005
 }
-.camp-tree-heading,.camp-tree-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.camp-tree h1{font:400 clamp(32px,4vw,50px)/1 'Vault Small','Segoe UI',sans-serif;color:var(--t-parchment);margin:0 0 7px}
-.camp-tree p{margin:0;color:var(--t-muted);font-size:13px;line-height:1.4}
-.camp-points{
-  flex:none;display:flex;gap:8px;align-items:center;padding:9px 13px;border-radius:8px;
-  font:400 clamp(17px,2vw,23px)/1 'Vault Small',sans-serif;color:var(--accent);background:var(--menu-surface);box-shadow:var(--t-edge)
+.camp-board-scroll{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#68644e #191a19}
+.camp-board-scroll:focus-visible{outline:1px solid var(--camp-paper);outline-offset:-3px}
+.camp-board{min-width:610px;container-type:inline-size}
+.camp-lanes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));text-align:center;padding:12px 0 6px}
+.camp-lanes h2{
+  font:600 clamp(15px,2.08cqw,22px)/1.1 Georgia,serif;color:var(--camp-paper);
+  margin:0;text-shadow:0 2px #070807
 }
-.camp-points img,.camp-branch h2 img{width:22px;height:22px}
-.camp-branches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(13px,2.4vw,30px);margin:22px 0}
-.camp-branch:nth-child(1){--branch:#9fdfb7}
-.camp-branch:nth-child(2){--branch:#b5b7ff}
-.camp-branch:nth-child(3){--branch:#efd194}
-.camp-branch h2{
-  margin:0 0 11px;padding:0 0 8px;display:flex;align-items:center;gap:8px;
-  font:400 clamp(20px,2.5vw,29px)/1 'Vault Small',sans-serif;color:var(--branch);
-  border-bottom:1px solid color-mix(in srgb,var(--branch) 34%,transparent)
+.camp-grid{position:relative;aspect-ratio:700 / 310;background:linear-gradient(#1e1f1e,#1a1b1a)}
+.camp-links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.camp-links path{
+  fill:none;stroke:#383932;stroke-width:2;stroke-linejoin:miter;vector-effect:non-scaling-stroke
 }
-.camp-path{display:grid;gap:5px;position:relative;padding-left:11px}
-.camp-path+.camp-path{margin-top:10px}
-.camp-path::before,.camp-node::before{
-  position:absolute;content:'';width:1px;background:color-mix(in srgb,var(--branch) 37%,transparent);pointer-events:none
-}
-.camp-path::before{left:1px;top:0;bottom:24px}
-.camp-node::before{left:-10px;width:9px;height:1px;top:50%}
+.camp-links .linked{stroke:color-mix(in srgb,var(--camp-hue) 42%,#383932)}
+.camp-links .lit{stroke:color-mix(in srgb,var(--camp-hue) 70%,#383932)}
+.camp-expedition{--camp-hue:#bb84e5;--camp-dark:#311440}
+.camp-battle{--camp-hue:#efb369;--camp-dark:#482911}
+.camp-skill{--camp-hue:#75d9ae;--camp-dark:#123d33}
+.camp-survival{--camp-hue:#7fc7ec;--camp-dark:#142e45}
+.camp-weapon{--camp-hue:#ec887e;--camp-dark:#461c1a}
 #game.camp-tree-page .camp-node{
-  position:relative;display:flex;align-items:center;gap:9px;min-height:49px;
-  padding:6px 10px;text-align:left;background:color-mix(in srgb,var(--branch) 9%,var(--menu-ink));
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--branch) 22%,transparent);color:var(--t-text)
+  position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;
+  width:clamp(35px,4.85cqw,53px);aspect-ratio:1;min-height:0;min-width:0;padding:0;display:grid;place-items:center;
+  color:#f2eee0;border:1px solid color-mix(in srgb,var(--camp-hue) 49%,#181916);border-radius:0;
+  background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--camp-hue) 20%,var(--camp-dark)),var(--camp-dark) 76%);
+  box-shadow:inset 0 0 0 2px #0003,0 1px 2px #000a;cursor:pointer
 }
-#game.camp-tree-page .camp-node.dependent{margin-left:10px}
-.camp-node.dependent::before{left:-20px;width:19px}
-#game.camp-tree-page .camp-node:is(.available,:not([aria-disabled=true]):hover){
-  background:color-mix(in srgb,var(--branch) 18%,var(--menu-ink));
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--branch) 57%,transparent)
+#game.camp-tree-page .camp-node.locked{
+  border-color:color-mix(in srgb,var(--camp-hue) 28%,#181916);color:#bcb9ac;cursor:help
 }
-#game.camp-tree-page .camp-node:is(.learned,.active){
-  background:color-mix(in srgb,var(--branch) 15%,var(--menu-ink));color:var(--branch)
+#game.camp-tree-page .camp-node.learned{border-color:var(--camp-hue);cursor:help}
+#game.camp-tree-page .camp-node.learned[data-act=focusCamp],#game.camp-tree-page .camp-node.active{cursor:pointer}
+#game.camp-tree-page .camp-node.active{border-color:#f3dfab;box-shadow:0 0 0 1px var(--camp-hue),0 0 14px color-mix(in srgb,var(--camp-hue) 44%,transparent)}
+#game.camp-tree-page .camp-node:hover,#game.camp-tree-page .camp-node:focus-visible{outline:1px solid #e9d7a0;outline-offset:2px;z-index:1}
+.camp-node img{width:75%;height:75%;margin:0;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 2px 1px #000a)}
+.camp-node.locked img{opacity:.57}
+.camp-node span{
+  position:absolute;bottom:1px;right:2px;color:inherit;
+  font:600 clamp(9px,1.05cqw,12px)/1 'Segoe UI',sans-serif;text-shadow:0 1px #070807,1px 0 #070807,-1px 0 #070807
 }
-#game.camp-tree-page .camp-node.active{box-shadow:inset 0 0 0 2px var(--branch)}
-.camp-node img{flex:none;width:25px;height:25px;margin:0}
-.camp-node.locked img{opacity:.55}
-.camp-node span{display:grid;gap:2px;min-width:0}
-.camp-node b{font:400 clamp(17px,1.8vw,22px)/1.02 'Vault Small',sans-serif}
-.camp-node small{font:11px/1.2 system-ui,sans-serif;color:var(--t-muted)}
-.camp-node.available small,.camp-node.active small{color:var(--branch)}
-.camp-tree-footer{border-top:1px solid var(--menu-edge);padding-top:12px}
+.camp-node.available::after,.camp-node.active::after{
+  content:'';position:absolute;top:-2px;right:-2px;width:6px;height:6px;rotate:45deg;
+  background:#86e68a;box-shadow:0 0 0 1px #203c20,0 0 4px #66e95d80
+}
+.camp-node.active::after{background:#f2d98f;box-shadow:0 0 0 1px #33271c,0 0 5px #f2d98fa0}
+.camp-tree-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid #3d3d35}
+.camp-tree-footer p{margin:0;font-size:12px;color:var(--t-muted)}
+.camp-points{display:inline-flex;align-items:center;gap:7px;font:400 18px/1 'Vault Small',sans-serif;color:var(--camp-paper)}
+.camp-points img{width:18px;height:18px}
 .shop-camp-tree{width:100%;margin-top:12px}
 #game .manage-booster .pack-stashed{color:var(--t-muted);font-size:15px}
 .pack-role-odds{overflow-x:auto}
 @media(max-width:670px){
-  .camp-branches{grid-template-columns:minmax(0,1fr)}
-  .camp-tree-heading{align-items:flex-start}
-  .camp-points{padding:7px;gap:4px}
-  .camp-points img{width:17px;height:17px}
   #game.camp-tree-page .top{flex-wrap:wrap}
+  #game.camp-tree-page .top strong{flex:initial}
 }
 
 /* ===== Pre-battle loadout: your party | the arena | enemies, with the loadout tray underneath ===== */

@@ -1,14 +1,9 @@
 (function (A) {
-  A.CAMP_BRANCHES = [
-    ['Training','shield',[['drills','hardening','veterans','attunement','company']]],
-    ['Recruitment','cards',[['focusTank','focusFighter'],['arcana','focusMage','focusSupport'],['wilds','focusRanger']]],
-    ['Equipment','hammer',[['weapons','armor','charms']]],
-  ];
   A.CAMP_NODES = {
     drills:{name:'Camp Drills',icon:'heart',cost:1,text:'+8% base HP for every hero.',stats:{hpRate:.08}},
-    hardening:{name:'Hold Fast',icon:'shield',cost:1,needs:['drills'],text:'Tanks gain +12% base HP and +2 Guard.',roles:['Tank'],stats:{hpRate:.12,guard:2}},
-    veterans:{name:'Weapons Practice',icon:'blade',cost:1,needs:['drills'],text:'Fighters and Rangers gain +10% base attack.',roles:['Fighter','Ranger'],stats:{powerRate:.1}},
-    attunement:{name:'Attunement',icon:'spell',cost:1,needs:['drills'],text:'Mages gain +6 skill power. Supports gain +8 healing.',roleStats:{Mage:{skill:6},Support:{heal:8}}},
+    hardening:{name:'Hold Fast',icon:'barrier',cost:1,needs:['drills'],text:'Tanks gain +12% base HP and +2 Guard.',roles:['Tank'],stats:{hpRate:.12,guard:2}},
+    veterans:{name:'Weapons Practice',icon:'hammer',cost:1,needs:['drills'],text:'Fighters and Rangers gain +10% base attack.',roles:['Fighter','Ranger'],stats:{powerRate:.1}},
+    attunement:{name:'Attunement',icon:'shard',cost:1,needs:['drills'],text:'Mages gain +6 skill power. Supports gain +8 healing.',roleStats:{Mage:{skill:6},Support:{heal:8}}},
     company:{name:'Seasoned Company',icon:'crown',cost:2,needs:['hardening','veterans','attunement'],text:'Every hero gains +5% base attack and starts combat with +12 Shield.',stats:{powerRate:.05,opening:12}},
     arcana:{name:'Arcana Packs',icon:'spell',cost:1,pack:'arcana',text:'Unlock recruit packs with Mages and Supports.'},
     wilds:{name:'Wilds Packs',icon:'bow',cost:1,pack:'wilds',text:'Unlock recruit packs with Rangers, Supports and Fighters.'},

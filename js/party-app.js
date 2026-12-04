@@ -304,45 +304,69 @@
       </div>
       <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('packs','Packs','pack',countPacks())}${item('party','Party','cards')}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
   }
+  const campLanes=[
+    {name:'Expedition',hue:'expedition',nodes:{wilds:[70,43],focusRanger:[70,115]}},
+    {name:'Battle',hue:'battle',nodes:{drills:[210,43],focusFighter:[245,115],veterans:[181,189],company:[210,274]}},
+    {name:'Skill',hue:'skill',nodes:{arcana:[350,43],focusMage:[321,115],focusSupport:[379,115],attunement:[350,189]}},
+    {name:'Survival',hue:'survival',nodes:{focusTank:[490,43],hardening:[490,189]}},
+    {name:'Equipment',hue:'weapon',nodes:{weapons:[630,43],armor:[630,115],charms:[630,189]}},
+  ];
+  const campSpots=Object.assign({},...campLanes.map(lane=>lane.nodes));
+  const campLineBends={wilds:77,arcana:77,drills:150};
   function campTree() {
     const points=A.campPoints(p);
-    const nodeCard=(id)=>{
+    const nodeCard=(id,hue,[x,y])=>{
       const node=A.CAMP_NODES[id],why=A.campBlock(p,id),learned=why==='learned',focus=node.focus;
       const active=learned && !!focus && p.campFocus===focus;
       const canSwitch=learned && !!focus && !p.run;
       const price=plural(node.cost,'point');
       const unmet=node.needs?.filter(need=>!p.camp.includes(need)).map(need=>A.CAMP_NODES[need].name);
       const detail=why==='requires'?'Requires '+unmet.join(', '):
-        learned?active?'Active focus':focus?'Set focus':node.pack?'Unlocked':'Learned':
+        learned?active?'Active focus':canSwitch?'Set focus':focus?'Switch focus between expeditions':node.pack?'Unlocked':'Learned':
         why==='points'?price+' needed':why==='expedition'?'Between expeditions':price;
       const description=node.text||'Doubles the draw weight of '+focus+' recruits within their rarity.';
-      const attrs=tipAttrs(node.name,description+' '+detail)+
-        ' data-id="'+id+'"'+(learned&&focus?' aria-pressed="'+active+'"':'')+
+      const tone=active?'active':learned?'learned':why?'locked':'available';
+      const attrs=tipAttrs(node.name,description)+' data-foot="'+attr(detail)+'" data-tone="'+tone+'" data-id="'+id+'"'+
+        ' style="--x:'+x/7+'%;--y:'+y/3.1+'%"'+(learned&&focus?' aria-pressed="'+active+'"':'')+
         (why&&!canSwitch?' aria-disabled="true"':'');
-      return button(canSwitch?'focusCamp':'learnCamp',icon(node.icon)+'<span><b>'+html(node.name)+'</b><small>'+html(detail)+'</small></span>',
-        'camp-node '+(active?'active':learned?'learned':why?'locked':'available')+(node.needs?' dependent':''),attrs);
+      const art=node.pack?'<img src="'+A.packURL(node.pack)+'" alt="">':icon(node.icon);
+      return button(canSwitch?'focusCamp':'learnCamp',art+'<span aria-hidden="true">'+Number(learned)+'/1</span>',
+        'camp-node camp-'+hue+' '+tone,attrs);
     };
-    const branches=A.CAMP_BRANCHES.map(([name,mark,paths])=>
-      '<section class="camp-branch"><h2>'+icon(mark)+name+'</h2>'+
-        paths.map(path=>'<div class="camp-path">'+path.map(nodeCard).join('')+'</div>').join('')+'</section>').join('');
-    set(`${top('')}<div class="camp-tree">
-      <header class="camp-tree-heading">
-        <div><h1>Camp Tree</h1><p>${p.run?'Spend Camp Points between expeditions.':'Earn a point every two rooms cleared and a bonus point for each boss win.'}</p></div>
-        <strong class="camp-points">${icon('crown')}${plural(points,'Camp Point')}</strong>
-      </header>
-      <div class="camp-branches">${branches}</div>
+    const links=campLanes.flatMap(({hue,nodes})=>Object.entries(nodes).flatMap(([id,[x,y]])=>
+      (A.CAMP_NODES[id].needs||[]).map(need=>{
+        const [fromX,fromY]=campSpots[need],bend=id==='company'?236:campLineBends[need];
+        const tone=p.camp.includes(id)?'lit':p.camp.includes(need)?'linked':'locked';
+        return '<path class="camp-'+hue+' '+tone+'" data-from="'+need+'" data-to="'+id+'" d="M'+fromX+' '+fromY+'V'+bend+'H'+x+'V'+y+'"/>';
+      }))).join('');
+    const headings=campLanes.map(({name})=>'<h2>'+name+'</h2>').join('');
+    const nodes=campLanes.flatMap(({hue,nodes})=>Object.entries(nodes).map(([id,spot])=>nodeCard(id,hue,spot))).join('');
+    const pointHelp='Earn a point every two rooms cleared and a bonus point for each boss win.';
+    set(`${top('Camp Tree')}<section class="camp-tree" aria-label="Camp progression">
+      <div class="camp-board-scroll" tabindex="0" role="region" aria-label="Camp upgrade tree">
+        <div class="camp-board">
+          <div class="camp-lanes">${headings}</div>
+          <div class="camp-grid">
+            <svg class="camp-links" viewBox="0 0 700 310" preserveAspectRatio="none" aria-hidden="true">${links}</svg>
+            ${nodes}
+          </div>
+        </div>
+      </div>
       <footer class="camp-tree-footer">
-        <p>${p.campFocus?'Active recruit focus · '+html(p.campFocus):'One recruit focus can be active at a time.'}</p>
+        <span class="camp-points" tabindex="0" ${tipAttrs(plural(points,'Camp Point'),pointHelp)}>${icon('crown')}${plural(points,'Camp Point')}</span>
+        ${p.run?'<p>Spend points between expeditions.</p>':''}
         ${button('go','Pack Shop','small','data-to="packs"')}
       </footer>
-    </div>`,'management-page camp-tree-page');
+    </section>`,'management-page camp-tree-page');
   }
   function updateCampNode(el,focus=false) {
     const id=el.dataset.id,node=A.CAMP_NODES[id];
     const changed=focus?A.setCampFocus(p,p.campFocus===node.focus?null:node.focus):A.learnCamp(p,id);
     if(!changed) return;
     const restore=el.matches(':focus-visible');
+    const scroll=root.querySelector('.camp-board-scroll').scrollLeft;
     cue('treeLearn');save();campTree();
+    root.querySelector('.camp-board-scroll').scrollLeft=scroll;
     if(restore) root.querySelector('.camp-node[data-id="'+id+'"]')?.focus({preventScroll:true});
   }
   function difficulty() {
