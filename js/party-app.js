@@ -362,16 +362,23 @@
     if(restore) root.querySelector('.camp-node[data-id="'+id+'"]')?.focus({preventScroll:true});
   }
   function difficulty() {
-    set(`${top('Expedition')}${heading('Choose difficulty','Eight rooms. Rewards from cleared rooms are kept.')}
-    <div class="difficulty-grid">${A.DIFFICULTY.map((d,i)=>{
+    const opponents=['guardian','knight','stag'];
+    const options=A.DIFFICULTY.map((d,i)=>{
       const locked=!A.unlocked(p,i);
-      return `<article class="panel difficulty ${locked?'locked':''}" data-depth="${i}">
-        <div class="difficulty-emblem">${sprite(['guardian','knight','stag'][i],true)}</div>
-        <h2>${d.name}</h2>
-        <p>${i?'Enemies +'+Math.round((d.mult-1)*100)+'%.':'Base enemy strength.'}${locked?' Beat '+A.DIFFICULTY[i-1].name+' or reach level '+d.level+'.':''}</p>
-        ${badge(icon('gold','icon inline-icon')+d.reward+'× rewards')}${button('start',locked?'Locked':'Enter','primary',`data-i="${i}" ${locked?'disabled':''}`)}
-      </article>`;
-    }).join('')}</div>`,'camp-page');
+      const strength=i?'Enemies +'+Math.round((d.mult-1)*100)+'%':'Base enemy strength';
+      const requirement=locked?`<span class="difficulty-locked"><i class="difficulty-lock" aria-hidden="true"></i>
+        <span><span class="sr-only">Locked. </span>Beat ${A.DIFFICULTY[i-1].name} or reach Lv ${d.level}</span></span>`:'';
+      return `<button type="button" class="difficulty${locked?' locked':''}" data-act="start" data-depth="${i}" data-i="${i}"
+        aria-labelledby="difficulty-name-${i}" aria-describedby="difficulty-info-${i}" ${locked?'disabled':''}>
+        <span class="difficulty-emblem">${sprite(opponents[i],true)}</span>
+        <span class="difficulty-name" id="difficulty-name-${i}">${d.name}</span>
+        <span class="difficulty-info" id="difficulty-info-${i}">
+          <span>${strength}</span>
+          <span class="difficulty-reward">${icon('gold','icon inline-icon')} ${d.reward}× rewards</span>${requirement}
+        </span></button>`;
+    }).join('');
+    set(`${top('Expedition')}${heading('Choose difficulty','Eight rooms. Rewards from cleared rooms are kept.')}
+      <div class="difficulty-grid">${options}</div>`,'camp-page');
   }
   const wallet=()=>currency('Gold',p.gold,'gold')+currency('Shards',p.shards,'shards');
   function packShop() {

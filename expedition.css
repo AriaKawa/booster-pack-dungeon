@@ -118,29 +118,82 @@
   border-color:#e5c983;background:#564324;color:#ffe5b0;font-size:16px;
 }
 
-.camp-page {background:#19140c}
-.camp-page::before {background:linear-gradient(#1c150cde,#1b150d 85%),url('assets/open-trail/clearing.webp') center/cover}
-.camp-page .difficulty-grid {gap:13px;padding:0 20px}
-.camp-page .difficulty {
-  --depth:#ad9b8a;
-  min-height:370px;align-content:start;gap:9px;padding:21px 17px;
-  border-top:2px solid var(--depth);
-  background:radial-gradient(ellipse at 50% 24%,color-mix(in srgb,var(--depth) 19%,transparent),transparent 59%),#241e14;
+/* Expedition difficulty selection */
+#game.camp-page{
+  --focus:#d9e9d9;
+  color:#f1f3ee;background:#141917
 }
-.camp-page .difficulty[data-depth="1"] {--depth:#c9bb9c}
-.camp-page .difficulty[data-depth="2"] {--depth:#d29983}
-.difficulty-emblem {
-  display:grid;place-items:center;width:142px;height:142px;margin-bottom:5px;
-  border:1px solid var(--depth);border-radius:50%;
-  background:radial-gradient(#403628,#231c12 70%);
-  box-shadow:0 0 0 6px #2d2418,0 0 0 7px #6a5e4d7d;
+#game.camp-page::before{
+  inset:-12% 0 0;background:
+    linear-gradient(180deg,#111614e8 0%,#141916a3 36%,#14181659 62%,#101412e0 100%),
+    url('assets/ui/management-chapel.webp') center bottom/cover no-repeat
 }
-.camp-page .difficulty .sprite {width:103px;height:105px}
-.camp-page .difficulty h2 {font:400 41px/1 var(--vault-title);color:#eee2bf}
-.camp-page .difficulty p {font-size:14px;min-height:40px}
-.camp-page .difficulty .primary {align-self:end;width:min(100%,200px);margin-top:6px}
-.camp-page .difficulty.locked {border-top-color:color-mix(in srgb,var(--depth) 48%,#282014)}
-.camp-page .difficulty-hint {color:#c1b6a8;font-size:13px}
+#game.camp-page .top{
+  background:#131816e8;box-shadow:0 1px #9fad9f35,0 4px 16px #0a0e0b50;
+  border-radius:0;min-height:52px
+}
+#game.camp-page .top strong{color:#eef2ea}
+#game.camp-page .top .button{
+  background:none;color:#dce8dc;box-shadow:none;text-shadow:none
+}
+#game.camp-page .top .button:hover{background:#a0b4a229;color:#fff}
+#game.camp-page .currencies span{
+  color:#e0e8df;background:none;border-color:transparent
+}
+#game.camp-page .page-heading{margin:clamp(38px,7.5dvh,76px) auto clamp(24px,5.3dvh,55px)}
+#game.camp-page .page-heading h1{color:#f2f5ee;text-shadow:0 3px #0d100e}
+#game.camp-page .page-heading p{color:#d3ddd2}
+.camp-page .difficulty-grid{
+  gap:clamp(12px,2.5vw,42px);max-width:1050px;padding:0 20px 34px
+}
+#game.camp-page .difficulty{
+  --depth:#bce1bf;
+  min-height:0;min-width:0;padding:16px 12px 22px;gap:10px;align-content:start;
+  border:1px solid transparent;border-radius:var(--corner-panel,20px);background:none;
+  color:inherit;font:inherit;text-shadow:0 2px 3px #0a0e0c;
+  transition:background-color .15s,border-color .15s
+}
+#game.camp-page .difficulty[data-depth="1"]{--depth:#d6c4e6}
+#game.camp-page .difficulty[data-depth="2"]{--depth:#eab8bd}
+#game.camp-page .difficulty:enabled:is(:hover,:focus-visible){
+  border-color:color-mix(in srgb,var(--depth) 58%,transparent);background:#141a17b5
+}
+#game.camp-page .difficulty:focus-visible{outline:2px solid var(--depth);outline-offset:3px}
+#game.camp-page .difficulty.locked{cursor:default}
+.difficulty-emblem{
+  display:grid;place-items:center;isolation:isolate;position:relative;
+  width:clamp(110px,15vw,168px);aspect-ratio:56/58
+}
+.difficulty-emblem::before{
+  content:"";position:absolute;z-index:-1;inset:auto 16% 0;height:16%;
+  background:radial-gradient(ellipse,#0b100dc2 10%,transparent 71%)
+}
+#game.camp-page .difficulty .sprite{
+  width:100%;height:auto;image-rendering:pixelated;
+  filter:drop-shadow(0 2px 2px #0d100da1);transition:filter .15s
+}
+#game.camp-page .difficulty.locked .sprite{filter:saturate(.68) brightness(.82)}
+#game.camp-page .difficulty:enabled:is(:hover,:focus-visible) .sprite{
+  filter:brightness(1.17) drop-shadow(0 1px 5px #afcfad5e)
+}
+.difficulty-name{
+  color:var(--depth);font:400 clamp(29px,3.6vw,47px)/1 var(--vault-title)
+}
+.difficulty-info{display:grid;justify-items:center;gap:7px;color:#dce5db;font:14px/1.35 'Segoe UI',sans-serif}
+.difficulty-reward{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:#f4f2e6}
+.difficulty-reward .icon{width:14px;height:14px;margin:0}
+.difficulty-locked{display:inline-flex;align-items:center;gap:6px;margin-top:5px;color:#d3d8d1}
+.difficulty-lock{
+  position:relative;width:10px;height:8px;flex:none;margin-top:3px;
+  border:1px solid currentColor;border-radius:2px
+}
+.difficulty-lock::before{
+  content:"";position:absolute;left:1px;right:1px;top:-5px;height:4px;
+  border:1px solid currentColor;border-bottom:0;border-radius:4px 4px 0 0
+}
+@media(prefers-reduced-motion:reduce){
+  #game.camp-page .difficulty,#game.camp-page .difficulty .sprite{transition:none}
+}
 
 .dungeon-page {
   background:#1b150c linear-gradient(#251d12b8,#1a140be8),url('assets/ui/hall.webp') center/cover;
@@ -210,12 +263,6 @@
 
 @media(max-width:750px) {
   .dungeon-page .battle-layout {grid-template-columns:minmax(0,1fr) 190px;gap:10px;padding:10px 11px 16px}
-  .camp-page .difficulty-grid {gap:9px;padding:0 11px}
-  .camp-page .difficulty {padding:17px 8px;min-height:320px}
-  .difficulty-emblem {width:100px;height:100px}
-  .camp-page .difficulty .sprite {width:77px;height:79px}
-  .camp-page .difficulty h2 {font-size:32px}
-  .camp-page .difficulty .button {font-size:17px;padding-inline:8px}
 }
 @media(max-width:590px) {
   :is(.camp-page,.dungeon-page,.opening) .top {padding:8px;gap:5px;flex-wrap:wrap}
@@ -233,9 +280,18 @@
   .hub .bubble {width:16px;height:16px;line-height:14px;font-size:13px;right:4px;top:3px}
   .hub .hub-stats {font-size:14px;top:1.5%;right:1.5%}
   .hub .hub-stats img {width:9px;height:9px}
-  .camp-page .difficulty-grid {grid-template-columns:1fr;max-width:375px}
-  .camp-page .difficulty {min-height:255px}
-  .camp-page .difficulty p {min-height:0}
+  #game.camp-page::before{top:-28%}
+  #game.camp-page .page-heading{margin:34px auto 23px}
+  #game.camp-page .page-heading h1{font-size:clamp(32px,9vw,44px)}
+  .camp-page .difficulty-grid{grid-template-columns:1fr;max-width:410px;gap:5px;padding:0 14px 18px}
+  #game.camp-page .difficulty{
+    grid-template-columns:80px minmax(0,1fr);grid-template-rows:auto 1fr;justify-items:start;
+    gap:4px 14px;text-align:left;padding:10px 8px;align-items:center
+  }
+  .difficulty-emblem{grid-row:1/3;width:80px}
+  .difficulty-name{align-self:end}
+  .difficulty-info{justify-items:start;align-self:start;gap:4px;font-size:13px}
+  .difficulty-locked{margin-top:1px}
   .dungeon-page .battle-layout {grid-template-columns:minmax(0,1fr)}
 }
 
