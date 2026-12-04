@@ -17,7 +17,7 @@
   const totals=(item)=>Object.keys(item).length;
   const rarity=(n)=>`style="--rarity:${A.RARITIES[n].color}"`;
   const currency=(name,value,cls)=>`<span class="${cls}" title="${name}">${icon(name==='Gold'?'gold':'shard','icon inline-icon')} <b>${value}</b></span>`;
-  const countPacks=()=>Object.values(p.packs).reduce((a,b)=>a+b,0);
+  const permanentPacks=Object.values(A.PACKS).filter(pack=>pack.starter);
   const cue=(name)=>sfx.play(name);
   const save=()=>A.save(p);
   const button=(action,label,extra='',opts='')=>`<button type="button" class="button ${extra}" data-act="${action}" ${opts}>${label}</button>`;
@@ -31,7 +31,7 @@
   };
   function music() {
     if(!sfx.ctx()) return;
-    const tracks={hub:'title',difficulty:'title',campTree:'hub',packs:'hub',party:'hub',opening:'hub',starterDraft:'hub',roster:'hub',gear:'hub',talents:'hub',relics:'hub',
+    const tracks={hub:'title',difficulty:'title',campTree:'hub',packs:'hub',merchant:'hub',party:'hub',opening:'hub',starterDraft:'hub',roster:'hub',gear:'hub',talents:'hub',relics:'hub',
       map:'dungeon',prepare:'dungeon',event:'dungeon',reward:'dungeon',battle:p.run?.selected?.type==='boss'?'boss':'battle',end:p.run?.won?'hub':null};
     B.music.play(p.settings.music && !p.settings.muted ? tracks[state.screen]||null : null);
   }
@@ -84,6 +84,7 @@
   const managementTabs={roster:'collection',gear:'collection',bestiary:'collection',packs:'packs',party:'party',talents:'upgrade',
     relics:'relics'};
   const currentTab=name=>Object.hasOwn(managementTabs,name)?managementTabs[name]:null;
+  const packShopRoute=name=>name==='merchant'||!!currentTab(name);
   function partyStrip() {
     return '<div class="manage-party" aria-label="Active party">'+p.party.map((id,i)=>{
       const hero=A.HEROES[id],g=A.heroProgress(p,id),member=p.run?.party[i];
@@ -317,7 +318,7 @@
         </div>
         <div class="row">${button('options','Options','small')}${button('help','How to Play','small')}</div>
       </div>
-      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('packs','Packs','pack',countPacks())}${item('party','Party','cards')}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
+      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('merchant','Packs','pack',permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0))}${item('party','Party','cards')}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
   }
   function campTree() {
     const points=A.campPoints(p);
@@ -381,25 +382,40 @@
       <div class="difficulty-grid">${options}</div>`,'camp-page');
   }
   const wallet=()=>currency('Gold',p.gold,'gold')+currency('Shards',p.shards,'shards');
+  function packOffer(pack,merchant=false) {
+    const {id}=pack,available=p.packs[id],locked=!A.canManage(p),unlocked=A.packUnlocked(p,id),price=A.packPrice(p,id);
+    const startersLeft=pack.starter?A.starterPool(p).length:null;
+    const starterFull=pack.starter&&available>=startersLeft;
+    const openingThisPack=merchant&&p.reveal?.pack===id;
+    const title=openingThisPack?'Continue opening '+pack.name:available?'Open '+pack.name:pack.name;
+    const summary=pack.starter?pack.caption+' · '+startersLeft+' remaining.':
+      available?available+' unopened · '+pack.caption+'.':pack.caption+' · Buy for '+price+' gold.';
+    const art='<img class="foil" src="'+A.packURL(id)+'" alt="">';
+    const priceLabel=pack.starter&&startersLeft===0?'All unlocked':
+      (merchant?'Buy ':'')+icon('gold','icon inline-icon')+price;
+    const buy=unlocked?button('buy',priceLabel,merchant?'merchant-buy':'manage-icon pack-buy',
+      tipAttrs('Buy '+pack.name,starterFull?'All remaining starters are accounted for.':price+' gold · '+summary)+' data-id="'+id+'" '+
+      (locked||p.gold<price||starterFull?'aria-disabled="true"':'')):'<span class="pack-buy pack-stashed">Stash only</span>';
+    const otherPending=merchant&&p.reveal&&!openingThisPack;
+    const openAttrs=tipAttrs(title,summary,acquired('pack',id))+' data-id="'+id+'" '+
+      (locked||(!available&&!openingThisPack)||otherPending?'aria-disabled="true"':'');
+    if(merchant) {
+      const display=available||openingThisPack?button('open',art+'<span class="merchant-open-label">'+
+        (openingThisPack?'Continue opening':'Open pack')+'</span>','merchant-seal',openAttrs):
+        '<div class="merchant-seal">'+art+'</div>';
+      return `<article class="merchant-offer" data-pack="${id}">
+        ${display}<h2>${pack.name}</h2>
+        <p>Unlock one new starter permanently.</p>
+        <div class="merchant-price">${buy}${available?`<span>${available} unopened</span>`:''}</div>
+      </article>`;
+    }
+    const foil=art+(pack.starter?'<span class="starter-pack-name">Starter Recruit</span>':'')+
+      (available?'<span class="pack-stock" aria-hidden="true">'+available+'</span>':'');
+    return '<article class="manage-booster'+(pack.starter?' starter-booster':'')+'">'+buy+
+      button('open',foil,'manage-icon manage-foil',openAttrs)+'</article>';
+  }
   function packShop() {
-    const packs=Object.values(A.PACKS).filter(pack=>A.packUnlocked(p,pack.id)||p.packs[pack.id]).map(pack=>{
-      const available=p.packs[pack.id],locked=!A.canManage(p),unlocked=A.packUnlocked(p,pack.id),price=A.packPrice(p,pack.id);
-      const startersLeft=pack.starter?A.starterPool(p).length:null;
-      const starterFull=pack.starter&&available>=startersLeft;
-      const title=available?'Open '+pack.name:pack.name;
-      const summary=pack.starter?pack.caption+' · '+startersLeft+' remaining.':
-        available?available+' unopened · '+pack.caption+'.':pack.caption+' · Buy for '+price+' gold.';
-      const art='<img class="foil" src="'+A.packURL(pack.id)+'" alt="">'+
-        (pack.starter?'<span class="starter-pack-name">Starter Recruit</span>':'')+
-        (available?'<span class="pack-stock" aria-hidden="true">'+available+'</span>':'');
-      const priceLabel=pack.starter&&startersLeft===0?'All unlocked':icon('gold','icon inline-icon')+price;
-      return '<article class="manage-booster'+(pack.starter?' starter-booster':'')+'">'+
-        (unlocked?button('buy',priceLabel,'manage-icon pack-buy',
-          tipAttrs('Buy '+pack.name,starterFull?'All remaining starters are accounted for.':price+' gold · '+summary)+' data-id="'+pack.id+'" '+
-          (locked||p.gold<price||starterFull?'aria-disabled="true"':'')):'<span class="pack-buy pack-stashed">Stash only</span>')+
-        button('open',art,'manage-icon manage-foil',tipAttrs(title,summary,acquired('pack',pack.id))+' data-id="'+pack.id+'" '+
-          (locked||!available?'aria-disabled="true"':''))+'</article>';
-    }).join('');
+    const packs=Object.values(A.PACKS).filter(pack=>A.packUnlocked(p,pack.id)||p.packs[pack.id]).map(pack=>packOffer(pack)).join('');
     return '<div class="pack-shop-header"><h2>Shop</h2>'+
       symbol('odds','idol','Pack odds','Recruit pity '+p.pity.hero+'/7 · Equipment pity '+p.pity.gear+'/7.')+'</div>'+
       '<div class="shop-wallet">'+wallet()+'</div>'+
@@ -435,10 +451,25 @@
     manageScreen('party','<div class="party-board"><div class="hero-slots">'+slots+'</div>'+add+'</div>');
   }
   const shop=()=>manageScreen('packs','<section class="pack-shop pack-market" aria-label="Pack shop">'+packShop()+'</section>');
+  const merchantGold=()=>currency('Gold',p.gold,'gold');
+  function merchantStock() {
+    const pending=p.reveal&&!A.PACKS[p.reveal.pack]?.starter?
+      '<p class="merchant-pending">Finish your open pack in Party before opening another.</p>':'';
+    return '<div class="merchant-offers">'+permanentPacks.map(pack=>packOffer(pack,true)).join('')+'</div>'+pending;
+  }
+  function merchant() {
+    const choosing=p.draft&&!p.draft.hero;
+    const back=button('go',choosing?'‹ Starter selection':'‹ Camp','merchant-back',`data-to="${choosing?'starterDraft':'hub'}"`);
+    set(`<header class="merchant-header">${back}<div class="merchant-gold">${merchantGold()}</div></header>
+      <div class="merchant-title"><h1>Packs</h1></div>
+      <section class="merchant-stock" aria-label="Permanent unlock packs">${merchantStock()}</section>`,'merchant-page');
+  }
   function refreshShop(control) {
-    const rail=root.querySelector('.pack-shop'),restore=control.matches(':focus-visible');
+    const inTent=state.screen==='merchant',rail=root.querySelector(inTent?'.merchant-stock':'.pack-shop');
+    const restore=control.matches(':focus-visible');
     hideTip();
-    rail.innerHTML=packShop();
+    rail.innerHTML=inTent?merchantStock():packShop();
+    if(inTent) root.querySelector('.merchant-gold').innerHTML=merchantGold();
     if(restore) rail.querySelector('[data-act="buy"][data-id="'+control.dataset.id+'"]')?.focus({preventScroll:true});
   }
   function odds() {
@@ -464,12 +495,13 @@
     const pending=p.reveal, pack=A.PACKS[pending?.pack||state.pack];
     if(!pack){show('packs');return;}
     if(pending) {
-      state.packReturn=currentTab(pending.returnTo)?pending.returnTo:'packs';
+      state.packReturn=packShopRoute(pending.returnTo)&&
+        (pending.returnTo!=='merchant'||pack.starter)?pending.returnTo:'packs';
       revealPage(pack,pending,source);
       return;
     }
     sealedPack(pack,packTitle(pack),'Open pack',
-      button('go','Back to shop','small return-packs','data-to="'+state.packReturn+'"'),'quickOpen',
+      button('go',state.packReturn==='merchant'?'Back to merchant':'Back to shop','small return-packs','data-to="'+state.packReturn+'"'),'quickOpen',
       ()=>openReward(pack),tear=>opening(tear));
   }
   function sealedPack(pack,label,title,back,quick,open,deal) {
@@ -508,7 +540,7 @@
       }).join('');
       set(`${top('Expedition')}${heading('Choose your starter')}
         <div class="starter-choices">${choices}</div>
-        <div class="starter-select-footer">${button('go','Unlock more starters','small','data-to="packs"')}</div>`,
+        <div class="starter-select-footer">${button('go','Unlock more starters','small','data-to="merchant"')}</div>`,
         'opening starter-select');
       return;
     }
@@ -566,7 +598,8 @@
   }
   function openPack(id,quick=false) {
     if(!A.canManage(p)) return;
-    if(currentTab(state.screen)) {
+    if(state.screen==='merchant'&&!A.PACKS[p.reveal?.pack||id]?.starter) return;
+    if(packShopRoute(state.screen)) {
       state.packReturn=state.screen;
       if(p.reveal) {
         p.reveal.returnTo=state.packReturn;
@@ -672,8 +705,9 @@
     const block=document.getElementById('reveal-actions'),pending=p.reveal;
     if(!block || !pending) return;
     const id=pending.pack;
-    const back=state.packReturn==='packs'?'shop':state.packReturn==='gear'?'equipment':currentTab(state.packReturn);
-    block.innerHTML=packDone(pending)?`${button('donePack','Back to '+back,'primary')}${p.packs[id]?button('another','Open another','',`data-id="${id}"`):''}${button('finds',pending.kind==='hero'?'View recruits':'View armory')}`:
+    const fromTent=state.packReturn==='merchant';
+    const back=fromTent?'merchant':state.packReturn==='packs'?'shop':state.packReturn==='gear'?'equipment':currentTab(state.packReturn);
+    block.innerHTML=packDone(pending)?`${button('donePack','Back to '+back,'primary')}${p.packs[id]?button('another','Open another','',`data-id="${id}"`):''}${fromTent?'':button('finds',pending.kind==='hero'?'View recruits':'View armory')}`:
       pending.pulls.length>1?button('revealAll','Reveal all','primary'):'';
   }
   function chargeCard(card,tier,withSound=true) {
@@ -1489,7 +1523,7 @@
     state.slot=0;state.addSlot=false;state.partyPick=null;
     state.gearHero=state.skillHero=state.selected=p.party[0];
   }
-  const screens={hub,difficulty,campTree,packs:shop,party,opening,starterDraft,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
+  const screens={hub,difficulty,campTree,packs:shop,merchant,party,opening,starterDraft,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
   function refreshManagement() {
     const name=state.screen;
     if(name==='roster'||name==='gear') screens[name](true);

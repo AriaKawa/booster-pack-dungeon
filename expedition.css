@@ -1477,3 +1477,70 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
   #game.opening.starter-select .starter-choice{flex-basis:calc((100% - 14px)/3);min-height:107px;font-size:17px}
   #game.opening.starter-select .starter-choice .sprite{width:68px;height:68px}
 }
+
+/* The camp merchant sells permanent unlock packs. */
+#game.merchant-page{
+  --merchant-text:#f2eadd;--merchant-accent:#f2d99f;
+  display:grid;grid-template-rows:auto auto 1fr;min-height:100dvh;
+  padding:clamp(12px,2.2dvh,23px) clamp(12px,2.5vw,37px) clamp(22px,5dvh,50px);
+  background:
+    linear-gradient(180deg,#17131982,transparent 24%,transparent 71%,#1110136b),
+    url('assets/ui/merchant-tent.webp') center/cover no-repeat #19171a;
+  color:var(--merchant-text)
+}
+#game.merchant-page .merchant-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#game.merchant-page .merchant-gold{
+  font:400 clamp(19px,2vw,26px)/1 'Vault Small',sans-serif;
+  text-shadow:0 2px 3px #141015
+}
+#game.merchant-page .merchant-gold .gold{color:var(--merchant-accent)}
+#game.merchant-page .merchant-gold .icon{width:15px;height:15px}
+#game.merchant-page .merchant-title{text-align:center;margin:clamp(17px,3.8dvh,40px) 0 0}
+#game.merchant-page h1{
+  font:400 clamp(46px,5.4vw,76px)/.95 'Vault Small',sans-serif;
+  color:var(--merchant-text);text-shadow:0 4px #171018;letter-spacing:.025em
+}
+#game.merchant-page .merchant-stock{
+  display:grid;align-content:center;justify-items:center;gap:12px;padding:16px 4px;
+  width:min(760px,100%);margin:0 auto
+}
+#game.merchant-page .merchant-offers{display:flex;flex-wrap:wrap;justify-content:center;gap:24px 40px;width:100%}
+#game.merchant-page .merchant-offer{
+  display:grid;justify-items:center;text-align:center;min-width:min(220px,100%);gap:7px;
+  text-shadow:0 2px 3px #141015,0 0 9px #171319
+}
+#game.merchant-page .merchant-offer h2{
+  font:400 clamp(27px,3.15vw,43px)/1 'Vault Small',sans-serif;color:#f7efe2
+}
+#game.merchant-page .merchant-offer p{color:#e4d9d1;margin:0;font:15px/1.4 'Segoe UI',sans-serif}
+#game.merchant-page .merchant-price{display:flex;min-height:38px;align-items:center;gap:10px;margin-top:4px}
+#game.merchant-page .merchant-price>span{color:#e4d9d1;font-size:13px}
+#game.merchant-page :is(.merchant-back,.merchant-buy,.merchant-seal){
+  border:0;background:none;box-shadow:none;clip-path:none;padding:5px 9px;
+  color:var(--merchant-text);text-shadow:0 2px #171219,0 0 8px #19121a;
+  font:400 clamp(19px,2vw,25px)/1.05 'Vault Small',sans-serif
+}
+#game.merchant-page :is(.merchant-back,.merchant-buy):not([aria-disabled=true]):is(:hover,:focus-visible){
+  color:var(--merchant-accent);text-decoration:underline;text-underline-offset:.18em
+}
+#game.merchant-page .merchant-buy{color:var(--merchant-accent)}
+#game.merchant-page .merchant-buy[aria-disabled=true]{color:#d2c8bb;cursor:default}
+#game.merchant-page .merchant-seal{
+  position:relative;display:grid;justify-items:center;align-content:center;gap:8px;
+  width:min(210px,100%);height:clamp(165px,32dvh,294px);padding:8px 10px 26px
+}
+#game.merchant-page .merchant-seal img{
+  width:auto;max-width:100%;height:clamp(131px,25dvh,222px);
+  filter:drop-shadow(0 8px 8px #100c145e);image-rendering:pixelated;transition:filter .16s,transform .16s
+}
+#game.merchant-page button.merchant-seal:not([aria-disabled=true]):is(:hover,:focus-visible) img{
+  filter:brightness(1.18) drop-shadow(0 6px 8px #100c14a3);transform:translateY(-3px)
+}
+#game.merchant-page .merchant-open-label{
+  position:absolute;bottom:3px;left:0;right:0;text-align:center;color:var(--merchant-accent)
+}
+#game.merchant-page .merchant-pending{margin:4px 0 0;text-align:center;color:#e4d9d1}
+@media(max-width:580px){
+  #game.merchant-page{background-position:center,13% center}
+  #game.merchant-page .merchant-stock{padding:20px 0 10px}
+}
