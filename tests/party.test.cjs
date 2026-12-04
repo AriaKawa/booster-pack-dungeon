@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'monsters', 'arenas', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'vfx']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'monsters', 'arenas', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -63,6 +63,41 @@ test('100 monster types appear in expeditions, with ten elites and ten phase-cha
     assert(result.frames.every(frame=>frame.units.every(unit=>Number.isFinite(unit.hp))),enemy.id);
     if(enemy.boss) assert(result.frames.some(frame=>frame.events.some(event=>event.type==='phase')),enemy.id);
   }
+});
+
+test('all 109 enemies have separate attacks and skills with release, recoil, and boss phase timing', () => {
+  const {ids,clips,sequence}=A.enemyMotion;
+  assert.equal(ids.length,109);
+  assert.equal(new Set(ids).size,109);
+  assert.equal(clips.columns,36);
+  for(const id of ids){
+    const def=A.ENEMIES[id],enemy={id,uid:'e0',side:'enemy',role:def.role,cx:50,cy:30};
+    for(const type of ['attack','skill']){
+      const target={uid:'p0',side:'party',id:'flint',role:'Tank',cx:10,cy:30};
+      const event={from:enemy.uid,to:target.uid,type,facing:4};
+      const hit={from:enemy.uid,to:target.uid,type:'hit',n:8,kind:type==='skill'?'skill':'strike'};
+      const [action,impact]=A.vfx.effectsAt({units:[enemy,target],events:[event,hit]},1,new Map());
+      const clip=sequence(enemy,type);
+      assert.equal(action.enemyAction.column,clips[type]);
+      assert(action.release>0&&impact.impact>action.release, id);
+      assert(impact.delayedHit);
+      for(const [stage,age] of [0,clip.release*.6,clip.release+.15,clip.release+1.25].entries()) {
+        const pose=A.vfx.pose(enemy,[{...action,age,from:enemy,to:target}],false,true);
+        assert.equal(pose.monster,clips[type]+stage,id);
+      }
+    }
+    for(const [stage,age] of [.2,1.1,2.4].entries()){
+      const hurt={event:{type:'hit',kind:'strike',n:10,to:enemy.uid},age};
+      assert.equal(A.vfx.pose(enemy,[hurt],false,true).cel,stage,id);
+      assert.equal(A.vfx.pose(enemy,[hurt],true,true).cel,null,id);
+    }
+    if(def.boss) for(const [stage,age] of [.2,2.4,4.7].entries()){
+      const phase={event:{type:'phase',from:enemy.uid},age};
+      assert.equal(A.vfx.pose(enemy,[phase],false,true).monster,clips.phase+stage,id);
+    }
+  }
+  assert.equal(sequence({id:'bonebow',side:'enemy',role:'Ranger'},'attack').kind,'bow');
+  assert.equal(sequence({id:'copper-turret',side:'enemy',role:'Ranger'},'attack').kind,'bolt');
 });
 
 test('56 heroes each have an Ability, a Passive or both, and 120 distinct items', () => {
@@ -532,7 +567,7 @@ test('every hero has its own tree of stats, passives and ability changes, ending
   assert(names.size>=56*7);
 });
 
-test('the Necromancer’s choices decide what it raises, and raised dead fight for the party', () => {
+test('the Necromancerâ€™s choices decide what it raises, and raised dead fight for the party', () => {
   const necro=A.HEROES.necro;
   assert.equal(A.kit(necro).raiseKind,'skeleton');
   assert.equal(A.kit(necro,['a1x']).raiseKind,'archer');
@@ -753,7 +788,7 @@ test('eight-room campaign can end in victory or defeat, and harder runs pay more
   assert.equal(d.won,false);
   assert(A.finish(losing,losing.run.selected.id,d));
   assert.equal(losing.gold,100);
-  console.log('wins out of 30 · fresh starters Delver '+wins0.length+' · maxed starters Veteran '+veteran.length+' · Nightmare '+nightmare.length);
+  console.log('wins out of 30 Â· fresh starters Delver '+wins0.length+' Â· maxed starters Veteran '+veteran.length+' Â· Nightmare '+nightmare.length);
 });
 
 test('difficulties open after beating the one below or at the listed player level', () => {

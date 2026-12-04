@@ -155,9 +155,11 @@
     B.UI.state.screen=name;
     const version=++screenVersion;
     const render=()=>{screens[name]();window.scrollTo(0,0);music();};
-    if((name==='prepare'||name==='battle') && !A.media.animationsReady()) {
+    const arena=name==='prepare'||name==='battle';
+    const enemies=arena?A.encounter(p.run).map(unit=>unit.id):[];
+    if(arena && (!A.media.animationsReady()||!A.media.enemyArtReady(enemies))) {
       set('<div class="asset-error"><p>Preparing the arena…</p></div>');
-      A.media.loadAnimations().then(()=>{
+      Promise.all([A.media.loadAnimations(),A.media.loadEnemyArt(enemies)]).then(()=>{
         if(version===screenVersion) render();
       }).catch(error=>{
         if(version!==screenVersion) return;
@@ -1019,18 +1021,16 @@
     const frameAt=tick=>frames[tick];
     function notifications(start,end) {
       for(let i=start;i<=end;i++) for(const item of A.vfx.effectsAt(frames[i],i,actionReady)) {
-        const {event:e,impact,windup,launch,clip,release}=item;
+        const {event:e,impact,windup,launch,clip,enemyAction,release}=item;
         const units=frames[i].units,u=units.find(v=>v.uid===e.from),v=units.find(a=>a.uid===e.to);
         replay.effects.push(item);
         const at=i+(release?windup+release:impact);
         const sound=(name,delay=0)=>replay.audio.push({name,at:at+delay});
         if(e.type==='attack'||e.type==='skill') {
-          const monster=u?.side==='enemy'&&A.ENEMIES[u.id]?.family?A.vfx.profile(u):null;
-          const shot=monster?.projectile;
-          const voice=clip?.shortBolt||shot==='crossbow'?'combatBolt':launch||clip?.style==='bolt'||shot==='bow'?'combatBow':
-            clip?.voice==='block'?'combatGuard':
-            monster?.style==='arc'||['Mage','Support'].includes(u?.role)?'combatCast':'combatSwing';
-          sound(voice,shot?1.15:0);
+          const enemyVoice={bolt:'combatBolt',bow:'combatBow',guard:'combatGuard',cast:'combatCast',contact:'combatSwing'};
+          const voice=enemyVoice[enemyAction?.kind]||(clip?.shortBolt?'combatBolt':launch||clip?.style==='bolt'?'combatBow':
+            clip?.voice==='block'?'combatGuard':['Mage','Support'].includes(u?.role)?'combatCast':'combatSwing');
+          sound(voice);
           if(e.type==='skill')replay.log.unshift(lookup(u)?.name+' · '+e.name);
         } else if(e.type==='hit') {
           if(e.blocked) sound('combatGuard');

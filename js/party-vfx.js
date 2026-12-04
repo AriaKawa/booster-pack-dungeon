@@ -18,8 +18,12 @@
   const limit=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
   const lerp=(a,b,f)=>a+(b-a)*f;
   const monsterDef=unit=>unit?.side==='enemy'&&!unit.echo&&A.ENEMIES[unit.id]?.family?A.ENEMIES[unit.id]:null;
-  const projectile=enemy=>enemy?.role==='Ranger'&&['bow','crossbow'].includes(enemy.look)?enemy.look:null;
-  const mode=(from)=>from?.role==='Ranger'?(monsterDef(from)&&!projectile(monsterDef(from))?'arc':'arrow'):from?.role==='Mage'||from?.role==='Support'?'arc':'melee';
+  const mode=(from)=>{
+    const kind=A.enemyMotion.sequence(from,'attack')?.kind;
+    if(kind==='cast') return 'arc';
+    if(from?.role==='Ranger') return 'arrow';
+    return ['Mage','Support'].includes(from?.role)?'arc':'melee';
+  };
   // Atlas row order also matches the bow compiler. Crossbows and the Rat King's scepter have no bow draw.
   const bowRows=new Map(['reed','kite','mink','catkin','osprey','glass','winter','sundial','bonebow'].map((id,row)=>[id,row]));
   const bowRow=unit=>bowRows.get(unit?.look?.id||unit?.id);
@@ -29,7 +33,10 @@
   const launchDelay=(from,skill)=>bowRow(from)==null?0:skill?4.35:3.9;
   const bowPhase=(age,release)=>age<0||age>=release+1.6?null:age>=release?3:age<.75?0:age<1.85?1:2;
   function reachTime(from,skill) {
-    const clip=actionClip(from,skill?'skill':'attack');
+    const type=skill?'skill':'attack';
+    const enemyAction=A.enemyMotion.sequence(from,type);
+    if(enemyAction) return enemyAction.arrival;
+    const clip=actionClip(from,type);
     if(clip) return clip.arrival;
     const draw=launchDelay(from,skill);
     if(draw) return draw+(skill?3.25:2.95);
@@ -46,9 +53,10 @@
     return frame.events.map(event=>{
       const from=units.get(event.from),to=units.get(event.to);
       const shot=event.type==='attack'||event.type==='skill', skill=event.type==='skill';
-      const clip=shot?actionClip(from,event.type):null;
-      const launch=shot&&!clip&&event.facing!=null?launchDelay(from,skill):0;
-      const release=clip?.release||launch;
+      const enemyAction=shot?A.enemyMotion.sequence(from,event.type):null;
+      const clip=shot&&!enemyAction?actionClip(from,event.type):null;
+      const launch=shot&&!clip&&!enemyAction&&event.facing!=null?launchDelay(from,skill):0;
+      const release=enemyAction?.release||clip?.release||launch;
       let windup=0,impact=0,delayedHit=false;
       if(release) {
         windup=Math.max(0,(actionReady.get(event.from)??start)-start);
@@ -60,7 +68,7 @@
         impact=arrival??impactDelay(event,from);
       }
       const hitVector=event.type==='hit'&&from&&to?[to.x-from.x,to.y-from.y]:null;
-      return {event,start,impact,hitVector,windup,launch,clip,release,delayedHit};
+      return {event,start,impact,hitVector,windup,launch,clip,enemyAction,release,delayedHit};
     });
   }
   const volleyImpact=(event,volleys)=>['strike','skill'].includes(event.kind)||
@@ -130,10 +138,9 @@
     const data=def(unit);
     // Legends and raised creatures sit outside the role tables; they use a skill texture chosen per kit.
     const legend={gravesteel:'slash',dolly:'rune',ratking:'poison',necro:'summon',druid:'heal',goblinking:'impact'};
-    const monster=monsterDef(unit),shot=projectile(monster),style=mode(unit);
+    const monster=monsterDef(unit),style=mode(unit);
     const skill=unit.side==='enemy'?(monster?.effect||signedEnemy[unit.id]):legend[unit.id]||signatures[data.role]?.[data.index]||basics[unit.role];
-    return {basic:monster&&style==='arc'?skill:basics[unit.role],skill,
-      projectile:shot,color:data.color,rare:data.rarity||0,
+    return {basic:monster&&style==='arc'?skill:basics[unit.role],skill,color:data.color,rare:data.rarity||0,
       style,group:data.steps.some(([op])=>AREA.has(op)),
       self:data.steps.every(([op])=>CENTER.has(op)||['cleanse','fury','haste','taunt','thorns','healSelf'].includes(op)),
       angle:((data.index||0)%5-2)*.16,
@@ -222,12 +229,14 @@
     }
   }
   function attack(d,item,age,reduced) {
-    const {event:e,from,to,launch:draw,launchFrom,clip,release}=item;
+    const {event:e,from,to,launch:draw,launchFrom,clip,enemyAction,release}=item;
     if(!from || !to)return;
     const p=getProfile(from),skill=e.type==='skill';
     const name=p.style==='arc'?(clip?.effect||p.skill||p.basic):skill?p.skill:clip?.effect||p.basic;
     const color=colors[name]||p.color;
-    const self=skill&&p.self;
+    const kind=enemyAction?.kind;
+    const contact=kind==='contact'||clip?.style==='contact';
+    const self=kind==='guard'||skill&&p.self;
     const near=p.style==='melee',reach=reachTime(from,skill);
     const unit=A.ARENA_SIZE?.unit||26;
     const at=n=>(n+.5)*unit;
@@ -241,7 +250,7 @@
     }
     const bx=self?ax:fixed&&!release?at(e.aim[0]):to.cx,by=self?ay:(fixed&&!release?at(e.aim[1]):to.cy)-7;
     const a=Math.atan2(by-ay,bx-ax)+(near?p.angle:0);
-    const launch=release||(p.projectile?1.15:.4);
+    const launch=release||.4;
     const travel=limit((age-launch)/(reach-launch));
     const lift=(t)=>p.style==='arc'?Math.sin(t*Math.PI)*(skill?8:4.5):0;
     const ix=lerp(ax,bx,travel),iy=lerp(ay,by,travel)-lift(travel);
@@ -271,12 +280,12 @@
       }
       return;
     }
-    if((draw||clip?.style==='bolt'||p.projectile) && age>=launch && travel<1) {
-      if(clip?.shortBolt||p.projectile==='crossbow') {
+    if((draw||clip?.style==='bolt'||kind==='bow'||kind==='bolt') && age>=launch && travel<1) {
+      if(clip?.shortBolt||kind==='bolt') {
         // On the north view, the character masks the bolt until it clears the hidden rail.
         if(e.facing!==6||travel>.095)flyingBolt(d,ix,iy,a,power,reduced);
       } else flyingArrow(d,ix,iy,a,skill?color:'#dbc897',power,reduced);
-    } else if(!draw && clip?.style!=='contact' && age>=Math.max(.55,launch) && travel<1) {
+    } else if(!draw && !contact && age>=Math.max(.55,launch) && travel<1) {
       const size=(near?23:13)*power;
       if(p.style==='arrow' || !near) {
         const previous=Math.max(0,travel-.23);
@@ -288,7 +297,7 @@
       }
       stamp(d,name,ix,iy,size*(p.style==='arrow'?1.48:1),size,.96,a);
     }
-    if(clip?.style==='contact' && age>=launch && age<launch+1.4) {
+    if(contact && age>=launch && age<launch+1.4) {
       const fade=1-(age-launch)/1.4;
       if(name==='slash') stamp(d,'slash',lerp(ax,bx,.42),lerp(ay,by,.42),21,14,.65*fade,a);
       else ring(d,ax,ay+2,4+5*(1-fade),color,fade*.65,a,9,1);
@@ -358,7 +367,8 @@
     profile:getProfile, impactDelay, hitAge, bowRow, bowPhase, actionClip, actionPhase, effectsAt,
     aimDuration:(e,from)=> {
       if(e.type!=='skill'&&e.type!=='attack') return 0;
-      if(monsterDef(from)) return 3.4;
+      const enemyAction=A.enemyMotion.sequence(from,e.type);
+      if(enemyAction) return enemyAction.release+2.45;
       const clip=actionClip(from,e.type);
       if(clip) return clip.release+2.5;
       const release=launchDelay(from,e.type==='skill');
@@ -366,10 +376,19 @@
     },
     pose(unit,fx,reduced,animate=false) {
       const result={x:0,y:0,red:0,cel:null,bow:null,action:null,monster:null,freeze:false,lean:0,hurtX:0,hurtY:0,hurtPriority:-Infinity};
+      let phaseColumn=null,releasing=false;
       for(const item of fx){
         const e=item.event,a=item.age-(item.windup||0);
         const acting=e.from===unit.uid && item.to && (e.type==='attack'||e.type==='skill') && a>=0;
-        if(acting && monsterDef(unit) && !reduced && a<3.4) result.monster=a<1.15?5:6;
+        if(acting && item.enemyAction) {
+          const phase=actionPhase(a,item.release);
+          if(phase!=null) {
+            result.monster=item.enemyAction.column+(reduced?2:phase);
+            releasing=phase===2&&['bow','bolt','cast'].includes(item.enemyAction.kind);
+          }
+        }
+        if(e.type==='phase' && e.from===unit.uid && item.age>=0 && item.age<6.5 && !reduced)
+          phaseColumn=A.enemyMotion.clips.phase+Math.min(2,Math.floor(item.age/2.2));
         if(acting && item.clip) {
           const phase=actionPhase(a,item.release);
           if(phase!=null) result.action={clip:item.clip,phase};
@@ -387,6 +406,15 @@
           result.x+=dx/d*kick;result.y+=dy/d*kick;
         }
         if(e.to===unit.uid&&e.type==='hit'&&e.n>0) hurtPose(result,unit,item,reduced,animate);
+      }
+      // Keep spawned projectiles attached to their release cel, and let a boss transition read through hits.
+      if(phaseColumn!=null) {
+        result.monster=phaseColumn;
+        result.cel=null;
+        result.freeze=true;
+      } else if(releasing) {
+        result.cel=null;
+        result.freeze=false;
       }
       result.x+=result.hurtX;result.y+=result.hurtY;
       return result;

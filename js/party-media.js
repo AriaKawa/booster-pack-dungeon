@@ -16,8 +16,11 @@
   const combatEffects=indices('bolt ember ice lightning arcane mend ward venom');
   const covers=[...new Set(A.ARENAS.flatMap(room=>room.cover.map(([, ,art])=>art)))];
   const enemies=Object.keys(A.ENEMIES).filter(id=>!A.ENEMIES[id].family);
-  const monsterColumns=[0,1,2,1,0,3,4,3];
   const monsterCell=A.locomotion.cell;
+  const enemyLoads=new Map();
+  let encounterAtlases=new Set();
+  const requiredEnemyAtlases=ids=>new Set(['classic', ...ids.map(id=>A.enemyMotion.art[id].family)]);
+  const enemySheet=family=>'monster-'+family;
   const packs=Object.keys(A.PACKS);
 
   let animationLoad=null, animationsReady=false, bowTips=null;
@@ -45,13 +48,35 @@
         const revision=motionSheets.includes(name)||name==='gear'?'?v='+actorRevision:'';
         return [name,name.toLowerCase()+'.png'+revision];
       });
-      for(const {id} of A.MONSTER_FAMILIES) requests.push(['monster-'+id,'monsters/'+id+'.webp?v=1']);
+      requests.push(['monsterPortraits','enemy-motion/portraits.webp?v=2']);
       return Promise.all(requests.map(loadSheet));
     },
     animationsReady:()=>animationsReady,
+    enemyArtReady(ids) {
+      return [...requiredEnemyAtlases(ids)].every(family=>images[enemySheet(family)]);
+    },
+    loadEnemyArt(ids) {
+      encounterAtlases=requiredEnemyAtlases(ids);
+      for(const key of Object.keys(images)) {
+        if(key.startsWith('monster-')&&!encounterAtlases.has(key.slice(8))) delete images[key];
+      }
+      const requests=[...encounterAtlases].map(family=>{
+        const sheet=enemySheet(family);
+        if(images[sheet]) return;
+        if(!enemyLoads.has(family)) {
+          const promise=loadSheet([sheet,'enemy-motion/'+family+'.webp?v=2']).finally(()=>{
+            enemyLoads.delete(family);
+            if(!encounterAtlases.has(family)) delete images[sheet];
+          });
+          enemyLoads.set(family,promise);
+        }
+        return enemyLoads.get(family);
+      });
+      return Promise.all(requests);
+    },
     loadAnimations() {
       if(!animationLoad) {
-        const requests=motionSheets.map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+actorRevision]);
+        const requests=motionSheets.filter(name=>name!=='enemies').map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+actorRevision]);
         const actionSheets=Object.entries(A.choreo.sheets);
         for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v='+actorRevision]);
         requests.push(['crossbowCarry','crossbow-carry.webp?v='+actorRevision]);
@@ -91,16 +116,40 @@
       if(!def) return null;
       return def.sheet?[def.sheet,def.cell]:[def.role,def.index];
     },
-    monster(context,def,view,column,x,y,width,height) {
-      context.drawImage(images['monster-'+def.family],column*monsterCell,
-        (def.index*5+view)*monsterCell,monsterCell,monsterCell,x,y,width,height);
+    monster(context,id,motion,column,x,y,width,height) {
+      const {family,row}=A.enemyMotion.art[id];
+      const atlas=images[enemySheet(family)],sourceY=(row*5+motion.view)*monsterCell;
+      context.drawImage(atlas,column*monsterCell,sourceY,monsterCell,monsterCell,x,y,width,height);
+      const clips=A.enemyMotion.clips;
+      // Grounded weapon users can backpedal through the windup while the upper body holds its aim.
+      const enemy=A.ENEMIES[id];
+      const legs=!enemy.family?['guardian','bonebow','warden','knight','queen'].includes(id):
+        ['goblins','bones','fungi'].includes(family);
+      if(legs && motion.column>0 && motion.column<=16 && column>=clips.attack && column<clips.hurt) {
+        const seam=43,left=15,right=45;
+        const sx=x+width*left/monsterCell,sy=y+height*seam/monsterCell;
+        const w=width*(right-left)/monsterCell,h=height*(monsterCell-seam)/monsterCell;
+        context.clearRect(sx,sy,w,h);
+        context.drawImage(atlas,motion.column*monsterCell+left,sourceY+seam,right-left,monsterCell-seam,sx,sy,w,h);
+      }
     },
-    locomote(context,id,enemy,motion,x,y,width,height,attack=null) {
-      const def=enemy?A.ENEMIES[id]:null;
-      if(def?.family) {
-        const {column,view}=motion;
-        const gait=column>=17?(column===17?1:2):monsterColumns[(column+7)%8];
-        this.monster(context,def,view,attack??(column?gait:0),x,y,width,height);
+    monsterTip(id,view,column) {
+      const {family,row}=A.enemyMotion.art[id],atlas=images[enemySheet(family)];
+      const key='tip-'+family;
+      if(!images[key]) {
+        const canvas=document.createElement('canvas');
+        canvas.width=atlas.width;
+        canvas.height=1;
+        const context=canvas.getContext('2d');
+        context.drawImage(atlas,0,atlas.height-1,atlas.width,1,0,0,atlas.width,1);
+        images[key]=context.getImageData(0,0,atlas.width,1).data;
+      }
+      const i=((row*5+view)*A.enemyMotion.clips.columns+column)*4;
+      return {x:images[key][i],y:images[key][i+1]};
+    },
+    locomote(context,id,enemy,motion,x,y,width,height,pose=null) {
+      if(enemy&&A.enemyMotion.art[id]) {
+        this.monster(context,id,motion,pose??motion.column,x,y,width,height);
         return;
       }
       const spot=this.place(id,enemy);
@@ -157,7 +206,9 @@
         canvas.width=canvas.height=monsterCell*3;
         const context=canvas.getContext('2d');
         context.imageSmoothingEnabled=false;
-        this.monster(context,def,1,0,0,0,canvas.width,canvas.height);
+        const index=A.enemyMotion.art[id].portrait;
+        context.drawImage(images.monsterPortraits,(index%11)*monsterCell,Math.floor(index/11)*monsterCell,
+          monsterCell,monsterCell,0,0,canvas.width,canvas.height);
         const src=canvas.toDataURL();
         urls.set(key,src);
         return src;

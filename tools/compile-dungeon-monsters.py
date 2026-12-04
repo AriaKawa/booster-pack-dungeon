@@ -1,10 +1,11 @@
-"""Draw original pixel cels for all 100 dungeon monsters. Requires Pillow."""
+"""Compile five-view enemy locomotion, action, recoil, defeat, and phase cels. Requires Pillow."""
 import json
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "assets" / "arena" / "monsters"
+ARENA = ROOT / "assets" / "arena"
+OUT = ARENA / "enemy-motion"
 CELL = 64
 MARGIN = 16
 METAL = "#ada6a1"
@@ -105,8 +106,20 @@ class Overscan:
         self.draw.arc(self.box(box),start,end,**kwargs)
 
 
+# Opposite contact cycles with separate lift and body rise. All distances are native art pixels.
+WALK = ((-3,0,0,0),(-2,0,1,0),(0,0,2,-1),(2,0,1,0),
+        (3,0,0,0),(2,1,0,0),(0,2,0,-1),(-2,1,0,0))
+RUN = ((-5,0,0,-1),(-3,0,2,0),(0,0,4,-2),(3,0,3,-1),
+       (5,0,0,-1),(3,2,0,0),(0,4,0,-2),(-3,3,0,-1))
+# Each action has anticipation, windup, release/contact, and follow-through.
+ATTACK = ((-1,1,1),(-3,-1,0),(4,-1,-2),(2,2,0))
+SKILL = ((-1,-2,1),(-2,-5,-1),(5,-4,-2),(2,1,0))
+HURT = ((-2,0,1),(-4,3,3),(-1,1,1))
+PHASE = ((-1,-2,2),(2,-5,-3),(0,-3,0))
+
+
 class Cel:
-    def __init__(self, palette, view, pose):
+    def __init__(self, palette, view, pose, family, style):
         size = CELL+2*MARGIN
         self.image = Image.new("RGBA",(size,size))
         self.d = Overscan(self.image)
@@ -119,11 +132,35 @@ class Cel:
         self.side = view == 0
         self.front = view in (0,1,2)
         self.x = 4 if view in (0,1,4) else 0
-        self.walk = (0,-2,-3,2,3,0,0)[pose]
-        self.bob = (0,0,-1,0,-1,1,-2)[pose]
-        self.pose = pose
-        self.attack = pose == 6
-        self.windup = pose == 5
+        self.walk=self.near_lift=self.far_lift=self.bob=0
+        self.action_x=self.action_y=self.flap=0
+        self.attack=self.windup=self.skill=False
+        self.tip=(39 if self.x else 32,29)
+        if 1<=pose<=16:
+            gait=(WALK if pose<9 else RUN)
+            step=(pose-1)%8
+            self.walk,self.near_lift,self.far_lift,self.bob=gait[step]
+            self.flap=(1,-2,-5,-3,1,4,6,3)[step]
+            if pose>=9:
+                self.flap=round(self.flap*1.35)
+        elif pose in (17,18):
+            self.bob=-1 if pose==18 else 1
+            self.flap=2 if pose==17 else -2
+            if family in ("haunts","elementals") or style in ("bat","owl","wyvern"):
+                self.walk=1 if pose==17 else -1
+        elif 19<=pose<=26:
+            stage=(pose-19)%4
+            self.skill=pose>=23
+            self.action_x,self.action_y,self.bob=(SKILL if self.skill else ATTACK)[stage]
+            self.attack=stage==2
+            self.windup=stage==1
+            self.flap=(2,-5,7,3)[stage]
+        elif 27<=pose<=29:
+            self.action_x,self.action_y,self.bob=HURT[pose-27]
+            self.flap=(2,6,-2)[pose-27]
+        elif 33<=pose<=35:
+            self.action_x,self.action_y,self.bob=PHASE[pose-33]
+            self.flap=(-4,9,3)[pose-33]
 
     def poly(self, points, fill, outline=True):
         self.d.polygon(points,fill=fill,outline=self.edge if outline else None)
@@ -166,9 +203,10 @@ def ooze(c, style):
         "boulder":[(-22,0),(-23,-6),(-17,-13),(-16,-22),(-10,-30),(-3,-34),(8,-31),(12,-24),(19,-22),(23,-12),(24,-5),(21,0)],
         "crown":[(-21,0),(-23,-7),(-16,-14),(-13,-25),(-5,-34),(5,-34),(14,-25),(17,-16),(22,-8),(24,-3),(19,0)]
     }
-    cx=32+min(3,c.x)+c.walk//2+(3 if c.attack and c.x else 0)
-    y=52-max(0,-c.bob//2)
-    squash=1 if c.windup else -1 if c.attack else abs(c.walk)%2
+    cx=32+min(3,c.x)+c.walk//2+(c.action_x if c.x else c.action_x//2)
+    y=52-max(0,-c.bob)
+    squash=2 if c.windup else -2 if c.attack else c.bob
+    c.tip=(cx+10 if c.x else cx,y-13)
     shape=[(cx+x+c.walk*y0//26,y+y0-y0*squash//9) for x,y0 in shapes[style]]
     c.poly(shape,c.base)
     c.poly([shape[0],(cx-10,y-7),(cx+6,y-6),shape[-2],shape[-1]],c.dark,False)
@@ -206,7 +244,7 @@ def ooze(c, style):
             c.rect((x,y-h,x+1,y-h+1),c.hot)
 
 
-def weapon(c, style, x, y):
+def weapon(c, style, x, y, occluded=False):
     toward = 1 if c.x else 0
     point=0 if not c.front else 1
     wood="#886652"
@@ -214,12 +252,19 @@ def weapon(c, style, x, y):
     if style in ("bow","crossbow"):
         u=x+5*toward
         if style=="bow":
-            reach = -5 if c.windup else 1
+            reach=-5 if c.windup else 0 if c.attack else 1
+            c.tip=(u+7,y)
+            if occluded:
+                c.limb([(u-1,y-12),(u+4,y-7),(u+4,y-4)],haft,2)
+                c.limb([(u+4,y+6),(u-1,y+12)],haft,2)
+                return
             c.limb([(u-1,y-12),(u+5,y-7),(u+6,y),(u+4,y+7),(u-1,y+12)],haft,2)
             c.line([(u-1,y-12),(u+reach,y),(u-1,y+12)],BONE)
             if c.windup:
                 c.line([(u-7,y),(u+9,y)],METAL)
+                c.rect((u-7,y-1,u-6,y+1),c.shine)
         else:
+            c.tip=(u+8*toward,y-4)
             c.limb([(u-6,y+4),(u+7*toward,y-3)],wood,4)
             c.line([(u-5,y+2),(u+7*toward,y-4)],haft,2)
             c.limb([(u+1,y-9),(u+4,y-3),(u+4,y+1),(u+1,y+6)],METAL,2)
@@ -237,6 +282,7 @@ def weapon(c, style, x, y):
             c.line([(x+4,y-17),(x+8,y-15),(x+4,y-11)],GOLD,2)
             c.rect((x-1,y-23,x+1,y-20),GOLD)
     elif style in ("staff","scepter","lantern","book","bomb","drum","rose","bell"):
+        c.tip=(x+1,y-13) if style in ("staff","scepter","lantern","bell") else (x+4,y-4)
         if style in ("staff","scepter","lantern","bell"):
             top=y-13
             c.limb([(x-2,y+11),(x+1,top)],haft,2)
@@ -309,10 +355,10 @@ def humanoid(c, tribe, tool, index):
     coat=c.dark if skinny else blend(c.base,c.hot,.32)
     skin=c.base
     w=7+(2 if tall else 0)-(2 if c.side else 0)
-    frontmost=(cx+5+c.walk,51-(2 if c.walk<0 else 0))
-    back=(cx-5-c.walk//2,51-(2 if c.walk>0 else 0))
-    dx = cx+12+(4 if c.attack and c.x else 0)
-    dy = y+10-(3 if c.windup else 0)
+    frontmost=(cx+5+c.walk,51-c.near_lift)
+    back=(cx-5-c.walk,51-c.far_lift)
+    dx = cx+12+(c.action_x if c.x else c.action_x//2)
+    dy = y+10+c.action_y
     if demon:
         c.limb([(cx-7,y+12),(cx-12,48),(cx-21,47),(cx-24,41)],c.dark,2)
         c.poly([(cx-27,41),(cx-22,39),(cx-21,45)],c.hot)
@@ -326,7 +372,7 @@ def humanoid(c, tribe, tool, index):
         c.poly([(x-2,v-3),(x+2,v-3),(x+3+(3 if c.side else 0),v),(x+2,v+1),(x-3,v+1)],c.dark)
         c.line([(x-2,v-2),(x+2,v-2)],c.light if skinny else c.base)
     if not c.front and tool not in ("shield","banner","standard"):
-        weapon(c,tool,dx-6,dy)
+        weapon(c,tool,dx-6,dy,occluded=c.view==3)
     c.limb([(cx-w+1,y+4),(cx-w-3,y+9),(cx-w-2+c.walk//2,y+12)],bones,3 if skinny else 5)
     if tool in ("standard","banner","book") or elite:
         c.poly([(cx-w,y+4),(cx-2,y+6),(cx-4,43),(cx-9,48),(cx-14,45),(cx-11,37)],coat)
@@ -379,7 +425,8 @@ def humanoid(c, tribe, tool, index):
     elif index==9:
         c.line([(hx-6,hy-10),(hx-6,hy-15),(hx-2,hy-13),(hx+1,hy-17),
                 (hx+4,hy-13),(hx+8,hy-15),(hx+7,hy-10)],GOLD,2)
-    c.limb([(cx+w-1,y+4),(cx+w+2,dy+3),(dx,dy)],bones,3 if skinny else 4)
+    elbow=(cx+w+2+c.action_x//2,dy+3 if c.action_y>=-2 else dy+6)
+    c.limb([(cx+w-1,y+4),elbow,(dx,dy)],bones,3 if skinny else 4)
     if c.front or tool in ("shield","banner","standard"):
         weapon(c,tool,dx,dy)
         c.rect((dx-2,dy,dx,dy+2),c.shine)
@@ -387,7 +434,7 @@ def humanoid(c, tribe, tool, index):
 
 def flier(c, style, x, y, scale=1):
     """Angular wings change their joints and tips with the cycle, rather than tilting the body."""
-    up=(2,-2,-7,2,5,2,7)[c.pose]*scale
+    up=(2+c.flap)*scale
     spread=(12 if style=="owl" else 17)*scale
     for direction in (-1,1):
         w=direction*spread*(.54 if c.side and direction==1 else 1)
@@ -421,8 +468,10 @@ def arachnid(c, style):
     for side in (-1,1):
         for i in range(3 if scorpion or beetle else 4):
             xx=x+side*(7+i%2)
-            limb=[(xx,y+i*2-3),(xx+side*(7+i%2),y-6+i*3),
-                  (xx+side*(13-i%2)+(c.walk if side==1 else -c.walk),y+4+i*2)]
+            lead=(c.walk if (i+side)%2 else -c.walk)
+            lift=c.near_lift if (i+side)%2 else c.far_lift
+            limb=[(xx,y+i*2-3),(xx+side*(7+i%2),y-6+i*3-lift//2),
+                  (xx+side*(13-i%2)+lead,y+4+i*2-lift)]
             c.limb(limb,c.dark if side==-1 else c.base,2)
             c.line(limb[1:],c.light if side==1 else c.base)
     if scorpion:
@@ -438,7 +487,8 @@ def arachnid(c, style):
         c.line([(x-1,y-11),(x+10,y)],c.dark)
     elif not scorpion:
         c.gem(x-3,y-5)
-    f=x+(9 if c.x else 1)
+    f=x+(9+c.action_x if c.x else 1)
+    c.tip=(f+6 if c.x else f,y+3)
     c.poly([(f-6,y+2),(f-2,y-3),(f+4,y-2),(f+7,y+3),(f+4,y+7),(f-3,y+7)],c.dark)
     c.eyes(f-1,y+1)
     if scorpion:
@@ -473,12 +523,13 @@ def beast(c, style):
             c.poly([(x-28,y-12),(x-23,y-15),(x-20,y-12),(x-24,y-6)],c.hot)
     if style=="manticore":
         flier(c,"bat",x,y-7,.75)
-    for off,step,col in ((-9,-stride,c.dark),(9,stride,c.dark),(-6,stride,c.base),(10,-stride,c.light)):
+    for off,step,col,lift in ((-9,-stride,c.dark,c.far_lift),(9,stride,c.dark,c.near_lift),
+                             (-6,stride,c.base,c.near_lift),(10,-stride,c.light,c.far_lift)):
         if not c.x: off=round(off*.65)
         xx=x+off
-        c.limb([(xx,y+4),(xx+step//2,end-5),(xx+step,end-1)],
-               col,5 if big else 3)
-        c.line([(xx+step-2,end),(xx+step+3,end)],c.edge,2)
+        foot=end-lift
+        c.limb([(xx,y+4),(xx+step//2,foot-5),(xx+step,foot-1)],col,5 if big else 3)
+        c.line([(xx+step-2,foot),(xx+step+3,foot)],c.edge,2)
     ww=17 if big or boar else 14 if wolf else 11 if rat else 13
     height=16 if boar else 15 if big else 7 if rat else 10
     chest=14 if style=="bear" else 7 if wolf else 9
@@ -497,7 +548,7 @@ def beast(c, style):
     if boar:
         for i in range(5):
             c.line([(x-9+i*4,y-9),(x-11+i*4,y-12),(x-7+i*4,y-10)],c.dark,2)
-    hx=x+(14 if c.x else 1)+(3 if c.attack and c.x else 0)
+    hx=x+(14+c.action_x if c.x else 1)
     hy=y-1-(1 if c.windup else 0)
     ew=5 if big else 3
     if not c.side:
@@ -506,6 +557,7 @@ def beast(c, style):
     if wolf:
         c.poly([(hx+1,hy-8),(hx+2,hy-18),(hx+9,hy-9)],c.base)
     muzzle=c.x+(9 if rat else 8 if wolf else 7 if boar else 3)
+    c.tip=(hx+muzzle+2,hy+1) if c.x else (hx,hy+3)
     end_y=hy+3 if rat else hy-1 if wolf else hy if boar else hy+1
     c.poly([(hx-7,hy-4),(hx-3,hy-9),(hx+5,hy-9),(hx+9,hy-5),
             (hx+muzzle+4,end_y),(hx+muzzle+1,end_y+3),(hx-2,hy+6),(hx-6,hy+3)],c.light)
@@ -524,9 +576,11 @@ def beast(c, style):
 
 
 def ghost(c, style, index):
-    x=32+c.x
+    x=32+c.x+c.action_x//2
     y=31+c.bob-abs(c.walk)//2-(3 if index>=8 else 0)
     if style=="wisp":
+        y+=round(c.flap*.55)
+        c.tip=(x+7 if c.x else x,y-4)
         c.poly([(x-12,y+9),(x-15,y+4),(x-13,y-3),(x-10,y-9),(x-7,y-6),(x-5,y-12),
                 (x+2,y-17),(x+2,y-11),(x+8,y-14),(x+6,y-6),(x+13,y-3),
                 (x+11,y+6),(x+6,y+12),(x-1,y+14)],c.base)
@@ -536,6 +590,7 @@ def ghost(c, style, index):
         for u,v in ((-15,13),(13,2),(17,8),(-16,-9)):
             c.rect((x+u,y+v,x+u+1,y+v+1),c.light)
         return
+    c.tip=(x+7 if c.x else x,y-4)
     if style in ("wrap","claw","lantern"):
         humanoid(c,"ghost",{"wrap":"chain","claw":"knife","lantern":"lantern"}[style],index)
         if style=="wrap":
@@ -572,8 +627,9 @@ def ghost(c, style, index):
 
 
 def elemental(c, style, index):
-    x=32+c.x//2
+    x=32+c.x//2+c.action_x//2
     y=32+c.bob-(3 if index>=8 else 0)
+    c.tip=(x+8 if c.x else x,y-6+c.action_y)
     if style in ("slab","floes","volcano","magma","coal"):
         w=(17 if index>=8 else 13)
         for side in (-1,1):
@@ -641,13 +697,16 @@ def fungus(c, style, index):
     width=(10,13,17,9,6,11,11,14,19,22)[index]
     ycap=y-(12 if style in ("morel","stinkhorn","bark") else 6)
     stem=blend(c.light,BONE,.35)
+    c.tip=(x+width-2 if c.x else x,ycap+2)
     for side in (-1,1):
         off=side*(4+(3 if index>=8 else 0))+side*c.walk
-        c.limb([(x+side*3,y+13),(x+off,46),(x+off+side,51)],c.base,5 if index>=8 else 3)
-        c.line([(x+off+side-2,51),(x+off+side+2,51)],c.dark,2)
-        arm=x+side*(width//2+4)+(3 if c.attack and side==1 else 0)
-        c.limb([(x+side*4,y+6),(arm,y+5),(arm+side*3,y+10)],c.dark,4)
-        c.line([(arm,y+5),(arm+side*2,y+9)],c.light,2)
+        foot=51-(c.near_lift if side==1 else c.far_lift)
+        c.limb([(x+side*3,y+13),(x+off,foot-5),(x+off+side,foot)],c.base,5 if index>=8 else 3)
+        c.line([(x+off+side-2,foot),(x+off+side+2,foot)],c.dark,2)
+        arm=x+side*(width//2+4)+(c.action_x if side==1 else -c.action_x//2)
+        wrist=y+10+c.action_y
+        c.limb([(x+side*4,y+6),(arm,wrist-5),(arm+side*3,wrist)],c.dark,4)
+        c.line([(arm,wrist-5),(arm+side*2,wrist-1)],c.light,2)
     c.poly([(x-7,y),(x-4,y-6),(x+5,y-5),(x+8,y+1),(x+6,y+15),
             (x+2,y+18),(x-5,y+15),(x-8,y+8)],stem)
     c.line([(x-4,y+5),(x-4,y+13),(x-1,y+15)],c.light,2)
@@ -754,7 +813,8 @@ def construct(c, style, index):
             c.poly([(x-11,y+8),(x-9,y-1),(x-3,y-7),(x+8,y-7),(x+11,y-2),
                     (x+10,y+9),(x+3,y+14),(x-6,y+13)],c.base)
             c.d.ellipse((x-6,y-4,x+7,y+10),fill=c.dark,outline=c.light)
-            x2=x+(14 if c.x else 4)
+            x2=x+(14 if c.x else 4)+c.action_x//2
+            c.tip=(x2,y-(5 if c.windup else 3))
             if c.front:
                 barrel=[(x+2,y+1),(x2,y-(5 if c.windup else 3))]
                 c.limb(barrel,METAL,6)
@@ -845,7 +905,7 @@ def drake(c, style, index):
         for sign in (1,-1):
             spread=21 if index>=8 else 15
             u=x-5+sign*3
-            wave=(0,-2,-5,3,5,1,7)[c.pose]
+            wave=c.flap
             v=y-8
             span=spread*(.48 if c.side and sign==1 else 1)
             path=[(u,v+9),(u+sign*7,v-6+wave//2),(u+sign*span,v-13+wave),
@@ -855,10 +915,11 @@ def drake(c, style, index):
             c.line(path[1:3],c.light,2)
             c.line([path[1],path[5],path[6]],c.light)
     if style!="wyvern":
-        for off,step,shade in ((-7,c.walk,c.dark),(10,-c.walk,c.dark),(-9,-c.walk,c.base),(8,c.walk,c.light)):
+        for off,step,shade,lift in ((-7,c.walk,c.dark,c.near_lift),(10,-c.walk,c.dark,c.far_lift),
+                                   (-9,-c.walk,c.base,c.far_lift),(8,c.walk,c.light,c.near_lift)):
             u=x+off
-            c.limb([(u,y+5),(u+step//2,46),(u+step,51)],shade,4)
-            c.line([(u+step-2,51),(u+step+2,51)],c.dark,2)
+            c.limb([(u,y+5),(u+step//2,46-lift),(u+step,51-lift)],shade,4)
+            c.line([(u+step-2,51-lift),(u+step+2,51-lift)],c.dark,2)
     c.poly([(x-wide,y-1),(x-wide+4,y-7),(x+2,y-10),(x+11,y-8),
             (x+wide,y),(x+wide-1,y+7),(x+5,y+10),(x-8,y+8),(x-wide,y+4)],c.base)
     c.poly([(x-wide+2,y),(x-7,y-7),(x+2,y-9),(x+10,y-7),
@@ -880,7 +941,7 @@ def drake(c, style, index):
                     (neck+6,y-14),(neck+1,y-11)],c.light)
             if c.front: c.rect((neck+1,y-17,neck+2,y-16),c.deep)
         y-=5
-    head=neck+(2 if c.attack and c.x else 0)
+    head=neck+(c.action_x if c.x else 0)
     snout=(16 if index>=8 else 13) if c.x else 9
     c.poly([(head-6,y-4),(head-4,y-12),(head+3,y-15),(head+8,y-12),
             (head+9,y-9),(head+snout,y-7),(head+snout,y-4),
@@ -894,6 +955,7 @@ def drake(c, style, index):
                 (head+4,y-13)],c.hot)
     if style not in ("small","lizard"):
         c.poly([(head-5,y-9),(head-8,y-14),(head-6,y-19),(head-3,y-15),(head,y-12)],c.light)
+    c.tip=(head+snout,y-5) if c.x else (head+3,y-5)
     if c.front:
         c.eyes(head-2,y-9)
         c.line([(head+6,y-3),(head+snout-1,y-4)],c.dark)
@@ -901,7 +963,7 @@ def drake(c, style, index):
 
 
 def paint(family, style, index, palette, view, pose):
-    c=Cel(palette,view,pose)
+    c=Cel(palette,view,pose,family,style)
     if family=="oozes":
         ooze(c,style)
     elif family in ("goblins","bones"):
@@ -922,42 +984,158 @@ def paint(family, style, index, palette, view, pose):
         drake(c,style,index)
     else:
         raise ValueError(f"Unknown family {family}")
-    return c.image
+    if 30<=pose<=32:
+        c.image=defeat(c.image,pose-30,family,view,MARGIN)
+    elif 33<=pose<=35:
+        # Read as a roar or a braced power-up from the back as well as the front.
+        c.image=pixel_rise(c.image, .055*(pose-32), c.action_x, MARGIN)
+    return c.image,c.tip
+
+
+def pixel_rise(image, compression, bend, margin):
+    """Bend or compress in pixel rows while holding the creature's ground point."""
+    ground=52+margin
+    out=Image.new("RGBA",image.size)
+    bounds=image.getbbox()
+    for y in range(max(0,bounds[1]-6),min(image.height,bounds[3]+4)):
+        rise=max(0,ground-y)
+        source=round(ground-rise/(1-compression)) if y<ground else y
+        if source<0 or source>=image.height:
+            continue
+        dx=round(bend*(rise/ground)**1.2)
+        out.paste(image.crop((0,source,image.width,source+1)),(dx,y))
+    return out
+
+
+def defeat(image, phase, family, view, margin):
+    left,top,right,bottom=image.getbbox()
+    fallen=image.crop((left,top,right,bottom))
+    if family in ("haunts","elementals"):
+        fallen=fallen.resize((fallen.width,max(1,round(fallen.height*(.92-.21*phase)))),
+                             Image.Resampling.NEAREST)
+        pixels=fallen.load()
+        for y in range(fallen.height):
+            for x in range(fallen.width):
+                if pixels[x,y][3] and ((x*7+y*3)%11)<(phase*2+y%3):
+                    pixels[x,y]=(0,0,0,0)
+        dx=0
+    elif family=="oozes":
+        fallen=fallen.resize((fallen.width,max(1,round(fallen.height*(.66-.20*phase)))),
+                             Image.Resampling.NEAREST)
+        dx=0
+    else:
+        # Rotate a falling body in two readable steps, then settle the silhouette along the floor.
+        fallen=fallen.rotate((18,40,70)[phase]*(1 if view in (0,1,4) else -1),
+                              expand=True,resample=Image.Resampling.NEAREST)
+        fallen=fallen.crop(fallen.getbbox())
+        fallen=fallen.resize((fallen.width,max(1,round(fallen.height*(.86-.15*phase)))),
+                             Image.Resampling.NEAREST)
+        dx=(0,-2,-4)[phase] if view in (0,1,4) else 0
+    out=Image.new("RGBA",image.size)
+    out.paste(fallen,(32+margin-fallen.width//2+dx,53+margin-fallen.height))
+    return out
 
 
 def fit_cels(cels):
-    bounds=[cel.getbbox() for cel in cels]
+    bounds=[cel.getbbox() for cel,tip in cels]
     cx,gy=32+MARGIN,52+MARGIN
     reach_x=max(max(cx-l,r-cx) for l,t,r,b in bounds)
     reach_y=max(gy-t for l,t,r,b in bounds)
     scale=min(1,30/reach_x,50/reach_y)
-    for cel,(l,t,r,b) in zip(cels,bounds):
+    for (cel,tip),(l,t,r,b) in zip(cels,bounds):
         sprite=cel.crop((l,t,r,b))
         if scale<1:
             sprite=sprite.resize((round(sprite.width*scale),round(sprite.height*scale)),Image.Resampling.NEAREST)
         fitted=Image.new("RGBA",(CELL,CELL))
         fitted.paste(sprite,(32+round((l-cx)*scale),52+round((t-gy)*scale)))
-        yield fitted
+        x,y=tip
+        yield fitted,(32+round((x-32)*scale),52+round((y-52)*scale))
+
+
+def crop(atlas,col,row):
+    return atlas.crop((col*CELL,row*CELL,(col+1)*CELL,(row+1)*CELL))
+
+
+def legacy_cels(motion,bows,index,view):
+    row=index*5+view
+    idle=crop(motion,0,row)
+    # Preserve the existing actor art and its 19 locomotion cells. Groundline stays fixed in the new poses.
+    locomotion=[crop(motion,col,row) for col in range(19)]
+    # A few legacy front views used the same cycle at both speeds.
+    if all(walk.tobytes()==run.tobytes() for walk,run in zip(locomotion[1:9],locomotion[9:17])):
+        for i,(dip,bend) in enumerate(((.07,-1),(.01,-2),(-.045,-1),(.01,0),
+                                      (.07,1),(.01,2),(-.045,1),(.01,0)),9):
+            locomotion[i]=pixel_rise(locomotion[i],dip,bend,0)
+    for cel in locomotion:
+        yield cel,(40,27)
+    for skill in (False,True):
+        for stage in range(4):
+            if index==2:
+                source=crop(bows,stage*17,(8*5)+view)
+                raw=bows.getpixel((stage*17,45*CELL+8*5+view))
+                tip=raw[:2] if raw[3] else (42,29)
+                yield source,tip
+            else:
+                scale,bend=((.04,-3),(.08,-6),(-.06,5),(.01,3))[stage]
+                if skill:
+                    scale-=.035
+                    bend+=(-2,-2,3,1)[stage]
+                dx=bend if view in (0,1,4) else 0
+                frame=pixel_rise(idle,scale,dx,0)
+                yield frame,(max(5,min(59,40+dx)) if view in (0,1,4) else 32,27)
+    for dip,bend in ((.06,-3),(.2,-9),(.11,-5)):
+        yield pixel_rise(idle,dip,bend if view in (0,1,4) else 0,0),(40,27)
+    for phase in range(3):
+        yield defeat(idle,phase,"classic",view,0),(40,27)
+    for dip,bend in ((.12,-2),(-.09,3),(.035,0)):
+        yield pixel_rise(idle,dip,bend if view in (0,1,4) else 0,0),(40,27)
+
+
+def write_atlas(family,monsters,columns,portraits,offset,make_cels):
+    atlas=Image.new("RGBA",(columns*CELL,len(monsters)*5*CELL+1))
+    last=atlas.height-1
+    for index,_ in enumerate(monsters):
+        for view in range(5):
+            row=index*5+view
+            for col,(cel,tip) in enumerate(make_cels(index,view)):
+                atlas.paste(cel,(col*CELL,row*CELL))
+                x,y=(max(1,min(CELL-2,n)) for n in tip)
+                atlas.putpixel((row*columns+col,last),(x,y,0,255))
+                if view==1 and col==0:
+                    pi=offset+index
+                    portraits.paste(cel,((pi%11)*CELL,(pi//11)*CELL))
+    atlas.save(OUT/f"{family}.webp",lossless=True,method=4)
 
 
 def main():
     source=(ROOT/"js"/"party-monsters.js").read_text(encoding="utf-8-sig")
-    families=json.loads(source.split("const families = ",1)[1].split(";\n",1)[0])
+    families=json.loads(source.split("const families = ",1)[1].split(";"+chr(10),1)[0])
+    motion_source=(ROOT/"js"/"party-enemy-motion.js").read_text(encoding="utf-8-sig")
+    columns=json.loads(motion_source.split("const clips = ",1)[1].split(";",1)[0])["columns"]
+    classic=json.loads(motion_source.split("const classic=",1)[1].split(";",1)[0])
     OUT.mkdir(parents=True,exist_ok=True)
+    portraits=Image.new("RGBA",(11*CELL,10*CELL))
+    old_motion=Image.open(ARENA/"enemies-motion.webp").convert("RGBA")
+    bows=Image.open(ARENA/"bow-motion.webp").convert("RGBA")
+    write_atlas("classic",classic,columns,portraits,0,lambda i,v:legacy_cels(old_motion,bows,i,v))
+    offset=len(classic)
     for family in families:
         monsters=family["enemies"]
         family=family["id"]
         colors=COLORS[family].split()
         assert len(colors)==3*len(monsters),family
-        atlas=Image.new("RGBA",(7*CELL,len(monsters)*5*CELL))
-        for index,monster in enumerate(monsters):
-            style=monster[8]
-            palette=colors[index*3:index*3+3]
-            cels=[paint(family,style,index,palette,view,pose) for view in range(5) for pose in range(7)]
-            for cell,cel in enumerate(fit_cels(cels)):
-                row,column=divmod(cell,7)
-                atlas.paste(cel,(column*CELL,(index*5+row)*CELL))
-        atlas.save(OUT/f"{family}.webp",lossless=True,method=6)
+        fitted=[]
+        def make_cels(index,view):
+            if view==0:
+                palette=colors[index*3:index*3+3]
+                cels=[paint(family,monsters[index][8],index,palette,direction,pose)
+                      for direction in range(5) for pose in range(columns)]
+                fitted[:]=fit_cels(cels)
+            a=view*columns
+            return fitted[a:a+columns]
+        write_atlas(family,monsters,columns,portraits,offset,make_cels)
+        offset+=len(monsters)
+    portraits.save(OUT/"portraits.webp",lossless=True,method=4)
 
 
 if __name__=="__main__":

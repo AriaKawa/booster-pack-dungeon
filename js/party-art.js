@@ -102,13 +102,17 @@
   function unitSprite(d,u,pose,dy=0,fade=1) {
     const scale=spriteScale(u);
     const frame=pose.freeze?{...u.frame,column:0}:u.frame;
+    const enemy=u.look?!!u.look.enemy:u.side==='enemy',id=u.look?.id||u.id;
     const draw=(context,x,y,size)=>{
-      if(pose.cel!=null) context.drawImage(hurtCel(u,pose.cel),x,y,size,size);
+      if(enemy&&A.enemyMotion.art[id]&&pose.bow==null) {
+        const column=pose.cel==null?pose.monster:A.enemyMotion.clips.hurt+pose.cel;
+        A.media.locomote(context,id,true,frame,x,y,size,size,column);
+      } else if(pose.cel!=null) context.drawImage(hurtCel(u,pose.cel),x,y,size,size);
       else if(pose.bow!=null && !pose.freeze)
         A.media.bowPose(context,A.vfx.bowRow(u),frame,pose.bow,x,y,size);
       else if(pose.action && !pose.freeze)
         A.media.actionPose(context,pose.action.clip,frame,pose.action.phase,x,y,size);
-      else A.media.locomote(context,u.look?.id||u.id,u.look?!!u.look.enemy:u.side==='enemy',frame,x,y,size,size,pose.freeze?null:pose.monster);
+      else A.media.locomote(context,id,enemy,frame,x,y,size,size);
     };
     // Echoes are tinted copies of their owner; raised dead borrow enemy art, tinted so they read as allies.
     const shade=u.look?.enemy?'hue-rotate(150deg) saturate(.55) brightness(1.15)':
@@ -178,7 +182,7 @@
     const keyed=new Map(sample.map(u=>[u.uid,u]));
     const pending=new Map();
     const fx=visibleEffects.map(item=>{
-      const {event,start,release,windup,age,clip}=item;
+      const {event,start,release,windup,age,clip,enemyAction}=item;
       let launchFrom=null;
       if(release && frameAt && age>=release+windup) {
         const time=start+windup+release,tick=Math.floor(time);
@@ -188,7 +192,8 @@
           const next=at(tick+1)||u,fraction=time-tick;
           const world=position(u,next,at(tick-1),at(tick+2),fraction);
           const frame=A.locomotion.sample(u,next,fraction,event.facing);
-          const tip=clip?A.media.actionTip(clip,frame):A.media.bowTip(A.vfx.bowRow(u),frame);
+          const tip=enemyAction?A.media.monsterTip(u.id,frame.view,enemyAction.column+2):
+            clip?A.media.actionTip(clip,frame):A.media.bowTip(A.vfx.bowRow(u),frame);
           const pixel=spriteScale(u)/cell;
           launchFrom={cx:world.cx+(tip.x-cell/2)*pixel*(frame.mirror?-1:1),
             cy:world.cy+8+(tip.y-ground)*pixel};
@@ -213,7 +218,8 @@
     for(const u of sample) {
       const x=u.cx,y=u.cy;
       drawCoverThrough(y);
-      const animate=u.side==='party'&&!u.echo&&ownedHeroes?.[u.id]===true;
+      const enemyPose=u.side==='enemy'&&A.enemyMotion.art[u.id];
+      const animate=!!enemyPose||(u.side==='party'&&!u.echo&&!u.look&&ownedHeroes?.[u.id]===true);
       const pose=A.vfx.pose(u,fx,reduced.matches,animate);
       const hp=Math.min(u.max,u.hp+(pending.get(u.uid)?.hp||0));
       const shield=u.shield+(pending.get(u.uid)?.shield||0);
@@ -221,7 +227,10 @@
         const death=fx.find(item=>item.event.type==='death'&&item.event.to===u.uid);
         if(death) {
           const time=Math.max(0,A.vfx.hitAge(death));
-          if(time<5) unitSprite(d,u,pose,time*.4,1-time/5);
+          if(enemyPose&&!reduced.matches&&time<6.5) {
+            const monster=A.enemyMotion.clips.defeat+Math.min(2,Math.floor(time/1.8));
+            unitSprite(d,u,{...pose,cel:null,monster,freeze:true},0,1-Math.max(0,time-3)/3.5);
+          } else if(time<5) unitSprite(d,u,pose,time*.4,1-time/5);
         }
         continue;
       }
