@@ -81,41 +81,83 @@
 }
 :is(.camp-page,.dungeon-page) .tag.gold {color:#e9cb8d;border-color:#746548}
 
-.hub {background:#18130b}
-.hub .clearing::after {
-  content:'';position:absolute;inset:0;
-  background:radial-gradient(ellipse at 50% 49%,transparent 34%,#19130973 100%),linear-gradient(transparent 58%,#1a140c8c);
+/* Full-viewport camp menu */
+#game.hub{
+  width:100%;min-height:100vh;min-height:100dvh;isolation:isolate;
+  display:grid;grid-template-rows:auto auto 1fr auto;justify-items:center;row-gap:12px;
+  padding:clamp(10px,1.8dvh,20px) clamp(12px,2.5vw,36px) clamp(16px,5dvh,44px);
+  background:#1a2420
 }
-.hub .wordmark {width:min(46%,660px);top:8%;filter:drop-shadow(0 8px 0 #231d1280)}
-.hub .hub-stats {padding:5px;clip-path:none;border-color:#867968;border-radius:6px;background:#20190fed;gap:5px}
-.hub .hub-actions {
-  top:37%;
-  width:min(40%,380px);
-  padding:clamp(11px,2vw,22px);
-  border:1px solid #90837179;
-  border-radius:8px;
-  background:linear-gradient(145deg,#292014e8,#1e170ef5);
-  box-shadow:inset 0 0 0 3px #211a10,0 14px 30px #1711085c;
+#game.hub .clearing{
+  position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:
+    linear-gradient(180deg,#0e171599,transparent 26%,transparent 62%,#0d1514bd),
+    url('assets/open-trail/clearing-dusk.webp') center 59%/cover no-repeat #1a2420
 }
-.hub-run-actions{display:flex;gap:7px}
-.hub .hub-run-actions>.button{flex:1;min-width:0;font-size:clamp(19px,2.7vw,33px)}
-.hub .hub-run-actions>.secondary{background:#312719}
-.hub .hub-actions>.row {gap:7px}
-.hub .hub-actions .small {flex:1;min-width:0;background:#312719}
-.hub .hub-shortcuts {grid-template-columns:repeat(4,minmax(0,1fr));width:min(60%,560px);bottom:6%;gap:7px}
-.hub .hub-shortcut {
-  background:#221c12eb;border:1px solid #736653;border-radius:6px;padding:6px 3px 8px;gap:3px;
-  color:#eee6cd;font:400 clamp(17px,2.5vw,25px)/1 var(--vault-title);text-transform:uppercase;
-  text-shadow:0 2px #0b0906;box-shadow:0 4px #0f0c08;
+#game.hub .hub-stats{
+  grid-row:1;justify-self:end;gap:clamp(8px,1.3vw,18px);
+  padding:0;color:#eef0e2;text-shadow:0 2px #111a16;
+  font:400 clamp(16px,1.65vw,23px)/1 var(--vault-title)
 }
-.hub .hub-shortcut:hover,.hub .hub-shortcut:focus-visible {border-color:#d6ba79;background:#372d1f}
-.hub .medallion {
-  width:clamp(31px,4.4vw,50px);border:0;box-shadow:none;background:transparent;
+#game.hub .hub-stats span{display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:none}
+#game.hub .hub-stats :is(.gold,.shards){color:inherit}
+#game.hub .hub-stats img{width:14px;height:14px;margin:0}
+#game.hub .wordmark{
+  grid-row:2;width:min(42vw,680px,78dvh);height:auto;
+  filter:drop-shadow(0 5px 0 #10191180)
 }
-.hub .medallion img {width:84%;height:84%}
-.hub .bubble {
-  top:5px;left:auto;right:8px;width:21px;height:21px;line-height:19px;
-  border-color:#e5c983;background:#564324;color:#ffe5b0;font-size:16px;
+#game.hub .hub-actions{
+  grid-row:3;align-self:start;width:min(450px,100%);text-align:center;margin-top:clamp(12px,6.4dvh,58px)
+}
+.hub-run-actions{display:flex;justify-content:center;gap:clamp(12px,3vw,36px)}
+#game.hub .hub-actions .row{justify-content:center;gap:clamp(12px,2vw,24px);margin:4px 0 0}
+#game.hub :is(.hub-actions .button,.hub-shortcut){
+  padding:5px 8px;min-width:0;border:0;background:none;box-shadow:none;clip-path:none;
+  color:#f1f0df;text-shadow:0 2px #101711,1px 0 #101711,-1px 0 #101711,0 0 9px #0c1411;
+  font:400 clamp(20px,2.3vw,28px)/1.08 var(--vault-title);
+  transition:color .14s
+}
+#game.hub :is(.hub-actions .button,.hub-shortcut):is(:hover,:focus-visible){
+  color:#ffe1a2;outline:none;text-decoration:underline;text-underline-offset:.22em
+}
+#game.hub .hub-run-actions .button{
+  min-height:44px;font-size:clamp(28px,3.25vw,46px);letter-spacing:.035em
+}
+#game.hub .hub-run-actions .primary{color:#ffdf9d}
+#game.hub .hub-run-actions .secondary{color:#e9ead9}
+#game.hub .hub-actions .small{min-height:35px;font-size:clamp(18px,1.9vw,25px)}
+#game.hub .hub-shortcuts{
+  grid-row:4;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  width:min(580px,100%);gap:clamp(4px,1.5vw,20px)
+}
+#game.hub .hub-shortcut{
+  display:grid;place-items:center;align-content:center;gap:5px;position:relative;
+  min-height:58px;text-transform:uppercase;white-space:nowrap
+}
+#game.hub .medallion{
+  display:grid;place-items:center;width:clamp(33px,4.5vw,56px);aspect-ratio:1;
+  filter:drop-shadow(0 2px 2px #0d1711);transition:filter .14s,transform .14s
+}
+#game.hub .medallion img{width:86%;height:86%;object-fit:contain;image-rendering:pixelated}
+#game.hub .hub-shortcut:is(:hover,:focus-visible) .medallion{
+  filter:brightness(1.22) drop-shadow(0 3px 3px #0a120c);transform:translateY(-2px)
+}
+#game.hub .bubble{
+  position:absolute;top:5px;left:calc(50% + 17px);color:#ffe4a0;
+  font:400 clamp(15px,1.5vw,21px)/1 var(--vault-title)
+}
+@media(max-width:700px) and (orientation:portrait){
+  #game.hub .clearing{background-position:center,12% center}
+  #game.hub .wordmark{width:min(88vw,490px)}
+  #game.hub .hub-actions{margin-top:clamp(24px,9dvh,76px)}
+  #game.hub .hub-shortcut{font-size:clamp(15px,4.4vw,21px)}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #game.hub{row-gap:6px;padding-block:8px 11px}
+  #game.hub .hub-actions{margin-top:clamp(4px,2dvh,12px)}
+  #game.hub .hub-run-actions .button{font-size:clamp(22px,6dvh,34px);min-height:35px}
+  #game.hub .hub-shortcut{font-size:18px;padding-block:2px;min-height:44px}
+  #game.hub .medallion{width:32px}
 }
 
 /* Expedition difficulty selection */
@@ -270,16 +312,6 @@
   :is(.camp-page,.dungeon-page,.opening) .top strong {min-width:min-content}
   :is(.camp-page,.dungeon-page,.opening) .currencies,.hub .hub-stats {gap:4px;font-size:17px}
   :is(.camp-page,.dungeon-page,.opening) .currencies span,.hub .hub-stats span {padding:4px}
-  .hub .hub-actions {top:35%;width:48%;padding:6px}
-  .hub .hub-run-actions>.button {font-size:clamp(14px,4.4vw,21px);min-height:31px;padding:4px}
-  .hub .hub-actions .small {font-size:15px;min-height:26px;padding:4px}
-  .hub .hub-actions>.row {margin-top:5px}
-  .hub .hub-shortcuts {width:76%;bottom:4%}
-  .hub .hub-shortcut {font-size:14px;padding:2px 0 3px}
-  .hub .medallion {width:26px}
-  .hub .bubble {width:16px;height:16px;line-height:14px;font-size:13px;right:4px;top:3px}
-  .hub .hub-stats {font-size:14px;top:1.5%;right:1.5%}
-  .hub .hub-stats img {width:9px;height:9px}
   #game.camp-page::before{top:-28%}
   #game.camp-page .page-heading{margin:34px auto 23px}
   #game.camp-page .page-heading h1{font-size:clamp(32px,9vw,44px)}
@@ -473,17 +505,6 @@
 @keyframes card-front {from {transform:rotateY(180deg)} to {transform:rotateY(0)}}
 @keyframes card-back {from {transform:rotateY(0)} to {transform:rotateY(-180deg)}}
 
-@media(max-width:590px) and (orientation:portrait) {
-  .hub {width:100%;height:100dvh;min-height:100dvh!important;top:0;transform:none}
-  .hub .clearing {background-position:40% center}
-  .hub .wordmark {width:80%;top:13%}
-  .hub .hub-actions {top:37%;width:76%;padding:11px}
-  .hub .hub-run-actions>.button {font-size:clamp(18px,5.2vw,26px);min-height:39px}
-  .hub .hub-actions .small {font-size:20px;min-height:34px}
-  .hub .hub-shortcuts {width:94%;bottom:12%}
-  .hub .hub-shortcut {font-size:21px;padding:5px 0 7px}
-  .hub .medallion {width:38px}
-}
 @media(max-height:620px) and (orientation:landscape) {
   .seal-stage {padding-block:13px 17px;grid-template-rows:auto minmax(240px,1fr) auto}
   .tear-pack {width:clamp(194px,calc((100dvh - 225px) * .83636),326px)}
