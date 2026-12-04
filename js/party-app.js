@@ -314,16 +314,15 @@
       <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
     </div>`);
   }
-  // Wren uses the original clearing illustration. Each of these starters has a seated cutout.
-  const campPortraits=new Set(['flint','reed','moss','cinder','briar','moth','boar','yarrow','kite']);
+  const campPortraits=new Set(['flint','wren','reed','moss','cinder','briar','moth','boar','yarrow','kite']);
   function hub() {
     const resumable=!!(p.run||p.draft),starter=A.selectedStarter(p);
-    const occupant=campPortraits.has(starter)?`<div class="camp-occupant" data-camp-hero="${starter}" hidden>
-      <img src="assets/open-trail/camp-starters/empty-seat.webp" width="500" height="500" alt="" draggable="false">
-      <img src="assets/open-trail/camp-starters/${starter}.webp?v=pixel2" width="500" height="500" alt="" draggable="false">
-    </div>`:'';
+    const sitter=campPortraits.has(starter)?starter:'wren';
     const item=(act,name,medal,count)=>`<button class="hub-shortcut" data-act="go" data-to="${act}">${med(medal)}<span>${name}</span>${count?`<b class="bubble">${count}</b>`:''}</button>`;
-    set(`<div class="clearing" aria-hidden="true"><div class="clearing-art">${occupant}<i class="camp-fire"></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
+    set(`<div class="clearing" aria-hidden="true"><div class="clearing-art">
+      <img class="camp-occupant" data-camp-hero="${sitter}" src="assets/open-trail/camp-starters/${sitter}.webp?v=rest1"
+        width="500" height="500" alt="" decoding="async" draggable="false">
+      <i class="camp-fire"></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
       <img class="wordmark" src="assets/open-trail/wordmark.png" alt="Booster Pack Dungeon">
       <div class="hub-actions">
         <div class="hub-run-actions">
@@ -333,11 +332,6 @@
         <div class="row">${button('options','Options','small')}${button('help','How to Play','small')}</div>
       </div>
       <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('merchant','Packs','pack',permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0))}${item('party','Party','cards')}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
-    const seated=root.querySelector('.camp-occupant');
-    // Reveal both layers together so an unloaded portrait never exposes an empty seat.
-    if(seated) Promise.all([...seated.querySelectorAll('img')].map(img=>img.decode())).then(()=>{
-      if(seated.isConnected) seated.hidden=false;
-    },()=>{});
   }
   function campTree() {
     const points=A.campPoints(p);
