@@ -237,10 +237,6 @@ kbd{border:1px solid var(--rim);background:var(--ink);padding:1px 4px}
   background:radial-gradient(ellipse at 45% 45%,#2e251988,transparent 68%),#130f09;
   box-shadow:inset 0 0 0 2px #2c2316,0 5px 15px #090602ab
 }
-.manage-frame::before{
-  content:'';position:absolute;inset:1px;z-index:-1;pointer-events:none;
-  background:url('assets/ui/hall.webp') center/cover;opacity:.12
-}
 .manage-frame.party{--board-edge:#716254}
 .manage-frame.relics{--board-edge:#675773}
 .manage-frame.modifiers{--board-edge:#665466}

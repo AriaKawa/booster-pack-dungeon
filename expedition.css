@@ -413,7 +413,6 @@ html,body{background:#120c08}
 #game .panel,#game .manage-frame,#game .pack-shop,#game .battle-side,#game .result,#dialog{
   clip-path:none;border:0;border-radius:14px;background:var(--t-surface);
   box-shadow:var(--t-edge),0 18px 42px rgba(0,0,0,.5)}
-#game .manage-frame::before{opacity:.16}
 #game .manage-icon,#game .battle-member,#game .manage-booster,#game .choice,#game .gear-slot,#game .synergy,#game .hero-card{
   clip-path:none;border:0;border-radius:10px;background:rgba(255,214,150,.045);box-shadow:var(--t-edge)}
 #game .hero-card{border-left:3px solid var(--rarity);background:linear-gradient(90deg,rgba(255,214,150,.07),rgba(255,214,150,.02))}
@@ -538,21 +537,79 @@ html,body{background:#120c08}
 #game.dungeon-page .result.choosing .scene{display:none}
 #game.dungeon-page .result.detailed .scene{width:min(240px,60%)}
 
-/* ===== Management overhaul: real tabs, shop, upgrade points, party board, collection ===== */
-.management-page{--accent:#e88b3c}
-.manage-frame.party{--accent:#e88b3c}.manage-frame.upgrade{--accent:#e6c25a}.manage-frame.collection{--accent:#cdbb98}
-.manage-frame.relics{--accent:#b680dc}.manage-frame.modifiers{--accent:#de7d9e}
-.manage-tab.party{--tab:#e88b3c}.manage-tab.upgrade{--tab:#e6c25a}.manage-tab.collection{--tab:#cdbb98}.manage-tab.relics{--tab:#b680dc}.manage-tab.modifiers{--tab:#de7d9e}
+/* ===== Management palette ===== */
+#game.management-page{
+  --accent:#86ddb7;--menu-ink:#0d1119;
+  --menu-edge:color-mix(in srgb,var(--accent) 36%,var(--menu-ink));
+  --menu-surface:color-mix(in srgb,var(--accent) 10%,var(--menu-ink));
+  --menu-raised:color-mix(in srgb,var(--accent) 17%,var(--menu-ink));
+  --menu-hover:color-mix(in srgb,var(--accent) 24%,var(--menu-ink));
+  --t-brass:var(--accent);--t-parchment:#eceef2;--t-text:#e3e7ee;--t-muted:#b6bfcb;
+  --t-edge:inset 0 0 0 1px color-mix(in srgb,var(--accent) 24%,transparent),inset 0 1px #ffffff0d;
+  --focus:var(--accent);--quiet:var(--t-muted);
+  background:var(--menu-ink);color:var(--t-text)
+}
+.manage-tab.party{--accent:#86ddb7}
+#game.management-page:has(.manage-frame.upgrade),.manage-tab.upgrade{--accent:#8bcdff}
+#game.management-page:has(.manage-frame.collection),.manage-tab.collection{--accent:#e7d083}
+#game.management-page:has(.manage-frame.relics),.manage-tab.relics{--accent:#c9a4f5}
+#game.management-page:has(.manage-frame.modifiers),.manage-tab.modifiers{--accent:#f49db1}
 #game .manage-header{align-items:flex-end;padding:0 0 0 2px}
 #game .manage-tabs{display:flex;gap:4px;align-items:flex-end;margin-bottom:-2px;position:relative;z-index:3}
-#game .manage-tab{border-radius:0;border:2px solid color-mix(in srgb,var(--tab) 45%,#120c08);border-bottom:0;
-  background:linear-gradient(#2a1d13,#1a120c);color:color-mix(in srgb,var(--tab) 70%,#7d6a55);
-  padding:7px 16px 6px;min-width:0;font-size:clamp(17px,1.8vw,24px);box-shadow:inset 0 2px rgba(255,230,190,.06);
-  transform:translateY(3px);transition:transform .12s,color .12s}
-#game .manage-tab:hover{transform:translateY(1px);color:var(--tab)}
-#game .manage-tab[aria-current=page]{transform:none;border-color:var(--tab);color:var(--tab);padding-bottom:10px;
-  background:linear-gradient(color-mix(in srgb,var(--tab) 18%,#24180f),#1d140d);box-shadow:inset 0 2px rgba(255,235,200,.14)}
-#game .manage-frame{border-radius:0 6px 6px 6px;box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 0 4px #120c08,0 18px 42px rgba(0,0,0,.5)}
+#game .manage-tab{
+  border-radius:5px 5px 0 0;border:1px solid color-mix(in srgb,var(--accent) 44%,var(--menu-ink));border-bottom:0;
+  background:color-mix(in srgb,var(--accent) 12%,var(--menu-ink));color:var(--accent);
+  padding:7px 16px 6px;min-width:0;font-size:clamp(17px,1.8vw,24px);box-shadow:inset 0 1px #ffffff12;
+  text-shadow:0 2px var(--menu-ink);transition:transform .12s,background-color .12s
+}
+#game .manage-tab:hover{background:color-mix(in srgb,var(--accent) 23%,var(--menu-ink))}
+#game .manage-tab[aria-current=page]{
+  border-color:var(--accent);color:var(--accent);padding-bottom:10px;
+  background:color-mix(in srgb,var(--accent) 28%,var(--menu-ink));box-shadow:inset 0 2px #ffffff21
+}
+#game.management-page .manage-frame{
+  border-radius:5px 6px 6px 6px;
+  background:
+    radial-gradient(120% 100% at 14% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 78%),
+    linear-gradient(145deg,#080b141a,#080b14b5),
+    var(--menu-ink) url('assets/ui/management-texture.webp') center/cover;
+  box-shadow:inset 0 0 0 1px var(--menu-edge),0 12px 30px #0006
+}
+#game.management-page .pack-shop{background:linear-gradient(var(--menu-surface),var(--menu-ink))}
+#game.management-page :is(.button,.manage-icon,.manage-booster,.manage-party,.party-slot,.relic-card,.plan-card){
+  background:var(--menu-surface);box-shadow:var(--t-edge)
+}
+#game.management-page :is(.button,.manage-icon,.manage-booster,.party-slot,.relic-card,.plan-card):hover{
+  background:var(--menu-raised)
+}
+#game.management-page :is(.manage-icon,.party-slot,.hero-slot,.relic-card,.plan-card).current{
+  background:var(--menu-raised);box-shadow:inset 0 0 0 2px var(--accent)
+}
+#game.management-page .party-slot{box-shadow:var(--t-edge),inset 3px 0 var(--rarity)}
+#game.management-page .party-slot.current{box-shadow:inset 0 0 0 2px var(--accent),inset 4px 0 var(--rarity)}
+#game.management-page .hero-slot.current{box-shadow:inset 0 0 0 2px var(--accent),inset 0 -4px var(--rarity)}
+#game.management-page .manage-party{border-color:var(--menu-edge)}
+#game.management-page .manage-hero.current::before{background:var(--accent);box-shadow:0 0 4px var(--accent)}
+#game.management-page .button.primary{
+  color:var(--menu-ink);background:linear-gradient(color-mix(in srgb,var(--accent) 77%,white),var(--accent));
+  box-shadow:inset 0 1px #ffffff80,0 4px 14px #0005
+}
+#game.management-page .button.primary:hover{background:color-mix(in srgb,var(--accent) 76%,white)}
+#game.management-page :is(button,a):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#game.management-page .manage-options span{color:var(--t-muted)}
+#game.management-page .card-board-head{background:linear-gradient(90deg,var(--menu-raised),var(--menu-surface))}
+#game.management-page .hero-card{background:linear-gradient(90deg,var(--menu-raised),var(--menu-surface))}
+#game.management-page .hero-slot{background:radial-gradient(90% 70% at 50% 30%,color-mix(in srgb,var(--rarity) 16%,var(--menu-surface)),var(--menu-surface) 80%)}
+#game.management-page .vital{background:var(--menu-ink);box-shadow:var(--t-edge)}
+#game.management-page :is(.kit-part,.hero-card-part){border-left-color:var(--menu-edge)}
+#game.management-page :is(.kit-part,.hero-card-part) h3{color:var(--accent)}
+#game.management-page :is(.collection-tile,.bestiary-family){background:var(--menu-surface);box-shadow:var(--t-edge)}
+#game.management-page .collection-tile.owned{
+  background:radial-gradient(80% 70% at 50% 35%,color-mix(in srgb,var(--rarity) 23%,var(--menu-surface)),var(--menu-ink));
+  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--rarity) 58%,var(--menu-ink))
+}
+#game.management-page :is(.bestiary-family.current,.bestiary-family:hover){border-color:var(--menu-edge);background:var(--menu-hover);color:var(--t-text)}
+#game.management-page .bestiary-family{border-color:var(--menu-edge)}
 /* Shop and its wallet */
 #game .pack-shop-header h2{font:400 30px/1 'Vault Small',sans-serif;color:var(--t-parchment);letter-spacing:.04em}
 .shop-wallet{display:flex;gap:10px;margin:-8px 0 14px}
@@ -564,11 +621,12 @@ html,body{background:#120c08}
   background:rgba(0,0,0,.3);box-shadow:var(--t-edge);color:var(--t-muted)}
 .points-badge .points-sprite{width:30px;height:34px}
 .points-badge span{display:flex;align-items:baseline;gap:6px}
-.points-badge b{font:400 26px/1 'Vault Small',sans-serif;color:#9c8a70}
+.points-badge b{font:400 26px/1 'Vault Small',sans-serif;color:var(--t-muted)}
 .points-badge small{font:400 15px/1 'Vault Small',sans-serif;text-transform:uppercase;letter-spacing:.05em}
-.points-badge.ready{background:linear-gradient(90deg,rgba(232,139,60,.35),rgba(240,201,110,.15));box-shadow:inset 0 0 0 2px #f0c96e,0 0 18px rgba(240,180,80,.45);color:#fbe7b8;animation:points-glow 1.6s ease-in-out infinite}
-.points-badge.ready b{color:#ffe49a}
-@keyframes points-glow{50%{box-shadow:inset 0 0 0 2px #ffe49a,0 0 26px rgba(255,200,90,.7)}}
+.points-badge.ready{
+  color:var(--accent);background:var(--menu-raised);box-shadow:inset 0 0 0 1px var(--accent),0 0 12px color-mix(in srgb,var(--accent) 24%,transparent)
+}
+.points-badge.ready b{color:inherit}
 /* Party column on collection tabs */
 .pack-shop.as-party{display:flex;flex-direction:column;gap:10px}
 .party-column-head h2{font:400 30px/1 'Vault Small',sans-serif;color:var(--t-parchment);margin:0}
@@ -637,34 +695,44 @@ html,body{background:#120c08}
 #game .vital{position:relative;display:block;height:14px;margin:0;border-radius:3px;background:#130c07;box-shadow:inset 0 0 0 1px rgba(0,0,0,.6),0 0 0 1px rgba(217,176,106,.18)}
 #game .vital .vital-fill{display:block;height:100%;border-radius:2px;background:linear-gradient(#b8d77c,#7da24a);box-shadow:inset 0 1px rgba(255,255,255,.25)}
 #game .vital-text{position:absolute;inset:0;display:grid;place-items:center;font:12px/1 'Vault Small',sans-serif;color:#fff6e0;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000,0 -1px 0 #000;letter-spacing:.04em}
-/* Upgrade tree: night board, big faded hero, pixel-framed nodes and glowing lines */
-.talents-content{background:radial-gradient(1px 1px at 12% 18%,rgba(255,230,180,.5),transparent),radial-gradient(1px 1px at 63% 9%,rgba(255,230,180,.4),transparent),
-  radial-gradient(1px 1px at 82% 61%,rgba(255,230,180,.35),transparent),radial-gradient(1px 1px at 37% 77%,rgba(255,230,180,.35),transparent),
-  radial-gradient(1px 1px at 91% 23%,rgba(255,230,180,.3),transparent),radial-gradient(60% 70% at 55% 55%,rgba(60,40,24,.55),rgba(10,7,5,.4))}
-.tree-art{position:absolute;left:-1%;bottom:-2%;width:min(30%,260px);aspect-ratio:9/10;pointer-events:none;opacity:.22;filter:sepia(.3)}
-.tree-art-sprite{width:100%;height:100%}
-#game .upgrade-board .talent-node{border-radius:0;background:#1a120c;box-shadow:0 0 0 2px #0b0705,inset 0 0 0 3px var(--node,#4a3a2a),inset 0 0 0 5px #0b0705,inset 0 6px 10px rgba(255,220,170,.06)}
-#game .upgrade-board .talent-node.locked{--node:#4a3a2a}
-#game .upgrade-board .talent-node.locked img,#game .upgrade-board .talent-node.excluded img{filter:brightness(0) drop-shadow(0 0 1px rgba(255,230,180,.35));opacity:1}
-#game .upgrade-board .talent-node.available{--node:#e8893a;animation:node-ready 1.5s ease-in-out infinite}
-#game .upgrade-board .talent-node.learned{--node:#b9d45a;background:#202417}
-#game .upgrade-board .talent-node.excluded{--node:#2a221a;opacity:.55}
-#game .upgrade-board .talent-node.innate{--node:#e6c25a}
+/* Upgrade tree */
+.upgrade-board{--learned:#b1dfa1}
+#game .upgrade-board :is(.talent-node,.tree-equipment){
+  border-radius:0;background:var(--menu-ink);
+  box-shadow:0 0 0 2px var(--menu-ink),inset 0 0 0 2px var(--node,var(--menu-edge)),inset 0 0 0 4px var(--menu-ink)
+}
+#game .upgrade-board :is(.talent-node.locked,.talent-node.excluded) img{filter:brightness(0) drop-shadow(0 0 1px #ffffff59);opacity:1}
+#game .upgrade-board .talent-node.available{--node:var(--accent);background:var(--menu-raised);animation:node-ready 1.5s ease-in-out infinite}
+#game .upgrade-board .talent-node.learned{--node:var(--learned);background:#19271f}
+#game .upgrade-board .talent-node.excluded{opacity:.55}
+#game .upgrade-board .talent-node.innate{--node:color-mix(in srgb,var(--accent) 60%,white)}
 #game .upgrade-board .talent-node:hover{translate:0 -2px}
-@keyframes node-ready{50%{box-shadow:0 0 0 2px #0b0705,inset 0 0 0 3px #ffb25a,inset 0 0 0 5px #0b0705,0 0 16px rgba(255,160,70,.6)}}
+@keyframes node-ready{50%{filter:brightness(1.28)}}
 #game .upgrade-board .just-learned{animation:node-pop .45s ease-out}
 @keyframes node-pop{0%{scale:1.35;filter:brightness(1.8)}100%{scale:1;filter:none}}
-.upgrade-links path{stroke:#3a2d20;stroke-width:2.5}
-.upgrade-links path.ready{stroke:#e8893a}
-.upgrade-links path.lit{stroke:#d8d15a}
-.upgrade-links path.glow{stroke-width:9;opacity:.28;filter:blur(2px)}
-.upgrade-links path.glow.lit{stroke:#b9d45a}
-.upgrade-links path.glow.ready{stroke:#ff9a3a;opacity:.2}
+.upgrade-board .tree-label{color:var(--t-muted)}
+.upgrade-links path{stroke:var(--menu-edge);stroke-width:2.5}
+.upgrade-links path.ready{stroke:var(--accent)}
+.upgrade-links path.lit{stroke:var(--learned)}
+.upgrade-links path.glow{stroke-width:9;opacity:.25;filter:blur(2px)}
+@media(prefers-reduced-motion:reduce){
+  #game .upgrade-board :is(.talent-node.available,.just-learned){animation:none}
+}
 /* Tooltip: pixel panel with a header band and status footer */
 #party-tooltip{padding:0;border:0;border-radius:0;background:#1a120c;max-width:min(300px,calc(100vw - 16px));
   box-shadow:0 0 0 2px #0b0705,inset 0 0 0 2px #6b5236,inset 0 0 0 4px #0b0705,0 10px 24px rgba(0,0,0,.6)}
 #party-tooltip strong{display:block;padding:8px 12px 7px;font:400 18px/1 'Vault Small',sans-serif;text-transform:uppercase;letter-spacing:.05em;
   color:#f3e2bd;background:linear-gradient(#3a2a1b,#2a1e14);box-shadow:inset 0 -2px #0b0705,inset 2px 2px 0 #6b5236,inset -2px 0 0 #6b5236}
+body:has(#game.management-page) #party-tooltip{
+  background:#161c26;box-shadow:inset 0 0 0 1px #465365,0 10px 24px #0009
+}
+body:has(#game.management-page) #party-tooltip strong{
+  color:#ecf1fb;background:#222c3a;box-shadow:inset 0 -1px #465365,inset 0 0 0 1px #465365
+}
+body:has(#game.management-page) #party-tooltip span{color:#e1e6ef}
+body:has(#game.management-page) #party-tooltip em{border-top-color:#465365;color:#b9c4d3}
+body:has(#game.management-page) #party-tooltip[data-tone=available] em{color:#8bcdff}
+body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1dfa1}
 #party-tooltip span{display:block;margin:0;padding:8px 12px 9px;font-size:12.5px;line-height:1.4;color:#e4d6bd}
 #party-tooltip em{display:block;margin:0 6px 6px;padding:6px 6px 2px;border-top:2px solid #3a2d20;font-style:normal;text-align:center;
   font:400 16px/1 'Vault Small',sans-serif;color:#cdbb98;text-transform:uppercase;letter-spacing:.05em}
@@ -708,17 +776,15 @@ html,body{background:#120c08}
   font:400 17px/1 'Vault Small',sans-serif;background:rgba(0,0,0,.3);color:var(--t-muted);box-shadow:none;clip-path:none}
 #game .collection-view+.collection-view{box-shadow:inset 2px 0 rgba(0,0,0,.45)}
 #game .collection-view img{width:16px;height:16px}
-#game .collection-view:hover{color:var(--t-parchment);background:rgba(255,214,150,.08)}
-#game .collection-view.current{background:linear-gradient(rgba(205,187,152,.3),rgba(205,187,152,.12));color:var(--t-parchment)}
-.filter-divider{width:2px;height:22px;background:rgba(217,176,106,.22);margin:0 4px;flex:none}
-/* Tree gear socket matches the pixel nodes */
-#game .upgrade-board .tree-equipment{border:0;border-radius:0;background:#1a120c;box-shadow:0 0 0 2px #0b0705,inset 0 0 0 3px #8a6a3e,inset 0 0 0 5px #0b0705}
+#game.management-page .collection-view:hover{color:var(--t-text);background:var(--menu-raised)}
+#game.management-page .collection-view.current{background:var(--menu-hover);color:var(--accent)}
+.filter-divider{width:2px;height:22px;background:var(--menu-edge);margin:0 4px;flex:none}
 /* Pack cards: one card, art on top, price along the bottom */
 #game .manage-booster{display:flex;flex-direction:column;overflow:hidden;position:relative}
 #game .manage-booster .manage-foil{order:1;border-radius:0;box-shadow:none;background:transparent}
 #game .manage-booster .pack-buy{order:2;height:30px;border:0;border-radius:0;background:rgba(0,0,0,.32);box-shadow:inset 0 2px rgba(0,0,0,.35);color:#f0c96e}
-#game .manage-booster .pack-buy:hover{background:rgba(232,139,60,.25)}
-#game .manage-booster .pack-buy[aria-disabled=true]{color:#8a7a60;background:rgba(0,0,0,.4)}
+#game .manage-booster .pack-buy:hover{background:var(--menu-hover)}
+#game .manage-booster .pack-buy[aria-disabled=true]{color:var(--t-muted);background:rgba(0,0,0,.4)}
 .hero-detail{align-items:stretch}
 .hero-actions{grid-auto-rows:1fr}
 /* Scrolling grids fade out instead of cutting a row in half */

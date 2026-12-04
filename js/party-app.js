@@ -710,7 +710,7 @@
       locate('innate')+' data-id="'+hero.id+'" '+tipAttrs(hero.name,'Level '+g.level+' · '+[ability&&ability.name,passive&&passive.name].filter(Boolean).join(' · '),acquired('hero',hero.id)));
     const labels='<span class="tree-label" style="--x:'+(at('a1x')?27.5:35)+'%;--y:86%">Ability</span><span class="tree-label" style="--x:72.5%;--y:86%">Body</span>'+
       '<span class="tree-label" style="--x:50%;--y:3%">Choose one</span>';
-    manageScreen('talents','<div class="tree-art" aria-hidden="true">'+sprite(hero.id,false,'tree-art-sprite')+'</div>'+'<aside class="kit-summary" aria-label="Current kit">'+kitBlock(hero,g.talents)+'</aside>'+
+    manageScreen('talents','<aside class="kit-summary" aria-label="Current kit">'+kitBlock(hero,g.talents)+'</aside>'+
       '<div class="upgrade-board" aria-label="Upgrade tree"><svg class="upgrade-links" viewBox="0 0 1000 360" preserveAspectRatio="none" aria-hidden="true">'+
       lines+'</svg>'+labels+source+nodes.map(card).join('')+gearSocket(hero.id,'tree-equipment')+'</div>');
   }
