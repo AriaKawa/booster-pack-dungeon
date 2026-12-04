@@ -663,6 +663,18 @@ html,body{background:#120c08}
 .collection-board .manage-filters{align-items:center;padding:0}
 .collection-count{margin-left:auto;font:400 17px/1 'Vault Small',sans-serif;color:var(--t-brass)}
 .collection-board .inventory{max-height:none;min-height:0;height:100%}
+.bestiary-board{grid-template-rows:auto auto minmax(0,1fr)}
+.bestiary-families{display:flex;gap:5px;flex-wrap:wrap}
+.bestiary-family{border:1px solid #64513e;background:#261c14;color:var(--t-parchment);padding:5px 9px;cursor:pointer;border-radius:4px;font:400 16px/1 'Vault Small',sans-serif}
+.bestiary-family:hover,.bestiary-family.current{background:#473123;border-color:var(--t-brass);color:#ffe5b8}
+.collection-grid.bestiary-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-width:1040px}
+.collection-tile.monster-tile{aspect-ratio:auto;grid-template-rows:96px auto;align-content:center;min-height:132px;gap:0;
+  border:1px solid #59422e;background:radial-gradient(ellipse at 50% 36%,#3e2f29,#211913 83%);color:var(--t-parchment);padding:3px 5px 7px}
+.collection-tile.monster-tile img{height:96px;width:min(96px,100%)}
+.monster-tile b{font:400 16px/1.08 'Vault Small',sans-serif;text-align:center}
+.collection-tile.monster-tile.elite{border-color:#a47957}
+.collection-tile.monster-tile.boss{border-color:#aa6f6b;background:radial-gradient(ellipse at 50% 36%,#4e3132,#211913 83%)}
+@media(max-width:730px){.collection-grid.bestiary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .collection-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:9px}
 .collection-tile{position:relative;aspect-ratio:1;display:grid;place-items:center;padding:0;border:0;border-radius:8px;cursor:pointer;
   background:linear-gradient(#2a1e14,#1b130d);box-shadow:inset 0 0 0 2px #3d2d1e,inset 0 0 0 4px #150f0a}

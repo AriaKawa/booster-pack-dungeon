@@ -15,7 +15,9 @@
   const effects=indices('slash arrow fire lightning guard heal poison impact frost summon burst rune');
   const combatEffects=indices('bolt ember ice lightning arcane mend ward venom');
   const covers=[...new Set(A.ARENAS.flatMap(room=>room.cover.map(([, ,art])=>art)))];
-  const enemies=Object.keys(A.ENEMIES);
+  const enemies=Object.keys(A.ENEMIES).filter(id=>!A.ENEMIES[id].family);
+  const monsterColumns=[0,1,2,1,0,3,4,3];
+  const monsterCell=A.locomotion.cell;
   const packs=Object.keys(A.PACKS);
 
   let animationLoad=null, animationsReady=false, bowTips=null;
@@ -39,10 +41,12 @@
 
   A.media={
     load() {
-      return Promise.all(Object.keys(sheets).map(name=>{
+      const requests=Object.keys(sheets).map(name=>{
         const revision=motionSheets.includes(name)||name==='gear'?'?v='+actorRevision:'';
-        return loadSheet([name,name.toLowerCase()+'.png'+revision]);
-      }));
+        return [name,name.toLowerCase()+'.png'+revision];
+      });
+      for(const {id} of A.MONSTER_FAMILIES) requests.push(['monster-'+id,'monsters/'+id+'.webp?v=1']);
+      return Promise.all(requests.map(loadSheet));
     },
     animationsReady:()=>animationsReady,
     loadAnimations() {
@@ -87,7 +91,18 @@
       if(!def) return null;
       return def.sheet?[def.sheet,def.cell]:[def.role,def.index];
     },
-    locomote(context,id,enemy,motion,x,y,width,height) {
+    monster(context,def,view,column,x,y,width,height) {
+      context.drawImage(images['monster-'+def.family],column*monsterCell,
+        (def.index*5+view)*monsterCell,monsterCell,monsterCell,x,y,width,height);
+    },
+    locomote(context,id,enemy,motion,x,y,width,height,attack=null) {
+      const def=enemy?A.ENEMIES[id]:null;
+      if(def?.family) {
+        const {column,view}=motion;
+        const gait=column>=17?(column===17?1:2):monsterColumns[(column+7)%8];
+        this.monster(context,def,view,attack??(column?gait:0),x,y,width,height);
+        return;
+      }
       const spot=this.place(id,enemy);
       if(!spot) return;
       const [name,index]=spot;
@@ -134,6 +149,19 @@
     },
     iconURL(name) { return Object.hasOwn(hud,name)?this.url('hud',hud[name]):this.url('ui',icons[name]??icons.spell); },
     heroURL(id,enemy) {
+      const def=enemy?A.ENEMIES[id]:null;
+      if(def?.family) {
+        const key='monster:'+id;
+        if(urls.has(key)) return urls.get(key);
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=monsterCell*3;
+        const context=canvas.getContext('2d');
+        context.imageSmoothingEnabled=false;
+        this.monster(context,def,1,0,0,0,canvas.width,canvas.height);
+        const src=canvas.toDataURL();
+        urls.set(key,src);
+        return src;
+      }
       const [sheet,index]=this.place(id,enemy);
       return this.url(sheet,index);
     },

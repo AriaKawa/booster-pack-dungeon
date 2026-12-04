@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'arenas', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'vfx']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'monsters', 'arenas', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'vfx']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -23,6 +23,45 @@ test('arena art preserves the six saved routes, covers, and hazard cells', () =>
     assert.deepEqual(board.cover.map(([x,y])=>[x,y]),cover);
     assert.deepEqual([...board.walls].sort(),cover.map(([x,y])=>y*A.W+x).sort());
     assert.deepEqual([...board.hazards],hazards.map(([x,y])=>y*A.W+x));
+  }
+});
+
+test('100 monster types appear in expeditions, with ten elites and ten phase-changing bosses', () => {
+  const all=A.MONSTER_FAMILIES.flatMap(family=>family.members);
+  assert.equal(all.length,100);
+  assert.equal(A.MONSTER_FAMILIES.length,10);
+  assert.equal(new Set(all.map(enemy=>enemy.name)).size,100);
+  assert.equal(new Set(all.map(enemy=>enemy.skill)).size,100);
+  for (const family of A.MONSTER_FAMILIES) {
+    assert.equal(family.members.filter(enemy=>enemy.rank==='elite').length,1);
+    assert.equal(family.members.filter(enemy=>enemy.boss).length,1);
+  }
+  const encounters=new Map();
+  for(let seed=1;seed<=600&&encounters.size<all.length;seed++) {
+    for(const room of A.route(seed).flat()) {
+      if(!['battle','elite','boss'].includes(room.type)) continue;
+      const run={selected:room,difficulty:0,mode:'prepare',bestiary:1};
+      const units=A.encounter(run);
+      assert.equal(new Set(units.map(unit=>unit.id)).size,units.length);
+      assert(units.every(unit=>A.deployPoint(unit.spot,'enemy')));
+      assert(units.filter(unit=>A.ENEMIES[unit.id].role==='Support').length<=1);
+      for(const unit of units) if(A.ENEMIES[unit.id].family&&!encounters.has(unit.id))
+        encounters.set(unit.id,{seed,room});
+    }
+  }
+  assert.equal(encounters.size,all.length);
+  for(const enemy of all) {
+    assert(A.skillText(enemy.steps).length>12);
+    if(enemy.boss) assert(A.skillText(enemy.boss).length>12);
+    const {seed,room}=encounters.get(enemy.id);
+    const p=A.newProfile();
+    assert(A.start(p,0,seed));
+    p.run.floor=room.floor;
+    assert(A.enter(p,room.id)&&A.begin(p));
+    const result=A.simulate(p.run);
+    assert(result.frames[0].units.some(unit=>unit.id===enemy.id),enemy.id);
+    assert(result.frames.every(frame=>frame.units.every(unit=>Number.isFinite(unit.hp))),enemy.id);
+    if(enemy.boss) assert(result.frames.some(frame=>frame.events.some(event=>event.type==='phase')),enemy.id);
   }
 });
 
@@ -414,7 +453,7 @@ test('enemy starts fit the mirrored zone and match preview and replay', () => {
   const db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
   A.save(p,driver);
   assert.deepEqual(A.preview(A.load(driver).run),planned);
-  const oldBattle={...p.run,mirroredEnemyDeployment:false,selected:{...p.run.selected,layout:5}};
+  const oldBattle={...p.run,bestiary:undefined,mirroredEnemyDeployment:false,selected:{...p.run.selected,layout:5}};
   assert.deepEqual(A.encounter(oldBattle).map(unit=>unit.spot),[[12,3],[8,9],[14,6]]);
 });
 

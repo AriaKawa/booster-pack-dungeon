@@ -2,7 +2,7 @@
 (function (A, B) {
   const p=A.load(), root=document.getElementById('game'), dialog=document.getElementById('dialog');
   const state={screen:'hub',role:'All',owned:true,slot:0,gearHero:p.party[0],skillHero:p.party[0],tacticsHero:p.party[0],gearSlot:'All',gearOwned:true,
-    pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
+    family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
   let screenVersion=0;
   const tip=document.createElement('div');
@@ -81,7 +81,7 @@
   };
   const symbol=(action,glyph,name,description='',extra='',attrs='')=>
     button(action,icon(glyph),'manage-icon '+extra,tipAttrs(name,description)+' '+attrs);
-  const managementTabs={roster:'collection',gear:'collection',packs:'party',party:'party',talents:'upgrade',
+  const managementTabs={roster:'collection',gear:'collection',bestiary:'collection',packs:'party',party:'party',talents:'upgrade',
     relics:'relics',modifiers:'modifiers'};
   const currentTab=name=>Object.hasOwn(managementTabs,name)?managementTabs[name]:null;
   function partyStrip(section) {
@@ -110,7 +110,8 @@
   }
   // Collection tabs swap the shop for the party, shown large so a recruit can be dropped into a slot.
   function partyColumn(section) {
-    return '<div class="party-column-head"><h2>Party</h2><p>Pick a slot, then a recruit.</p></div><div class="party-column">'+p.party.map((id,i)=>{
+    const help=section==='bestiary'?'':'<p>Pick a slot, then a recruit.</p>';
+    return '<div class="party-column-head"><h2>Party</h2>'+help+'</div><div class="party-column">'+p.party.map((id,i)=>{
       const hero=A.HEROES[id],g=A.heroProgress(p,id);
       const selected=section==='gear'?state.gearHero===id:state.slot===i;
       return `<button type="button" class="party-slot ${selected?'current':''}" data-act="pickManagementHero" data-id="${id}" data-i="${i}" aria-pressed="${selected}" ${rarity(hero.rarity)}>
@@ -137,7 +138,7 @@
       (collection||currentTab(section)==='party'?'':partyStrip(section))+button('partyAdvance',go,'primary manage-advance')+'</footer></section></div>','management-page');
   }
   function collectionTools(section) {
-    const pages=[['roster','cards','Heroes'],['gear','blade','Gear']];
+    const pages=[['roster','cards','Heroes'],['gear','blade','Gear'],['bestiary','skirmish','Bestiary']];
     return '<nav class="collection-switch" aria-label="Collection views">'+pages.map(([page,mark,name])=>
       button('go',icon(mark)+name,'collection-view'+(page===section?' current':''),'data-to="'+page+'"'+(page===section?' aria-current="page"':''))).join('')+'</nav>';
   }
@@ -552,6 +553,18 @@
       <div class="inventory"><div class="collection-grid">${cards||'<p>No recruits match this filter.</p>'}</div></div></div>`);
     root.querySelector('.inventory').scrollTop=position;
   }
+  function bestiary() {
+    const family=A.MONSTER_FAMILIES.find(group=>group.id===state.family);
+    const families=A.MONSTER_FAMILIES.map(group=>button('monsterFamily',html(group.name),
+      'bestiary-family'+(group===family?' current':''),'data-id="'+group.id+'" aria-pressed="'+(group===family)+'"')).join('');
+    const cards=family.members.map(def=>button('monster',
+      sprite(def.id,true)+'<b>'+html(def.name)+'</b>','collection-tile monster-tile '+def.rank,
+      'data-id="'+def.id+'" '+tipAttrs(def.name,def.tier+' · '+def.skill))).join('');
+    manageScreen('bestiary',`<div class="collection-board bestiary-board">
+      <div class="manage-filters">${collectionTools('bestiary')}<span class="collection-count">100 monsters</span></div>
+      <nav class="bestiary-families" aria-label="Monster families">${families}</nav>
+      <div class="inventory"><div class="collection-grid bestiary-grid">${cards}</div></div></div>`);
+  }
   function detailsHero(id) {
     const h=A.HEROES[id],owned=p.heroes[id],cost=A.RARITIES[h.rarity].craft;
     const growth=A.heroProgress(p,id);
@@ -814,7 +827,7 @@
     return units.filter(u=>u.side==='enemy').map((u,i)=>{
       const def=A.ENEMIES[u.id],s=A.stats(def),k=metas[i]?.scale||1;
       return `<button type="button" class="prep-card enemy ${def.boss?'boss':''}" data-act="enemy" data-i="${i}" ${tipAttrs(def.name,html(def.skill)+' · Click for details')}>
-        ${sprite(u.id,true,'prep-card-sprite')}<span class="prep-card-text"><b>${html(def.name)}</b><small>${def.boss?'Boss · ':''}${def.role} · ${Math.max(1,Math.round(s.power*k))} ATK</small>
+        ${sprite(u.id,true,'prep-card-sprite')}<span class="prep-card-text"><b>${html(def.name)}</b><small>${def.boss?'Boss · ':def.rank==='elite'?'Elite · ':''}${def.role} · ${Math.max(1,Math.round(s.power*k))} ATK</small>
         <i class="vital enemy"><i class="vital-fill" style="width:${Math.max(0,u.hp/u.max*100)}%"></i><small class="vital-text">${u.hp}/${u.max}</small></i></span></button>`;
     }).join('');
   }
@@ -1010,12 +1023,14 @@
         const units=frames[i].units,u=units.find(v=>v.uid===e.from),v=units.find(a=>a.uid===e.to);
         replay.effects.push(item);
         const at=i+(release?windup+release:impact);
-        const sound=name=>replay.audio.push({name,at});
+        const sound=(name,delay=0)=>replay.audio.push({name,at:at+delay});
         if(e.type==='attack'||e.type==='skill') {
-          const voice=clip?.shortBolt?'combatBolt':launch||clip?.style==='bolt'?'combatBow':
+          const monster=u?.side==='enemy'&&A.ENEMIES[u.id]?.family?A.vfx.profile(u):null;
+          const shot=monster?.projectile;
+          const voice=clip?.shortBolt||shot==='crossbow'?'combatBolt':launch||clip?.style==='bolt'||shot==='bow'?'combatBow':
             clip?.voice==='block'?'combatGuard':
-            ['Mage','Support'].includes(u?.role)?'combatCast':'combatSwing';
-          sound(voice);
+            monster?.style==='arc'||['Mage','Support'].includes(u?.role)?'combatCast':'combatSwing';
+          sound(voice,shot?1.15:0);
           if(e.type==='skill')replay.log.unshift(lookup(u)?.name+' · '+e.name);
         } else if(e.type==='hit') {
           if(e.blocked) sound('combatGuard');
@@ -1130,13 +1145,15 @@
   const SCALED=new Set(['hit','blast','line','chain','execute','heal','healSelf','healTeam','shield','shieldTeam','guardWeak','summon','revive','poisonCloud','burnCloud']);
   function detailsEnemy(i) {
     const r=p.run,meta=r?.selected&&A.encounter(r)[i];
-    if(!meta) return;
-    const def=A.ENEMIES[meta.id],s=A.stats(def),k=meta.scale,n=x=>Math.max(1,Math.round(x*k));
+    if(meta) inspectMonster(meta.id,meta.scale);
+  }
+  function inspectMonster(id,k=1) {
+    const def=A.ENEMIES[id],s=A.stats(def),n=x=>Math.max(1,Math.round(x*k));
     const scaled=steps=>steps.map(([op,amount,extra])=>[op,SCALED.has(op)?n(amount):amount,extra]);
-    modal(html(def.name),`<div class="inspect">${sprite(meta.id,true)}<div><div class="row">${badge(def.role)}${def.boss?badge('Boss','rarity'):''}</div>
+    modal(html(def.name),`<div class="inspect">${sprite(id,true)}<div><div class="row">${badge(def.role)}${def.tier||def.boss?badge(def.tier||'Boss','rarity'):''}</div>
       <p><b>${n(s.hp)}</b> HP · <b>${n(s.power)}</b> attack · <b>${s.range}</b> range</p></div></div>
       <h3>${html(def.skill)} <small>${(def.charge/10).toFixed(1)}s cooldown</small></h3><p>${A.skillText(scaled(def.steps))}</p>
-      ${def.boss?`<h3>Below 50% HP</h3><p>${A.skillText(scaled(def.boss))}</p>`:''}`);
+      ${def.boss?`<h3>At half health</h3><p>${A.skillText(scaled(def.boss))}</p>`:''}`);
   }
   function battleReport(rows) {
     if(!Array.isArray(rows)||!rows.length) return '';
@@ -1178,7 +1195,7 @@
       </div>`,'dungeon-page result-page');
   }
 
-  const screens={hub,difficulty,packs:shop,party,opening,roster,gear,talents,relics,modifiers,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
+  const screens={hub,difficulty,packs:shop,party,opening,roster,gear,bestiary,talents,relics,modifiers,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
   function refreshManagement() {
     const name=state.screen;
     if(name==='roster'||name==='gear') screens[name](true);
@@ -1195,6 +1212,12 @@
     settingsTab:el=>selectSettingsTab(el.dataset.id,true),
     delve:runScreen,
     enemy:el=>detailsEnemy(Number(el.dataset.i)),
+    monster:el=>inspectMonster(el.dataset.id),
+    monsterFamily:el=>{
+      state.family=el.dataset.id;
+      bestiary();
+      root.querySelector('.bestiary-family.current')?.focus({preventScroll:true});
+    },
     pickRelic:el=>{if(A.chooseRelic(p,el.dataset.id)){cue('buff');save();show(p.run.mode==='end'?'end':'reward');}else cue('deny');},
     study:el=>{
       if(A.study(p,el.dataset.id)){cue('shards');save();refreshManagement();detailsHero(el.dataset.id);flash('Studied +'+A.STUDY.xp+' XP');}

@@ -379,7 +379,7 @@
       const member=build(p,id);
       return {...member,spot:spots[i],hp:maxHP(member,p.relic)};
     });
-    p.run={seed,difficulty,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,mode:'map',selected:null,visits:[],reserve:{},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
+    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,mode:'map',selected:null,visits:[],reserve:{},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
     return true;
   };
   A.enter = (p,id) => {
@@ -414,14 +414,21 @@
     [[12,3],[8,9],[14,6],[12,1],[15,9]],
   ];
   const enemyRank={Tank:3.25,Fighter:3.35,Ranger:1.65,Mage:1.75,Support:1.85};
-  A.encounter = function (run) {
-    const room=run.selected, i=room.floor, rng=A.rng(room.seed);
+  // Existing expeditions keep the roster and RNG sequence they started with.
+  function classicLineup(room,rng) {
+    const i=room.floor;
     const all=['crawler','bonebow','guardian','emberling','warden','hound'];
     let ids;
     if(room.type==='boss') ids=[A.select(['queen','stag'],rng),'guardian',A.select(['bonebow','warden','emberling'],rng)];
     else if(room.type==='elite') ids=['knight',A.select(all,rng),...(i>=5?[A.select(all,rng)]:[])];
     else ids=Array.from({length:i<2?3:i<5?4:5},()=>A.select(i===0?all.slice(0,3):all,rng));
-    const scale=A.DIFFICULTY[run.difficulty].mult*(1+i*A.FLOOR_GROWTH);
+    return ids;
+  }
+  A.encounter = function (run) {
+    const room=run.selected, i=room.floor, rng=A.rng(room.seed);
+    const ids=run.bestiary===1?A.monsterLineup(room,rng):classicLineup(room,rng);
+    const growth=run.bestiary===1?A.BESTIARY_GROWTH:A.FLOOR_GROWTH;
+    const scale=A.DIFFICULTY[run.difficulty].mult*(1+i*growth);
     const useOldGates=run.mode==='battle'&&!run.mirroredEnemyDeployment;
     const centreY=(A.DEPLOY_ZONE.top+A.DEPLOY_ZONE.bottom)/2;
     const spacing=ids.length<=3?2.12:1.55;

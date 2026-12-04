@@ -98,7 +98,7 @@
     if(phase<.37 || phase>1.16) return 0;
     return phase<.59 || phase>.92?17:18;
   }
-  const spriteScale=u=>(u.size||(u.boss?48:u.look?(u.look.enemy?33:28):u.echo?31:39))*UNIT;
+  const spriteScale=u=>(u.size||(u.boss?(A.ENEMIES[u.id]?.family?52:48):u.look?(u.look.enemy?33:28):u.echo?31:39))*UNIT;
   function unitSprite(d,u,pose,dy=0,fade=1) {
     const scale=spriteScale(u);
     const frame=pose.freeze?{...u.frame,column:0}:u.frame;
@@ -108,7 +108,7 @@
         A.media.bowPose(context,A.vfx.bowRow(u),frame,pose.bow,x,y,size);
       else if(pose.action && !pose.freeze)
         A.media.actionPose(context,pose.action.clip,frame,pose.action.phase,x,y,size);
-      else A.media.locomote(context,u.look?.id||u.id,u.look?!!u.look.enemy:u.side==='enemy',frame,x,y,size,size);
+      else A.media.locomote(context,u.look?.id||u.id,u.look?!!u.look.enemy:u.side==='enemy',frame,x,y,size,size,pose.freeze?null:pose.monster);
     };
     // Echoes are tinted copies of their owner; raised dead borrow enemy art, tinted so they read as allies.
     const shade=u.look?.enemy?'hue-rotate(150deg) saturate(.55) brightness(1.15)':
