@@ -68,7 +68,7 @@
   function top(title,back='hub',withParty=false) {
     const level=A.level(p);
     return `<header class="top">
-      ${back===null?'':back==='expedition'?button('delve','‹ Expedition','small'):button('go','‹ Camp','small','data-to="hub"')}<strong>${title}</strong>
+      ${back===null?'':back==='expedition'?button('delve','â€¹ Expedition','small'):button('go','â€¹ Camp','small','data-to="hub"')}<strong>${title}</strong>
       ${withParty?button('go','Party'+(partyPoints()?'<i class="skill-notice">'+partyPoints()+'</i>':''),'small party-jump','data-to="party" aria-label="Manage party"'):''}
       <div class="currencies"><span title="Player level">Lv <b>${level}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
       ${button('sound',icon(p.settings.muted?'muted':'sound','icon inline-icon'),'small audio',`aria-label="${p.settings.muted?'Enable sound':'Mute sound'}" title="Mute (M)"`)}
@@ -76,7 +76,7 @@
   }
   const acquired=(kind,id)=>!!p.acquired[kind][id];
   const tipAttrs=(name,description='',fresh=false)=>{
-    const detail=fresh?'New this round'+(description?' · '+description:''):description;
+    const detail=fresh?'New this round'+(description?' Â· '+description:''):description;
     return 'aria-label="'+attr(name)+'" data-tip="'+attr(name)+'" data-explain="'+attr(detail)+'"'+(fresh?' data-acquired="true"':'');
   };
   const symbol=(action,glyph,name,description='',extra='',attrs='')=>
@@ -88,8 +88,8 @@
     return '<div class="manage-party" aria-label="Active party">'+p.party.map((id,i)=>{
       const hero=A.HEROES[id],g=A.heroProgress(p,id),member=p.run?.party[i];
       const cap=member?A.stats(hero,member.gear,member.talents,p.run.relic).hp:0;
-      const label=hero.role+' · Level '+g.level+(member?' · '+member.hp+'/'+cap+' HP':'')+
-        (g.points?' · '+g.points+' skill '+(g.points===1?'point':'points'):'');
+      const label=hero.role+' Â· Level '+g.level+(member?' Â· '+member.hp+'/'+cap+' HP':'')+
+        (g.points?' Â· '+g.points+' skill '+(g.points===1?'point':'points'):'');
       const selected=section==='gear'?state.gearHero===id:section==='talents'?state.skillHero===id:
         section==='modifiers'?state.tacticsHero===id:state.slot===i;
       const portrait=sprite(id)+(g.points?'<i class="manage-skill-pip" aria-hidden="true"></i>':'');
@@ -104,7 +104,7 @@
   }
   function pointsBadge(section) {
     const id=focusHero(section),hero=A.HEROES[id],g=A.heroProgress(p,id);
-    const detail=g.next?'Level '+g.level+' · '+g.xp+'/'+g.next+' XP':'Level '+g.level+' · max';
+    const detail=g.next?'Level '+g.level+' Â· '+g.xp+'/'+g.next+' XP':'Level '+g.level+' Â· max';
     return `<button type="button" class="points-badge ${g.points?'ready':''}" data-act="skillHero" data-id="${id}" ${tipAttrs(hero.name,detail)}>
       ${sprite(id,false,'points-sprite')}<span><b>${g.points}</b><small>${g.points===1?'upgrade point':'upgrade points'}</small></span></button>`;
   }
@@ -115,7 +115,7 @@
       const hero=A.HEROES[id],g=A.heroProgress(p,id);
       const selected=section==='gear'?state.gearHero===id:state.slot===i;
       return `<button type="button" class="party-slot ${selected?'current':''}" data-act="pickManagementHero" data-id="${id}" data-i="${i}" aria-pressed="${selected}" ${rarity(hero.rarity)}>
-        ${sprite(id,false,'party-slot-sprite')}<span><b>${html(hero.name)}</b><small>${hero.role} · Lv ${g.level}</small>
+        ${sprite(id,false,'party-slot-sprite')}<span><b>${html(hero.name)}</b><small>${hero.role} Â· Lv ${g.level}</small>
         ${g.points?`<em class="party-slot-points">${plural(g.points,'point')}</em>`:''}</span></button>`;
     }).join('')+'</div>';
   }
@@ -127,11 +127,11 @@
     }).join('');
     const go=p.run?.mode==='prepare'?'Battle':p.run?'Continue':'Delve';
     const back=p.run?.mode==='map'
-      ? button('go','‹ Route','small manage-back','data-to="map"')
-      : button(p.run?'delve':'go',p.run?'‹ Expedition':'‹ Camp','small manage-back',p.run?'':'data-to="hub"');
+      ? button('go','â€¹ Route','small manage-back','data-to="map"')
+      : button(p.run?'delve':'go',p.run?'â€¹ Expedition':'â€¹ Camp','small manage-back',p.run?'':'data-to="hub"');
     const collection=currentTab(section)==='collection';
     set('<div class="manage-shell"><header class="manage-header"><nav class="manage-tabs" role="tablist" aria-label="Party management">'+tabs+'</nav>'+
-      button('options','<span aria-hidden="true">⚙</span>','manage-icon manage-options',tipAttrs('Options','Display, gameplay, and audio settings.'))+'</header>'+
+      button('options','<span aria-hidden="true">âš™</span>','manage-icon manage-options',tipAttrs('Options','Display, gameplay, and audio settings.'))+'</header>'+
       '<aside class="pack-shop'+(collection?' as-party':'')+'" aria-label="'+(collection?'Party':'Shop')+'">'+(collection?partyColumn(section):packShop())+'</aside>'+
       '<section class="manage-frame '+currentTab(section)+'" role="tabpanel"><div class="manage-status">'+back+pointsBadge(section)+
       '</div><div class="manage-content '+section+'-content">'+body+'</div><footer class="manage-footer">'+
@@ -158,7 +158,7 @@
     const arena=name==='prepare'||name==='battle';
     const enemies=arena?A.encounter(p.run).map(unit=>unit.id):[];
     if(arena && (!A.media.animationsReady()||!A.media.enemyArtReady(enemies))) {
-      set('<div class="asset-error"><p>Preparing the arena…</p></div>');
+      set('<div class="asset-error"><p>Preparing the arenaâ€¦</p></div>');
       Promise.all([A.media.loadAnimations(),A.media.loadEnemyArt(enemies)]).then(()=>{
         if(version===screenVersion) render();
       }).catch(error=>{
@@ -175,7 +175,7 @@
     hideTip();
     dialog.classList.remove('settings-menu');
     dialog.removeAttribute('aria-labelledby');
-    dialog.innerHTML=`<div class="dialog-head"><h2>${title}</h2>${button('close','×','small close','aria-label="Close"')}</div>${body}`;
+    dialog.innerHTML=`<div class="dialog-head"><h2>${title}</h2>${button('close','Ã—','small close','aria-label="Close"')}</div>${body}`;
     if(!dialog.open) dialog.showModal();
   }
   const settingsTabs={general:'General',graphics:'Graphics',gameplay:'Gameplay',audio:'Audio'};
@@ -238,7 +238,7 @@
         <p class="settings-message" role="status"></p>`,
       gameplay:`<fieldset class="settings-speed"><legend>Battle speed</legend><div>
         ${[1,2,4].map(speed=>`<label><input data-pref="speed" type="radio" name="setting-speed" value="${speed}" ${speed===p.settings.speed?'checked':''}>
-          <span class="settings-plate">${speed}×</span></label>`).join('')}</div></fieldset>
+          <span class="settings-plate">${speed}Ã—</span></label>`).join('')}</div></fieldset>
         ${settingSwitch('quick','Quick pack reveal',p.settings.quick,'Skip the foil tear and flip.') }`,
       audio:`<div class="settings-switches">${settingSwitch('audio','Game audio',!p.settings.muted,'Music and sound effects.')}
         ${settingSwitch('music','Music',p.settings.music,'Background soundtrack.')}</div>`,
@@ -291,7 +291,7 @@
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
       <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicates become shards you can trade for a specific hero or item, or spend to study a hero for XP.</p>
-      <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
+      <p class="quiet">Controls Â· click a hero then a spot in the deployment zone Â· <kbd>Space</kbd> pauses combat Â· <kbd>M</kbd> mutes</p>
     </div>`);
   }
   function hub() {
@@ -312,33 +312,33 @@
         <div class="difficulty-emblem">${sprite(['guardian','knight','stag'][i],true)}</div>
         <h2>${d.name}</h2>
         <p>${i?'Enemies +'+Math.round((d.mult-1)*100)+'%.':'Base enemy strength.'}${locked?' Beat '+A.DIFFICULTY[i-1].name+' or reach level '+d.level+'.':''}</p>
-        ${badge(icon('gold','icon inline-icon')+d.reward+'× rewards')}${button('start',locked?'Locked':'Enter','primary',`data-i="${i}" ${locked?'disabled':''}`)}
+        ${badge(icon('gold','icon inline-icon')+d.reward+'Ã— rewards')}${button('start',locked?'Locked':'Enter','primary',`data-i="${i}" ${locked?'disabled':''}`)}
       </article>`;
-    }).join('')}</div><p class="difficulty-hint">${p.party.map(id=>html(A.HEROES[id].name)).join(' · ')}</p>`,'camp-page');
+    }).join('')}</div><p class="difficulty-hint">${p.party.map(id=>html(A.HEROES[id].name)).join(' Â· ')}</p>`,'camp-page');
   }
   const wallet=()=>currency('Gold',p.gold,'gold')+currency('Shards',p.shards,'shards');
   function packShop() {
     const packs=Object.values(A.PACKS).map(pack=>{
       const available=p.packs[pack.id],locked=!A.canManage(p);
       const title=available?'Open '+pack.name:pack.name;
-      const summary=available?available+' unopened · '+pack.caption+'.':pack.caption+' · Buy for '+pack.price+' gold.';
+      const summary=available?available+' unopened Â· '+pack.caption+'.':pack.caption+' Â· Buy for '+pack.price+' gold.';
       const art='<img class="foil" src="'+A.packURL(pack.id)+'" alt="">'+
         (available?'<span class="pack-stock" aria-hidden="true">'+available+'</span>':'');
       return '<article class="manage-booster">'+
         button('buy',icon('gold','icon inline-icon')+pack.price,'manage-icon pack-buy',
-          tipAttrs('Buy '+pack.name,pack.price+' gold · '+pack.caption+'.')+' data-id="'+pack.id+'" '+
+          tipAttrs('Buy '+pack.name,pack.price+' gold Â· '+pack.caption+'.')+' data-id="'+pack.id+'" '+
           (locked||p.gold<pack.price?'aria-disabled="true"':''))+
         button('open',art,'manage-icon manage-foil',tipAttrs(title,summary,acquired('pack',pack.id))+' data-id="'+pack.id+'" '+
           (locked||!available?'aria-disabled="true"':''))+'</article>';
     }).join('');
     return '<div class="pack-shop-header"><h2>Shop</h2>'+
-      symbol('odds','idol','Pack odds','Recruit pity '+p.pity.hero+'/7 · Armory pity '+p.pity.gear+'/7.')+'</div>'+
+      symbol('odds','idol','Pack odds','Recruit pity '+p.pity.hero+'/7 Â· Armory pity '+p.pity.gear+'/7.')+'</div>'+
       '<div class="shop-wallet">'+wallet()+'</div>'+
       '<div class="manage-booster-grid">'+packs+'</div>'+
       (p.reveal?'<div class="manage-pack-tools">'+symbol('resumePack','cards','Continue pack reveal')+'</div>':'');
   }
   const plural=(n,word)=>n+' '+word+(n===1?'':'s');
-  const statLine=s=>`<b>${s.hp}</b> HP · <b>${s.power}</b> attack · <b>${+s.range.toFixed(2)}</b> range`;
+  const statLine=s=>`<b>${s.hp}</b> HP Â· <b>${s.power}</b> attack Â· <b>${+s.range.toFixed(2)}</b> range`;
   // Stats as they will apply in battle, including synergies when the hero is in the party.
   function heroStats(id) {
     const hero=A.HEROES[id],g=A.heroProgress(p,id);
@@ -350,7 +350,7 @@
     if(!list.length) return '<p class="quiet synergy-none">No synergies. Pair two heroes of a role, or field four different roles.</p>';
     return '<div class="synergies'+(compact?' compact':'')+'" aria-label="Team synergies">'+list.map(([key,s])=>{
       const on=active.includes(key);
-      return '<span class="synergy'+(on?' on':'')+'" tabindex="0" '+tipAttrs(s.name+(on?' · Active':''),s.need+' · '+s.text)+'>'+
+      return '<span class="synergy'+(on?' on':'')+'" tabindex="0" '+tipAttrs(s.name+(on?' Â· Active':''),s.need+' Â· '+s.text)+'>'+
         icon(s.icon)+'<b>'+s.name+'</b></span>';
     }).join('')+'</div>';
   }
@@ -359,10 +359,10 @@
     const s=heroStats(id);
     return `<div class="hero-card" ${rarity(hero.rarity)}>
       <h2>${html(hero.name)}</h2>
-      <p class="hero-card-tags">${hero.role} · <span class="rarity-name">${A.RARITIES[hero.rarity].name}</span> · Level ${g.level} <small>${g.next?g.xp+'/'+g.next+' XP':'Max level'}</small></p>
-      <p>${statLine(s)}${member?' · <b>'+member.hp+'</b> HP now':''}</p>
+      <p class="hero-card-tags">${hero.role} Â· <span class="rarity-name">${A.RARITIES[hero.rarity].name}</span> Â· Level ${g.level} <small>${g.next?g.xp+'/'+g.next+' XP':'Max level'}</small></p>
+      <p>${statLine(s)}${member?' Â· <b>'+member.hp+'</b> HP now':''}</p>
       ${kitBlock(hero,g.talents,'hero-card')}
-      <p class="hero-card-tactic"><small>Tactic</small> ${A.PLANS[p.plans[id]||'hold'].name}${g.points?' · <b class="points-ready">'+plural(g.points,'upgrade point')+' ready</b>':''}</p>
+      <p class="hero-card-tactic"><small>Tactic</small> ${A.PLANS[p.plans[id]||'hold'].name}${g.points?' Â· <b class="points-ready">'+plural(g.points,'upgrade point')+' ready</b>':''}</p>
     </div>`;
   }
   function party(section='party') {
@@ -372,7 +372,7 @@
       const s=heroStats(pid),hp=member?member.hp:s.hp,gearItem=A.GEAR[A.equipped(p,pid)];
       return `<button type="button" class="hero-slot ${i===state.slot?'current':''}" data-act="pickManagementHero" data-id="${pid}" data-i="${i}" aria-pressed="${i===state.slot}" ${rarity(h.rarity)}>
         ${g.points?`<em class="hero-slot-points">${g.points}</em>`:''}
-        ${sprite(pid,false,'hero-slot-sprite')}<b>${html(h.name)}</b><small>${h.role} · Lv ${g.level}</small>
+        ${sprite(pid,false,'hero-slot-sprite')}<b>${html(h.name)}</b><small>${h.role} Â· Lv ${g.level}</small>
         <i class="vital"><i class="vital-fill" style="width:${Math.max(0,hp/s.hp*100)}%"></i><small class="vital-text">${hp}/${s.hp}</small></i>
         <span class="hero-slot-gear">${gearItem?itemArt(gearItem.id,'gear','hero-slot-gear-art'):''}${gearItem?html(gearItem.name):'No gear'}</span></button>`;
     }).join('');
@@ -394,7 +394,7 @@
     modal('Pack odds',`<p>Each pack contains one reward. Recruit and Armory track pity separately. After seven packs of one kind without an Epic or Legendary, the eighth guarantees one.</p>
     <table><thead><tr><th>Rarity</th><th>Standard</th><th>With pity</th><th>Duplicates</th></tr></thead><tbody>
     ${A.RARITIES.map((r,i)=>`<tr><th style="color:${r.color}">${r.name}</th>${A.ODDS.map(t=>`<td>${Math.round(t[i]*1000)/10}%</td>`).join('')}<td>${r.shards} shards</td></tr>`).join('')}</tbody></table>
-    <p>Common rewards are available through crafting. Recruit pity ${p.pity.hero}/7 · Armory pity ${p.pity.gear}/7</p>`);
+    <p>Common rewards are available through crafting. Recruit pity ${p.pity.hero}/7 Â· Armory pity ${p.pity.gear}/7</p>`);
   }
   const packPalette=pack=>`style="--pack-light:${pack.light};--pack-color:${pack.color}"`;
   function opening(cinematic=false) {
@@ -451,7 +451,7 @@
     return `<img class="${cls}" src="${A.gearURL(id)}" alt="">`;
   }
   const packDone=pending=>pending.revealed.length===pending.pulls.length;
-  const pullLabel=pull=>pull.newItem?'New unlock':'Duplicate · +'+pull.shards+' shards';
+  const pullLabel=pull=>pull.newItem?'New unlock':'Duplicate Â· +'+pull.shards+' shards';
   function revealPage(pack,pending,cinematic) {
     const catalog=pending.kind==='hero'?A.HEROES:A.GEAR;
     const rendered=pending.pulls.map((pull,i)=>{
@@ -459,8 +459,8 @@
       return `<button type="button" class="pull ${flipped?'shown':''}" ${rarity(pull.rarity)} data-act="reveal" data-i="${i}" data-tier="${pull.rarity}" ${flipped?'disabled':''} aria-label="${flipped?attr(item.name):'Reveal '+(pending.kind==='hero'?'recruit':'equipment')}">
         <span class="pull-back" aria-hidden="true"><b>Reveal</b></span>
         <span class="pull-front" aria-hidden="${!flipped}"><span class="pull-rarity">${A.RARITIES[pull.rarity].name}</span>
-          ${itemArt(pull.id,pending.kind)}<span class="pull-caption"><b>${html(item.name)}</b>
-          <span class="pull-role">${item.role?html(item.role+' · '+A.kitName(item)):item.slot}</span>
+          ${itemArt(pull.id,pending.kind)}<span class="pull-caption${item.name.length>=22?' compact-caption':''}"><b>${html(item.name)}</b>
+          <span class="pull-role">${item.role?html(item.role+' Â· '+A.kitName(item)):item.slot}</span>
           <em>${pullLabel(pull)}</em></span></span>
       </button>`;
     }).join('');
@@ -468,7 +468,7 @@
     set(`${top(pack.name+' pack',p.run?'expedition':'hub')}
       <section class="reveal-stage ${single?'single':''} ${cinematic?'dealing':''}" ${packPalette(pack)}>
         <div class="reveal-aura" aria-hidden="true"></div>
-        ${heading(single?(pending.kind==='hero'?'Recruit':'Equipment'):'Pack rewards',pending.pity?'Pity reward · Epic or better':null)}
+        ${heading(single?(pending.kind==='hero'?'Recruit':'Equipment'):'Pack rewards',pending.pity?'Pity reward Â· Epic or better':null)}
         <div class="pull-row">${rendered}</div>
         <p class="sr-only" id="reveal-status" role="status"></p>
         <div class="row reveal-actions" id="reveal-actions"></div>
@@ -535,7 +535,7 @@
     const item=A.GEAR[A.equipped(p,id)],name=item?item.name:'Empty equipment slot';
     const art=item?itemArt(item.id,'gear','socket-art'):icon('ring','socket-art');
     return button('loadoutSlot',art,'manage-icon gear-slot single-slot '+extra,
-      tipAttrs(name,item?gearText(item)+' · One item per unit.':'Choose one weapon, armor piece, or charm.',acquired('gear',item?.id))+
+      tipAttrs(name,item?gearText(item)+' Â· One item per unit.':'Choose one weapon, armor piece, or charm.',acquired('gear',item?.id))+
       ' data-id="All" data-hero="'+id+'"');
   }
   function roster(keep=false) {
@@ -548,7 +548,7 @@
     const cards=list.map(h=>{
       const has=p.heroes[h.id],inParty=p.party.includes(h.id);
       return button('hero',sprite(h.id),'collection-tile '+(has?'owned':'unowned')+(inParty?' in-party':''),
-        tipAttrs(has?h.name:'Undiscovered '+h.role,has?h.role+' · Level '+A.heroProgress(p,h.id).level+(inParty?' · In party':''):A.RARITIES[h.rarity].name+' · Find in packs or recruit with shards',acquired('hero',h.id))+
+        tipAttrs(has?h.name:'Undiscovered '+h.role,has?h.role+' Â· Level '+A.heroProgress(p,h.id).level+(inParty?' Â· In party':''):A.RARITIES[h.rarity].name+' Â· Find in packs or recruit with shards',acquired('hero',h.id))+
         ' '+rarity(h.rarity)+' data-id="'+h.id+'"');
     }).join('');
     manageScreen('roster',`<div class="collection-board"><div class="manage-filters">${collectionTools('roster')}<span class="filter-divider"></span>${filters}<span class="collection-count">${owned} / ${Object.keys(A.HEROES).length} recruited</span></div>
@@ -561,7 +561,7 @@
       'bestiary-family'+(group===family?' current':''),'data-id="'+group.id+'" aria-pressed="'+(group===family)+'"')).join('');
     const cards=family.members.map(def=>button('monster',
       sprite(def.id,true)+'<b>'+html(def.name)+'</b>','collection-tile monster-tile '+def.rank,
-      'data-id="'+def.id+'" '+tipAttrs(def.name,def.tier+' · '+def.skill))).join('');
+      'data-id="'+def.id+'" '+tipAttrs(def.name,def.tier+' Â· '+def.skill))).join('');
     manageScreen('bestiary',`<div class="collection-board bestiary-board">
       <div class="manage-filters">${collectionTools('bestiary')}<span class="collection-count">100 monsters</span></div>
       <nav class="bestiary-families" aria-label="Monster families">${families}</nav>
@@ -576,11 +576,11 @@
 
     const equipment=A.GEAR[A.equipped(p,id)];
     const swapNote=p.run&&!p.party.includes(id)?'<p class="quiet">'+
-      (Object.hasOwn(p.run.reserve||{},id)?'This hero returns with their saved expedition HP.':'This hero enters with the outgoing hero’s current health percentage.')+'</p>':'';
+      (Object.hasOwn(p.run.reserve||{},id)?'This hero returns with their saved expedition HP.':'This hero enters with the outgoing heroâ€™s current health percentage.')+'</p>':'';
     const choose=button('assign','Assign to slot '+(state.slot+1),'primary',`data-id="${id}" ${!A.canManage(p)?'disabled':''}`);
     modal(html(h.name),`<div class="inspect" ${rarity(h.rarity)}>
       ${sprite(id)}<div><div class="row">${badge(h.role)}${badge(A.RARITIES[h.rarity].name,'rarity')}</div>
-      <p><b>${stats.hp}</b> HP · <b>${stats.power}</b> attack · <b>${stats.range}</b> range</p></div></div>
+      <p><b>${stats.hp}</b> HP Â· <b>${stats.power}</b> attack Â· <b>${stats.range}</b> range</p></div></div>
       ${kitBlock(h,growth.talents,'dialog-kit')}
       ${owned?`<div class="gear-strip">${badge(equipment?.name||'Empty equipment slot')}</div>
         <label class="stance-label">Tactics <select data-plan="${id}" ${!A.canManage(p)?'disabled':''}>${Object.entries(A.PLANS).map(([k,plan])=>`<option value="${k}" ${(p.plans[id]||'hold')===k?'selected':''}>${plan.name}</option>`).join('')}</select></label>
@@ -589,7 +589,7 @@
   }
 
   const statName={hp:'HP',power:'attack',range:'range',period:'attack speed',move:'move speed',guard:'Guard',heal:'healing',skill:'skill power'};
-  const gearText=(item)=>Object.entries(item.stats).map(([k,value])=>(value>0?'+':'')+value+' '+statName[k]).join(' · ');
+  const gearText=(item)=>Object.entries(item.stats).map(([k,value])=>(value>0?'+':'')+value+' '+statName[k]).join(' Â· ');
   function gear(keep=false) {
     const scroll=keep?root.querySelector('.inventory')?.scrollTop||0:0;
     if(!p.heroes[state.gearHero]) state.gearHero=p.party[0];
@@ -598,12 +598,12 @@
     const tiles=list.map(item=>{
       const has=p.gear[item.id],owner=A.equipOwner(p,item.id);
       return button('item',itemArt(item.id,'gear','gear-icon'),'collection-tile gear-tile '+(has?'owned':'unowned')+(owner?' in-party':''),
-        tipAttrs(has?item.name:'Undiscovered '+item.slot.toLowerCase(),has?item.slot+' · '+gearText(item)+(owner?' · On '+A.HEROES[owner].name:''):A.RARITIES[item.rarity].name+' · Find in Armory packs or forge with shards',acquired('gear',item.id))+
+        tipAttrs(has?item.name:'Undiscovered '+item.slot.toLowerCase(),has?item.slot+' Â· '+gearText(item)+(owner?' Â· On '+A.HEROES[owner].name:''):A.RARITIES[item.rarity].name+' Â· Find in Armory packs or forge with shards',acquired('gear',item.id))+
         ' '+rarity(item.rarity)+' data-id="'+item.id+'"');
     }).join('');
     const filters=[['All','cards'],['Weapon','blade'],['Armor','mail'],['Charm','ring']].map(([key,glyph])=>
       symbol('gearFilter',glyph,key,'',state.gearSlot===key?'current':'','data-id="'+key+'"')).join('');
-    manageScreen('gear',`<div class="collection-board"><div class="manage-filters">${collectionTools('gear')}<span class="filter-divider"></span>${filters}<span class="collection-count">Equipping ${html(A.HEROES[state.gearHero].name)} · ${owned} / ${Object.keys(A.GEAR).length} found</span></div>
+    manageScreen('gear',`<div class="collection-board"><div class="manage-filters">${collectionTools('gear')}<span class="filter-divider"></span>${filters}<span class="collection-count">Equipping ${html(A.HEROES[state.gearHero].name)} Â· ${owned} / ${Object.keys(A.GEAR).length} found</span></div>
       <div class="inventory"><div class="collection-grid gear-grid">${tiles||'<p>No equipment matches this filter.</p>'}</div></div></div>`);
     root.querySelector('.inventory').scrollTop=scroll;
   }
@@ -615,7 +615,7 @@
       ${itemArt(id,'gear','gear-icon')}<div><div class="row">${badge(g.slot)}${badge(A.RARITIES[g.rarity].name,'rarity')}</div>
       <p>${gearText(g)}</p></div></div>
       ${g.trigger?`<p>${A.TRIGGERS[g.trigger]}</p>`:''}
-      ${before&&before.id!==id?`<p class="quiet">Replaces ${html(before.name)} · ${gearText(before)}</p>`:''}
+      ${before&&before.id!==id?`<p class="quiet">Replaces ${html(before.name)} Â· ${gearText(before)}</p>`:''}
       ${owner?`<p>Equipped by ${html(A.HEROES[owner].name)}.</p>`:''}
       ${blocked?'<p class="quiet">Longbows fit Rangers, Mages and Supports.</p>':''}
       ${p.gear[id]?button(owner===hero.id?'unequip':'equip',owner===hero.id?'Unequip':owner?'Move to '+html(hero.name):'Equip on '+html(hero.name),'primary',`data-id="${id}" ${!A.canManage(p)||blocked?'disabled':''}`):
@@ -631,7 +631,7 @@
     ['M350 140V45H420','c1'],['M650 140V45H580','c2'],['M500 250V315','']];
   function kitBlock(hero,talents,cls='kit') {
     const {ability,passive}=A.kitText(hero,talents);
-    return (ability?`<div class="${cls}-part"><h3>${html(ability.name)} <small>Ability · ${(ability.cooldown/10).toFixed(1)}s</small></h3><p>${html(ability.text)}</p></div>`:'')+
+    return (ability?`<div class="${cls}-part"><h3>${html(ability.name)} <small>Ability Â· ${(ability.cooldown/10).toFixed(1)}s</small></h3><p>${html(ability.text)}</p></div>`:'')+
       (passive?`<div class="${cls}-part"><h3>${html(passive.name)} <small>Passive</small></h3><p>${html(passive.text)}</p></div>`:'');
   }
   function talents() {
@@ -660,7 +660,7 @@
       '<path d="M420 45H580" class="choice'+(g.talents.some(id=>at(id)?.group==='capstone')?' lit':'')+'"/>';
     const {ability,passive}=A.kitText(hero,g.talents);
     const source=button('hero',sprite(hero.id),'manage-icon talent-node innate',
-      locate('innate')+' data-id="'+hero.id+'" '+tipAttrs(hero.name,'Level '+g.level+' · '+[ability&&ability.name,passive&&passive.name].filter(Boolean).join(' · '),acquired('hero',hero.id)));
+      locate('innate')+' data-id="'+hero.id+'" '+tipAttrs(hero.name,'Level '+g.level+' Â· '+[ability&&ability.name,passive&&passive.name].filter(Boolean).join(' Â· '),acquired('hero',hero.id)));
     const labels='<span class="tree-label" style="--x:'+(at('a1x')?27.5:35)+'%;--y:86%">Ability</span><span class="tree-label" style="--x:72.5%;--y:86%">Body</span>'+
       '<span class="tree-label" style="--x:50%;--y:3%">Choose one</span>';
     manageScreen('talents','<div class="tree-art" aria-hidden="true">'+sprite(hero.id,false,'tree-art-sprite')+'</div>'+'<aside class="kit-summary" aria-label="Current kit">'+kitBlock(hero,g.talents)+'</aside>'+
@@ -764,7 +764,7 @@
       const item=A.ROOMS[room.type],[x,y]=spots.get(room.id),ok=reachable.includes(room.id),done=r.visits.includes(room.id);
       const state=ok?'reachable':done?'visited':room.floor<r.floor?'skipped':'ahead';
       return `<button class="route-node ${room.type} ${state}" data-act="room" data-id="${room.id}" style="--x:${x}%;--y:${y}%" ${ok?'':'disabled'}
-        ${tipAttrs(item.name,'Room '+(room.floor+1)+(ok?' · Reachable':done?' · Cleared':''))}>${mapIcon(room.type)}${done?mapIcon('visited','map-mark'):''}
+        ${tipAttrs(item.name,'Room '+(room.floor+1)+(ok?' Â· Reachable':done?' Â· Cleared':''))}>${mapIcon(room.type)}${done?mapIcon('visited','map-mark'):''}
         ${room.id===here?mapIcon('here','map-seal'):''}${ok?`<span class="route-label">${item.name}</span>`:''}</button>`;
     }).join('');
     const entrance=here?'':`<span class="route-entrance" style="--x:${start[0]}%;--y:${start[1]}%">${mapIcon('here','map-seal')}</span>`;
@@ -772,7 +772,7 @@
     const boons=[r.relic&&A.RELICS[r.relic]?.name,r.ward&&'Ward +'+r.ward+' Shield',r.trained&&'Trained +'+r.trained*A.ROOM_EFFECTS.train+' attack'].filter(Boolean);
     set(`${top('Dungeon route','hub',true)}<div class="route-screen">
       <aside class="route-party" aria-label="Party">${vitals(r.party)}
-        ${boons.length?`<p class="route-boons">${boons.map(html).join(' · ')}</p>`:''}
+        ${boons.length?`<p class="route-boons">${boons.map(html).join(' Â· ')}</p>`:''}
         ${button('abandon','End expedition','danger small route-abandon')}</aside>
       <div class="route-map"><div class="route-sheet">
         <svg class="route-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
@@ -804,11 +804,11 @@
       if(u.side==='enemy') {
         const def=A.ENEMIES[u.id],i=enemyIndex++;
         return `<button type="button" class="stage-unit enemy" data-act="enemy" data-i="${i}" style="${stageAt(u.x,u.y,-14)};${z}"
-          ${tipAttrs(def.name,def.role+' · '+u.hp+'/'+u.max+' HP · Click for details')}></button>`;
+          ${tipAttrs(def.name,def.role+' Â· '+u.hp+'/'+u.max+' HP Â· Click for details')}></button>`;
       }
       const hero=A.HEROES[u.id],selected=state.selected===u.id;
       return `<button type="button" class="stage-unit party ${selected?'selected':''}" data-act="deployHero" data-id="${u.id}" aria-pressed="${selected}"
-        style="${stageAt(u.x,u.y,-14)};${z}" ${tipAttrs(hero.name,hero.role+' · '+u.hp+'/'+u.max+' HP · Drag to move')}></button>`;
+        style="${stageAt(u.x,u.y,-14)};${z}" ${tipAttrs(hero.name,hero.role+' Â· '+u.hp+'/'+u.max+' HP Â· Drag to move')}></button>`;
     }).join('');
   }
   function prepPartyCard(member) {
@@ -817,8 +817,8 @@
     const gearItem=A.GEAR[A.equipped(p,id)],selected=state.selected===id;
     return `<article class="prep-card party ${selected?'selected':''}" ${rarity(hero.rarity)}>
       <button type="button" class="prep-card-main" data-act="prepSelect" data-id="${id}" aria-pressed="${selected}"
-        ${tipAttrs(hero.name,hero.role+' · '+A.RARITIES[hero.rarity].name+' · Level '+g.level+(g.next?' · '+g.xp+'/'+g.next+' XP':''))}>
-        ${sprite(id,false,'prep-card-sprite')}<span class="prep-card-text"><b>${html(hero.name)}</b><small>${hero.role} · Lv ${g.level}</small>
+        ${tipAttrs(hero.name,hero.role+' Â· '+A.RARITIES[hero.rarity].name+' Â· Level '+g.level+(g.next?' Â· '+g.xp+'/'+g.next+' XP':''))}>
+        ${sprite(id,false,'prep-card-sprite')}<span class="prep-card-text"><b>${html(hero.name)}</b><small>${hero.role} Â· Lv ${g.level}</small>
         <i class="vital"><i class="vital-fill" style="width:${Math.max(0,member.hp/cap*100)}%"></i><small class="vital-text">${member.hp}/${cap}</small></i></span></button>
       <button type="button" class="prep-slot gear ${gearItem?'filled':''}" data-act="prepFocus" data-tab="gear" data-id="${id}"
         ${tipAttrs(gearItem?gearItem.name:'Empty gear slot',gearItem?gearText(gearItem):'Equip an item on '+hero.name+'.')}>${gearItem?itemArt(gearItem.id,'gear','prep-slot-art'):icon('blade','prep-slot-empty')}</button>
@@ -828,8 +828,8 @@
     const metas=A.encounter(p.run);
     return units.filter(u=>u.side==='enemy').map((u,i)=>{
       const def=A.ENEMIES[u.id],s=A.stats(def),k=metas[i]?.scale||1;
-      return `<button type="button" class="prep-card enemy ${def.boss?'boss':''}" data-act="enemy" data-i="${i}" ${tipAttrs(def.name,html(def.skill)+' · Click for details')}>
-        ${sprite(u.id,true,'prep-card-sprite')}<span class="prep-card-text"><b>${html(def.name)}</b><small>${def.boss?'Boss · ':def.rank==='elite'?'Elite · ':''}${def.role} · ${Math.max(1,Math.round(s.power*k))} ATK</small>
+      return `<button type="button" class="prep-card enemy ${def.boss?'boss':''}" data-act="enemy" data-i="${i}" ${tipAttrs(def.name,html(def.skill)+' Â· Click for details')}>
+        ${sprite(u.id,true,'prep-card-sprite')}<span class="prep-card-text"><b>${html(def.name)}</b><small>${def.boss?'Boss Â· ':def.rank==='elite'?'Elite Â· ':''}${def.role} Â· ${Math.max(1,Math.round(s.power*k))} ATK</small>
         <i class="vital enemy"><i class="vital-fill" style="width:${Math.max(0,u.hp/u.max*100)}%"></i><small class="vital-text">${u.hp}/${u.max}</small></i></span></button>`;
     }).join('');
   }
@@ -850,7 +850,7 @@
       return bench.map(h=>{
         const def=A.HEROES[h],lv=A.heroProgress(p,h).level,hp=r.reserve?.[h];
         return prepTile('benchSwap',h,sprite(h)+`<em>Lv ${lv}</em>`,'hero-tile',
-          tipAttrs('Swap in '+def.name,def.role+' · '+A.RARITIES[def.rarity].name+' · Level '+lv+' · Replaces '+hero.name+(hp!=null?' · '+hp+' HP left':''),acquired('hero',h)),rarity(def.rarity));
+          tipAttrs('Swap in '+def.name,def.role+' Â· '+A.RARITIES[def.rarity].name+' Â· Level '+lv+' Â· Replaces '+hero.name+(hp!=null?' Â· '+hp+' HP left':''),acquired('hero',h)),rarity(def.rarity));
       }).join('');
     }
     if(tab==='gear') {
@@ -860,9 +860,9 @@
       return owned.map(item=>{
         const def=A.GEAR[item],owner=A.equipOwner(p,item);
         const blocked=def.icon==='bow'&&!['Mage','Ranger','Support'].includes(hero.role);
-        const state=item===mine?'Equipped · click to remove':blocked?'Longbows fit Rangers, Mages and Supports':owner?'On '+A.HEROES[owner].name+' · click to move':'Click to equip';
+        const state=item===mine?'Equipped Â· click to remove':blocked?'Longbows fit Rangers, Mages and Supports':owner?'On '+A.HEROES[owner].name+' Â· click to move':'Click to equip';
         return prepTile('prepEquip',item,itemArt(item,'gear','prep-gear-art')+(owner&&owner!==id?sprite(owner,false,'prep-owner'):''),
-          'gear-tile'+(item===mine?' current':'')+(blocked?' blocked':''),tipAttrs(def.name,def.slot+' · '+gearText(def)+' · '+state,acquired('gear',item)),rarity(def.rarity));
+          'gear-tile'+(item===mine?' current':'')+(blocked?' blocked':''),tipAttrs(def.name,def.slot+' Â· '+gearText(def)+' Â· '+state,acquired('gear',item)),rarity(def.rarity));
       }).join('');
     }
     if(tab==='upgrades') {
@@ -870,8 +870,8 @@
       const learned=nodes.filter(n=>g.talents.includes(n.id)).length;
       const open=nodes.filter(n=>!A.perkBlock(id,n,g.talents,g.level,g.points));
       const xp=g.next?g.xp+'/'+g.next+' XP':'Max level';
-      const tiles=open.map(n=>prepTile('prepLearn',n.id,icon(treeIcon(hero,n)),'node-tile',tipAttrs(n.name,n.text+(n.group?' Choose one of two.':'')+' · Learn for 1 point'))).join('');
-      return `<div class="prep-upgrade-info"><b>${plural(g.points,'point')}</b><small>Lv ${g.level} · ${xp}</small><small>${learned}/${nodes.length} learned</small></div>
+      const tiles=open.map(n=>prepTile('prepLearn',n.id,icon(treeIcon(hero,n)),'node-tile',tipAttrs(n.name,n.text+(n.group?' Choose one of two.':'')+' Â· Learn for 1 point'))).join('');
+      return `<div class="prep-upgrade-info"><b>${plural(g.points,'point')}</b><small>Lv ${g.level} Â· ${xp}</small><small>${learned}/${nodes.length} learned</small></div>
         ${tiles||`<p class="prep-empty">${g.points?'Nothing to learn at this level yet.':'No points to spend. Heroes earn XP from cleared rooms.'}</p>`}
         <div class="prep-upgrade-actions">${button('prepStudy','Study +'+A.STUDY.xp+' XP '+icon('shard','icon inline-icon')+A.STUDY.cost,'small prep-text-button',`${p.shards<A.STUDY.cost||!g.next?'disabled':''}`)}
         ${button('skillHero','Full tree','small prep-text-button',`data-id="${id}"`)}</div>`;
@@ -885,7 +885,7 @@
     if(!owned.length) return '<p class="prep-empty">No relics yet. Bosses and some elites drop them.</p>';
     return owned.map(rid=>{
       const rel=A.RELICS[rid],on=p.relic===rid;
-      return prepTile('prepRelic',rid,icon(rel.icon),'relic-tile'+(on?' current':''),tipAttrs(rel.name,rel.text+(on?' · Equipped · click to remove':' · Click to equip')));
+      return prepTile('prepRelic',rid,icon(rel.icon),'relic-tile'+(on?' current':''),tipAttrs(rel.name,rel.text+(on?' Â· Equipped Â· click to remove':' Â· Click to equip')));
     }).join('');
   }
   function prepTabs() {
@@ -900,7 +900,7 @@
     const keepScroll=root.querySelector('.prep-strip')?.scrollLeft||0;
     const units=A.preview(r),tab=state.prepTab,zone=A.deploymentZone('party');
     const zoneStyle=`left:${zone.left/A.W*100}%;top:${zone.top/A.H*100}%;width:${(zone.right-zone.left+1)/A.W*100}%;height:${(zone.bottom-zone.top+1)/A.H*100}%`;
-    set(`${top(board.name+' · '+A.ROOMS[room.type].name,null)}
+    set(`${top(board.name+' Â· '+A.ROOMS[room.type].name,null)}
       <div class="prep-board">
         <aside class="prep-side party" aria-label="Your party">
           <header class="prep-side-head"><h2>Your Party</h2></header>
@@ -997,7 +997,7 @@
       <aside class="fight-stats" id="fight-stats" hidden aria-label="Battle stats">
         <table><thead><tr><th>Hero</th><th>DPS</th><th>Heal + Shield</th><th>Tanked</th></tr></thead><tbody id="fight-stats-rows"></tbody></table>
         <footer class="fight-controls"><span id="battle-clock">0.0s</span>
-          ${button('pause','Pause','small','id="pause"')}${[1,2,4].map(s=>button('speed',s+'×',s===p.settings.speed?'small active':'small',`data-i="${s}" aria-pressed="${s===p.settings.speed}"`)).join('')}
+          ${button('pause','Pause','small','id="pause"')}${[1,2,4].map(s=>button('speed',s+'Ã—',s===p.settings.speed?'small active':'small',`data-i="${s}" aria-pressed="${s===p.settings.speed}"`)).join('')}
           ${button('skip','Skip','small skip')}</footer>
       </aside></div></div>`,'dungeon-page battle-page fight-page');
     const canvas=document.getElementById('arena'), board=A.board(room.layout);
@@ -1031,7 +1031,7 @@
           const voice=enemyVoice[enemyAction?.kind]||(clip?.shortBolt?'combatBolt':launch||clip?.style==='bolt'?'combatBow':
             clip?.voice==='block'?'combatGuard':['Mage','Support'].includes(u?.role)?'combatCast':'combatSwing');
           sound(voice);
-          if(e.type==='skill')replay.log.unshift(lookup(u)?.name+' · '+e.name);
+          if(e.type==='skill')replay.log.unshift(lookup(u)?.name+' Â· '+e.name);
         } else if(e.type==='hit') {
           if(e.blocked) sound('combatGuard');
           if(e.n) sound(['poison','burn','bleed','thorns','hazard'].includes(e.kind)?'combatStatus':
@@ -1042,7 +1042,7 @@
           const kind=v?.look?A.creatureName(v.id,1):'echo';
           sound('summon');replay.log.unshift(kind[0].toUpperCase()+kind.slice(1)+' joins the arena');
         } else if(e.type==='passive') {
-          if(e.on!=='attack' && e.name) replay.log.unshift(lookup(u)?.name+' · '+e.name);
+          if(e.on!=='attack' && e.name) replay.log.unshift(lookup(u)?.name+' Â· '+e.name);
         } else if(e.type==='death') {
           const fallen=v?.look?A.creatureName(v.id,1):v?.echo?'echo':null;
           sound('death');replay.log.unshift(fallen?'A '+fallen+' falls':lookup(v)?.name+' falls');
@@ -1151,7 +1151,7 @@
     const def=A.ENEMIES[id],s=A.stats(def),n=x=>Math.max(1,Math.round(x*k));
     const scaled=steps=>steps.map(([op,amount,extra])=>[op,SCALED.has(op)?n(amount):amount,extra]);
     modal(html(def.name),`<div class="inspect">${sprite(id,true)}<div><div class="row">${badge(def.role)}${def.tier||def.boss?badge(def.tier||'Boss','rarity'):''}</div>
-      <p><b>${n(s.hp)}</b> HP · <b>${n(s.power)}</b> attack · <b>${s.range}</b> range</p></div></div>
+      <p><b>${n(s.hp)}</b> HP Â· <b>${n(s.power)}</b> attack Â· <b>${s.range}</b> range</p></div></div>
       <h3>${html(def.skill)} <small>${(def.charge/10).toFixed(1)}s cooldown</small></h3><p>${A.skillText(scaled(def.steps))}</p>
       ${def.boss?`<h3>At half health</h3><p>${A.skillText(scaled(def.boss))}</p>`:''}`);
   }
@@ -1172,14 +1172,14 @@
   }
   function reward() {
     const r=p.run, recent=r.recent,relic=A.RELICS[recent.relic],pending=A.relicPending(p),points=partyPoints();
-    set(`${top('Cleared · '+r.floor+'/8','hub',true)}<div class="panel result${r.report||pending?' detailed':''}${pending?' choosing':''}">
+    set(`${top('Cleared Â· '+r.floor+'/8','hub',true)}<div class="panel result${r.report||pending?' detailed':''}${pending?' choosing':''}">
       ${scene('cleared')}<h1>Room cleared</h1><p>${html(recent.description)}</p>
       <div class="row gains">${badge(icon('gold','icon inline-icon')+'+'+recent.gold+' gold','gold')}${badge('+'+recent.xp+' player XP')}${badge('+'+recent.xp+' hero XP each')}${recent.level?badge('Level '+A.level(p),'gold'):''}</div>
-      ${recent.packs.length?`<p>${recent.packs.map(id=>A.PACKS[id].name+' pack').join(' · ')} added to your stash.</p>`:''}
+      ${recent.packs.length?`<p>${recent.packs.map(id=>A.PACKS[id].name+' pack').join(' Â· ')} added to your stash.</p>`:''}
       ${relic?'<div class="row gains">'+icon(relic.icon)+badge(html(relic.name),'gold')+button('go','Relics','small','data-to="relics"')+'</div>':''}
-      ${recent.heroLevels?.length?'<p class="hero-levels">'+recent.heroLevels.map(id=>html(A.HEROES[id].name)).join(' · ')+' leveled up.</p>':''}
+      ${recent.heroLevels?.length?'<p class="hero-levels">'+recent.heroLevels.map(id=>html(A.HEROES[id].name)).join(' Â· ')+' leveled up.</p>':''}
       ${battleReport(r.report)}${relicChoice(r)}
-      <div class="row">${button('go','Upgrade party'+(points?' · '+plural(points,'point'):''),'primary','data-to="talents" '+(pending?'disabled':''))}${button('nextRoom','Back to route','small',pending?'disabled':'')}</div></div>`,'dungeon-page result-page');
+      <div class="row">${button('go','Upgrade party'+(points?' Â· '+plural(points,'point'):''),'primary','data-to="talents" '+(pending?'disabled':''))}${button('nextRoom','Back to route','small',pending?'disabled':'')}</div></div>`,'dungeon-page result-page');
   }
   function endView() {
     const r=p.run;

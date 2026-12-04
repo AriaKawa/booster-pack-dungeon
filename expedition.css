@@ -374,11 +374,13 @@
   letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px #140c11;
 }
 .pull-caption {
-  position:absolute;inset:73.8% 9% 12.5%;display:flex;flex-direction:column;
+  position:absolute;inset:73.3% 9% 11.9%;display:flex;flex-direction:column;
   justify-content:center;gap:clamp(1px,1.25cqw,3px);
   text-shadow:0 1px #151015;
 }
 .pull-front b {font:400 clamp(12px,8.85cqw,24px)/.97 var(--vault-title);overflow-wrap:anywhere}
+.pull-caption.compact-caption {gap:1px}
+.pull-caption.compact-caption b {font-size:clamp(10px,6.6cqw,19px)}
 .pull-front .pull-role {font-size:clamp(7px,4.45cqw,11px);line-height:1.16;color:#ddd0c2}
 .pull-front em {color:var(--rarity);font-size:clamp(7px,4.5cqw,11px);line-height:1.14;font-style:normal}
 .pull.shown:is([data-tier="2"],[data-tier="3"]) .pull-front {
