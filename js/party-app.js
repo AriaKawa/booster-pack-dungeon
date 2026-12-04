@@ -4,7 +4,7 @@
   const state={screen:'hub',role:'All',owned:true,slot:0,partyPick:null,addSlot:false,gearHero:p.run?p.party[0]:A.selectedStarter(p),skillHero:p.party[0],gearSlot:'All',gearOwned:true,
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
-  let screenVersion=0,arenaObserver=null,cancelLoadoutDrag=null;
+  let screenVersion=0,arenaObserver=null,cancelLoadoutDrag=null,cancelCampIdle=null;
   const tip=document.createElement('div');
   tip.id='party-tooltip';tip.setAttribute('role','tooltip');tip.hidden=true;
   document.body.append(tip);
@@ -157,6 +157,7 @@
       button('go',icon(mark)+name,'collection-view'+(page===section?' current':''),'data-to="'+page+'"'+(page===section?' aria-current="page"':''))).join('')+'</nav>';
   }
   function set(htmlText,cls='') {
+    cancelCampIdle?.();cancelCampIdle=null;
     cancelLoadoutDrag?.();
     arenaObserver?.disconnect();arenaObserver=null;
     state.prepDrag=null;
@@ -330,6 +331,7 @@
         <div class="row">${button('options','Options','small')}${button('help','How to Play','small')}</div>
       </div>
       <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('merchant','Packs','pack',permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0))}${item('party','Party','cards')}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
+    cancelCampIdle=A.mountCampIdle(root.querySelector('img.camp-occupant'));
   }
   function campTree() {
     const points=A.campPoints(p);

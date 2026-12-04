@@ -116,6 +116,7 @@
   position:absolute;left:5.9211%;top:31.9872%;width:29.9043%;height:53.1350%;
   image-rendering:pixelated;
 }
+#game.hub .camp-occupant[data-idle-active]{visibility:hidden}
 #game.hub .camp-fire{
   position:absolute;left:6.82%;top:76.1%;width:7.18%;aspect-ratio:40/44;
   transform:translate(-50%,-100%);image-rendering:pixelated;
