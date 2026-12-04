@@ -409,14 +409,13 @@
       <section class="seal-stage" ${packPalette(pack)}>
         <header class="seal-copy"><h1>Open pack</h1><p>${pack.caption}</p></header>
         <div class="seal-display">
-          <div class="seal-orbit" aria-hidden="true"></div><div class="seal-impact" aria-hidden="true"></div>
+          <div class="seal-orbit" aria-hidden="true"></div>
           <button type="button" class="tear-pack" id="tear" aria-label="Tear open ${pack.name} pack" aria-describedby="tear-help">
             <canvas width="92" height="110" aria-hidden="true"></canvas>
-            <span class="seam-tab" aria-hidden="true">›</span><span class="seam-tab" aria-hidden="true">‹</span>
           </button>
-          <div class="seal-card" aria-hidden="true">${icon(pack.shape)}</div>
+          <div class="seal-card" aria-hidden="true"></div>
         </div>
-        <footer class="seal-footer"><p id="tear-help">Drag across the seam or click the pack to open.</p><div class="row">
+        <footer class="seal-footer"><p id="tear-help">Drag across the top or click the pack to open.</p><div class="row">
           ${button('go','Back to shop','small return-packs','data-to="'+state.packReturn+'"')}${button('quickOpen','Quick reveal','small seal-quick')}
         </div></footer>
       </section>`,'opening');
@@ -458,10 +457,11 @@
     const rendered=pending.pulls.map((pull,i)=>{
       const item=catalog[pull.id],flipped=pending.revealed.includes(i);
       return `<button type="button" class="pull ${flipped?'shown':''}" ${rarity(pull.rarity)} data-act="reveal" data-i="${i}" data-tier="${pull.rarity}" ${flipped?'disabled':''} aria-label="${flipped?attr(item.name):'Reveal '+(pending.kind==='hero'?'recruit':'equipment')}">
-        <span class="pull-back" aria-hidden="true">${icon(pack.shape,'reveal-art')}<b>Reveal</b></span>
+        <span class="pull-back" aria-hidden="true"><b>Reveal</b></span>
         <span class="pull-front" aria-hidden="${!flipped}"><span class="pull-rarity">${A.RARITIES[pull.rarity].name}</span>
-          ${itemArt(pull.id,pending.kind)}<b>${html(item.name)}</b><span class="pull-role">${item.role?html(item.role+' · '+A.kitName(item)):item.slot}</span>
-          <em>${pullLabel(pull)}</em></span>
+          ${itemArt(pull.id,pending.kind)}<span class="pull-caption"><b>${html(item.name)}</b>
+          <span class="pull-role">${item.role?html(item.role+' · '+A.kitName(item)):item.slot}</span>
+          <em>${pullLabel(pull)}</em></span></span>
       </button>`;
     }).join('');
     const single=pending.pulls.length===1;
