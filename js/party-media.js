@@ -81,8 +81,8 @@
         for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v='+actorRevision]);
         requests.push(['crossbowCarry','crossbow-carry.webp?v='+actorRevision]);
         requests.push(['bowMotion','bow-motion.webp?v='+actorRevision],['combatEffects','combat-effects.png?v='+actorRevision]);
-        for(const {id} of A.ARENAS) requests.push([id,'rooms/'+id+'.webp?v=1']);
-        requests.push(['covers','rooms/cover.webp?v=1']);
+        for(const {id} of A.ARENAS) requests.push([id,'rooms/'+id+'.webp?v=painted1']);
+        requests.push(['covers','rooms/cover.webp?v=painted1']);
         animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{
           bowTips=readGripSheet(images.bowMotion,bowColumns,bowRows);
           for(const [name,sheet] of actionSheets)
