@@ -1,0 +1,58 @@
+/* Shape tokens for the shared game surfaces and their embedded artwork. */
+:root{
+  --corner-panel:20px;
+  --corner-card:14px;
+  --corner-control:10px;
+  --corner-small:6px;
+}
+
+#game :is(.panel,.battle-side,.manage-frame,.pack-shop,.route-sheet,.route-legend,.fight-stats,.top),
+#game.management-page .manage-frame,
+#dialog,#dialog.settings-menu{
+  border-radius:var(--corner-panel)
+}
+
+/* Paint the brass rim along the curve of the panel, including the inner lip. */
+#game.dungeon-page .result,#game .route-legend,#dialog:not(.settings-menu){
+  border:0;border-image:none;border-radius:var(--corner-panel);clip-path:none;
+  box-shadow:inset 0 0 0 1px #a98a60,inset 0 0 0 5px #422c1d,inset 0 0 0 6px #b99356aa,
+    inset 0 0 0 8px #211710,0 20px 44px #0009
+}
+#game.dungeon-page .result{padding:24px clamp(20px,4vw,42px) 32px}
+#game .route-legend{padding:22px 24px}
+#dialog:not(.settings-menu){padding:24px clamp(16px,5vw,36px) 30px}
+
+#game :is(.hub-actions,.hub-stats,.hero-card,.hero-slot,.party-slot,.battle-member,.gear-slot,.collection-tile,
+  .manage-booster,.manage-party,.card-board-head,.relic-card,.plan-card,.prep-plan,.choice,.scene,.pull),
+.notice{
+  border-radius:var(--corner-card)
+}
+#game :is(.pull-front,.pull-back){border-radius:inherit}
+#game :is(.arena,.prep-stage .arena,.fight-arena .arena){border-radius:var(--corner-panel)}
+
+#game :is(.button,.manage-tab,.manage-icon,.collection-view,.bestiary-family,.points-badge,.hub-shortcut),
+#game .upgrade-board :is(.talent-node,.tree-equipment),#dialog .button,
+#dialog.settings-menu .settings-plate,select{
+  border-radius:var(--corner-control)
+}
+#game .collection-switch{
+  border-radius:var(--corner-card);
+  gap:3px;padding:2px
+}
+#game .collection-switch .collection-view+.collection-view{box-shadow:none}
+#game .manage-booster :is(.manage-foil,.pack-buy){border-radius:var(--corner-control)}
+#game .manage-booster .pack-buy{width:calc(100% - 6px);margin:0 3px 3px}
+
+#game :is(.tag,.synergy,.foes .foe,.arena-legend i,.pack-stock,.shop-wallet span,.currencies span,.hub-stats span),
+#game .battle-report em,kbd,.setting-switch input{
+  border-radius:var(--corner-small)
+}
+#game :is(.vital,.vital-fill),.setting-slider input{border-radius:999px}
+
+#party-tooltip{
+  border-radius:var(--corner-card);
+  overflow:hidden
+}
+#dialog.settings-menu .settings-plate::before{border-radius:inherit;clip-path:none}
+.setting-slider input::-webkit-slider-thumb{border-radius:var(--corner-small)}
+.setting-slider input::-moz-range-thumb{border-radius:var(--corner-small)}

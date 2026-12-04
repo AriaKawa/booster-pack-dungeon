@@ -832,7 +832,7 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 #game .choice-list .choice{align-content:start;justify-content:flex-start}
 /* Camp progression */
 #game.camp-tree-page{
-  --camp-paper:#f3dfbb;--camp-icon:clamp(55px,10.3vmin,99px);
+  --camp-paper:#f3dfbb;--camp-icon:clamp(55px,10.3vmin,88px);--camp-rank-gap:clamp(9px,1.6vh,16px);
   box-sizing:border-box;display:flex;flex-direction:column;
   padding:clamp(12px,2.9vh,28px) clamp(16px,5vw,100px) clamp(14px,3.4vh,34px);
   background:#191624 url('assets/ui/camp-tree-dusk.webp') center/cover no-repeat;
@@ -872,8 +872,17 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
   margin:0 0 clamp(12px,2.4vh,26px);text-shadow:0 2px 6px #0b0813
 }
 .camp-ranks{
-  display:grid;justify-items:center;align-items:center;grid-template-rows:repeat(var(--ranks),minmax(var(--camp-icon),1fr));
-  gap:clamp(5px,1.5vh,17px)
+  display:grid;grid-template-rows:repeat(var(--ranks),minmax(var(--camp-icon),1fr));gap:var(--camp-rank-gap)
+}
+.camp-rank{position:relative;display:grid;place-items:center}
+.camp-rank+.camp-rank::before{
+  content:'';position:absolute;left:50%;translate:-50% 0;width:2px;border-radius:4px;pointer-events:none;
+  top:calc((var(--camp-icon) - 100%)/2 - var(--camp-rank-gap) - 2px);
+  bottom:calc((100% + var(--camp-icon))/2 - 2px);background:#88818f6e
+}
+.camp-rank.path-ready::before{
+  background:color-mix(in srgb,var(--camp-hue) 68%,#36303e);
+  box-shadow:0 0 6px color-mix(in srgb,var(--camp-hue) 36%,transparent)
 }
 .camp-expedition{--camp-hue:#c49af2}
 .camp-battle{--camp-hue:#efb375}
@@ -883,12 +892,20 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 #game.camp-tree-page .camp-node{
   position:relative;display:grid;place-items:center;
   width:var(--camp-icon);aspect-ratio:1;min-height:0;min-width:0;padding:0;
-  background:none;border:0;border-radius:0;box-shadow:none;cursor:pointer;outline:none
+  background:none;border:0;border-radius:20%;box-shadow:none;cursor:pointer;outline:none
 }
-#game.camp-tree-page .camp-node:is(:hover,:focus-visible){background:none;box-shadow:none;outline:none}
+#game.camp-tree-page .camp-node:is(:hover,:focus-visible){background:none;box-shadow:none;outline:2px solid var(--camp-hue);outline-offset:3px}
 #game.camp-tree-page .camp-node[aria-disabled=true]{cursor:help}
+.camp-node::before{
+  content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:url('assets/ui/camp-node-frame.webp') center/100% 100% no-repeat;image-rendering:pixelated;
+  filter:drop-shadow(0 3px 4px #080613b8)
+}
+.camp-node.locked::before{filter:brightness(.69) drop-shadow(0 3px 4px #080613b8)}
+.camp-node:is(.available,.learned)::before{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--camp-hue) 61%,transparent))}
+.camp-node.active::before{filter:drop-shadow(0 0 7px #ffe29ac2)}
 .camp-node img{
-  position:absolute;inset:0;width:100%;height:100%;margin:0;object-fit:contain;image-rendering:pixelated;
+  position:absolute;inset:14%;width:72%;height:72%;margin:0;object-fit:contain;image-rendering:pixelated;
   filter:drop-shadow(0 3px 3px #080613d9);transition:translate .13s,filter .13s,opacity .13s
 }
 .camp-node.locked img{opacity:.43;filter:saturate(.53) drop-shadow(0 3px 3px #080613)}
@@ -898,7 +915,7 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
   opacity:1;translate:0 -4px;filter:brightness(1.18) drop-shadow(0 3px 3px #080613) drop-shadow(0 0 9px var(--camp-hue))
 }
 .camp-node:is(.available,.learned,.active)::after{
-  content:'';position:absolute;bottom:-4px;left:50%;translate:-50% 0;rotate:45deg;
+  content:'';position:absolute;bottom:8%;left:50%;translate:-50% 0;rotate:45deg;
   width:5px;height:5px;background:var(--camp-hue)
 }
 .camp-node.available::after{width:6px;height:6px;background:#bdffd3;box-shadow:0 0 9px #9fffbe}
@@ -912,9 +929,9 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 .camp-points img,.camp-shop-link img{width:clamp(17px,2vw,24px);height:clamp(17px,2vw,24px);margin:0}
 .camp-points:focus-visible{outline:none;text-decoration:underline;text-underline-offset:4px}
 body:has(#game.camp-tree-page) #party-tooltip{
-  padding:8px 14px;background:none;box-shadow:none;text-align:center;
-  filter:drop-shadow(0 3px 4px #080613);
-  text-shadow:0 1px 2px #080613,0 0 6px #080613,0 0 12px #080613
+  padding:9px 14px;background:linear-gradient(#2b253c,#191626);
+  box-shadow:inset 0 0 0 1px #9583ac88,0 6px 22px #080613bd;text-align:center;
+  text-shadow:0 1px 2px #080613
 }
 body:has(#game.camp-tree-page) #party-tooltip :is(strong,span,em){background:none;box-shadow:none;border:0;margin:0;padding:3px 0}
 .shop-camp-tree{width:100%;margin-top:12px}

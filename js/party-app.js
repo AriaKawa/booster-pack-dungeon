@@ -321,7 +321,8 @@
         (learned&&focus?' aria-pressed="'+active+'"':'')+
         (why&&!canSwitch?' aria-disabled="true"':'');
       const art=node.pack?'<img src="'+A.packURL(node.pack)+'" alt="">':icon(node.icon);
-      return button(canSwitch?'focusCamp':'learnCamp',art,'camp-node '+tone,attrs);
+      const control=button(canSwitch?'focusCamp':'learnCamp',art,'camp-node '+tone,attrs);
+      return '<div class="camp-rank'+(unmet?'':' path-ready')+'">'+control+'</div>';
     };
     const tracks=A.CAMP_TRACKS.map(({name,hue,nodes})=>
       '<section class="camp-track camp-'+hue+'"><h2>'+name+'</h2><div class="camp-ranks">'+nodes.map(nodeCard).join('')+'</div></section>'
