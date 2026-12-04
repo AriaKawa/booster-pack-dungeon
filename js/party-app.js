@@ -314,13 +314,11 @@
       <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
     </div>`);
   }
-  const campPortraits=new Set(['flint','wren','reed','moss','cinder','briar','moth','boar','yarrow','kite']);
   function hub() {
     const resumable=!!(p.run||p.draft),starter=A.selectedStarter(p);
-    const sitter=campPortraits.has(starter)?starter:'wren';
     const item=(act,name,medal,count)=>`<button class="hub-shortcut" data-act="go" data-to="${act}">${med(medal)}<span>${name}</span>${count?`<b class="bubble">${count}</b>`:''}</button>`;
     set(`<div class="clearing" aria-hidden="true"><div class="clearing-art">
-      <img class="camp-occupant" data-camp-hero="${sitter}" src="assets/open-trail/camp-starters/${sitter}.webp?v=seat1"
+      <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=seat2"
         width="500" height="500" alt="" decoding="async" draggable="false">
       <i class="camp-fire"></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
       <img class="wordmark" src="assets/open-trail/wordmark.png" alt="Booster Pack Dungeon">
