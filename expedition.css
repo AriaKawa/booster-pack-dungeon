@@ -97,7 +97,7 @@
   position:absolute;left:var(--camp-x);top:var(--camp-y);
   width:max(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941;
   transform:translate(calc(-1 * var(--camp-x)),calc(-1 * var(--camp-y)));
-  background:url('assets/open-trail/clearing-card-grip.webp') center/100% 100% no-repeat
+  background:url('assets/open-trail/clearing-card-dagger.webp') center/100% 100% no-repeat
 }
 #game.hub .clearing::after{
   content:"";position:absolute;inset:0;
