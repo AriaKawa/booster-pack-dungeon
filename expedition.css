@@ -144,7 +144,7 @@
 #game.camp-page .page-heading h1{color:#f2f5ee;text-shadow:0 3px #0d100e}
 #game.camp-page .page-heading p{color:#d3ddd2}
 .camp-page .difficulty-grid{
-  gap:clamp(12px,2.5vw,42px);max-width:1050px;padding:0 20px 34px
+  gap:clamp(12px,2.5vw,42px);max-width:1050px;padding:24px 20px 34px
 }
 #game.camp-page .difficulty{
   --depth:#bce1bf;
@@ -283,7 +283,7 @@
   #game.camp-page::before{top:-28%}
   #game.camp-page .page-heading{margin:34px auto 23px}
   #game.camp-page .page-heading h1{font-size:clamp(32px,9vw,44px)}
-  .camp-page .difficulty-grid{grid-template-columns:1fr;max-width:410px;gap:5px;padding:0 14px 18px}
+  .camp-page .difficulty-grid{grid-template-columns:1fr;max-width:410px;gap:5px;padding:12px 14px 18px}
   #game.camp-page .difficulty{
     grid-template-columns:80px minmax(0,1fr);grid-template-rows:auto 1fr;justify-items:start;
     gap:4px 14px;text-align:left;padding:10px 8px;align-items:center
