@@ -615,12 +615,11 @@ html,body{background:#120c08}
 #game.management-page :is(.button,.manage-icon,.manage-booster,.party-slot,.relic-card,.plan-card):hover{
   background:var(--menu-raised)
 }
-#game.management-page :is(.manage-icon,.party-slot,.hero-slot,.relic-card,.plan-card).current{
+#game.management-page :is(.manage-icon,.party-slot,.relic-card,.plan-card).current{
   background:var(--menu-raised);box-shadow:inset 0 0 0 2px var(--accent)
 }
 #game.management-page .party-slot{box-shadow:var(--t-edge),inset 3px 0 var(--rarity)}
 #game.management-page .party-slot.current{box-shadow:inset 0 0 0 2px var(--accent),inset 4px 0 var(--rarity)}
-#game.management-page .hero-slot.current{box-shadow:inset 0 0 0 2px var(--accent),inset 0 -4px var(--rarity)}
 #game.management-page .manage-party{border-color:var(--menu-edge)}
 #game.management-page .manage-hero.current::before{background:var(--accent);box-shadow:0 0 4px var(--accent)}
 #game.management-page .button.primary{
@@ -632,7 +631,6 @@ html,body{background:#120c08}
 #game.management-page .manage-options span{color:var(--t-muted)}
 #game.management-page .card-board-head{background:linear-gradient(90deg,var(--menu-raised),var(--menu-surface))}
 #game.management-page .hero-card{background:linear-gradient(90deg,var(--menu-raised),var(--menu-surface))}
-#game.management-page .hero-slot{background:radial-gradient(90% 70% at 50% 30%,color-mix(in srgb,var(--rarity) 16%,var(--menu-surface)),var(--menu-surface) 80%)}
 #game.management-page .vital{background:var(--menu-ink);box-shadow:var(--t-edge)}
 #game.management-page :is(.kit-part,.hero-card-part){border-left-color:var(--menu-edge)}
 #game.management-page :is(.kit-part,.hero-card-part) h3{color:var(--accent)}
@@ -674,25 +672,6 @@ html,body{background:#120c08}
 .party-slot b{font:400 21px/1.05 'Vault Small',sans-serif;color:var(--t-parchment)}
 .party-slot small{font-size:12px;color:var(--t-muted)}
 .party-slot-points{font-style:normal;font:13px/1 'Vault Small',sans-serif;color:#ffe49a;text-transform:uppercase}
-/* Party board: four slots and the selected hero's detail */
-.party-board{position:absolute;inset:6px 18px 8px;display:grid;grid-template-rows:auto 1fr auto;gap:12px;min-height:0}
-.hero-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.hero-slot{position:relative;display:grid;justify-items:center;gap:3px;padding:10px 8px 9px;border:0;border-radius:12px;cursor:pointer;font:inherit;color:var(--t-text);
-  background:radial-gradient(90% 70% at 50% 30%,color-mix(in srgb,var(--rarity) 16%,transparent),rgba(255,214,150,.03) 70%);box-shadow:var(--t-edge),inset 0 -3px 0 var(--rarity)}
-.hero-slot:hover{background-color:rgba(255,214,150,.06)}
-.hero-slot.current{box-shadow:inset 0 0 0 2px var(--t-brass),inset 0 -3px 0 var(--rarity),0 0 18px rgba(232,139,60,.28)}
-.hero-slot-sprite{width:96px;height:104px}
-.hero-slot b{font:400 20px/1 'Vault Small',sans-serif;color:var(--t-parchment);text-align:center}
-.hero-slot>small{font-size:12px;color:var(--t-muted)}
-.hero-slot .vital{width:88%}
-.hero-slot-gear{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--t-muted);min-height:20px}
-.hero-slot-gear-art{width:20px;height:20px}
-.hero-slot-points{position:absolute;top:6px;right:8px;font-style:normal;min-width:24px;height:24px;padding:0 6px;border-radius:12px;
-  display:grid;place-items:center;font:16px/1 'Vault Small',sans-serif;color:#2a1a0c;background:linear-gradient(#ffe49a,#e8a443);box-shadow:0 0 12px rgba(255,200,90,.6)}
-.hero-detail{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;min-height:0;overflow:auto}
-.hero-detail .hero-card{margin:0}
-.hero-actions{display:grid;gap:7px;align-content:start}
-.party-board .synergies{position:static;translate:none;width:auto}
 /* Collection: every hero, unowned ones as silhouettes */
 .collection-board{position:absolute;inset:46px 16px 8px;display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px}
 .collection-board .manage-filters{align-items:center;padding:0}
@@ -772,10 +751,7 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 #party-tooltip[data-tone=available] em{color:#ffb25a}
 #party-tooltip[data-tone=available] strong{color:#ffd9a0}
 @media(max-width:900px){
-  .hero-slots{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .hero-detail{grid-template-columns:minmax(0,1fr)}
-  .hero-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .party-board,.collection-board{position:static;padding:8px}
+  .collection-board{position:static;padding:8px}
   .collection-board .inventory{height:auto}
   .party-column{grid-template-columns:repeat(2,minmax(0,1fr))}
   .party-slot-sprite{width:44px;height:50px}
@@ -796,12 +772,6 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 #game .card-board{inset:6px 18px 12px}
 #game .collection-board{inset:6px 16px 8px}
 #game .kit-summary{top:10px}
-/* Party board: slots grow with the screen, detail and synergies follow directly */
-.party-board{grid-template-rows:auto auto auto;align-content:start;gap:14px}
-.hero-slot-sprite{width:clamp(96px,17vh,150px);height:clamp(104px,18.5vh,163px)}
-.party-board .synergies{justify-content:flex-start;justify-self:start;margin:0}
-.hero-card-tactic small{font:400 13px/1 'Vault Small',sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--t-brass);margin-right:4px}
-.hero-card-tactic{color:var(--t-muted)}
 /* Collection view switch is a segmented control at the start of the filter row */
 #game .collection-switch{position:static;display:flex;gap:0;border-radius:8px;overflow:hidden;box-shadow:var(--t-edge);flex:none}
 #game .collection-view{height:32px;min-height:32px;padding:0 12px;border:0;border-radius:0;display:inline-flex;align-items:center;gap:6px;
@@ -817,8 +787,6 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 #game .manage-booster .pack-buy{order:2;height:30px;border:0;border-radius:0;background:rgba(0,0,0,.32);box-shadow:inset 0 2px rgba(0,0,0,.35);color:#f0c96e}
 #game .manage-booster .pack-buy:hover{background:var(--menu-hover)}
 #game .manage-booster .pack-buy[aria-disabled=true]{color:var(--t-muted);background:rgba(0,0,0,.4)}
-.hero-detail{align-items:stretch}
-.hero-actions{grid-auto-rows:1fr}
 /* Scrolling grids fade out instead of cutting a row in half */
 .collection-board .inventory{padding-bottom:18px;-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
 @media(max-width:780px){
@@ -1185,3 +1153,151 @@ img.loadout-drag-ghost{
 #game .loadout-drop-ready{outline:2px solid #b9e7c3;outline-offset:2px}
 #game .prep-stage.loadout-drop-ready{outline:0}
 #game .prep-stage.loadout-drop-ready .prep-zone{box-shadow:inset 0 0 0 2px #b9e7c3,0 0 18px #a0e2ba42}
+
+/* The campsite stays behind the management views. */
+#game.camp-management{
+  --accent:#e1b878;--menu-ink:#201b18;
+  --t-parchment:#fff0d8;--t-text:#f4e5d3;--t-muted:#d4c2ac;
+  background:
+    linear-gradient(180deg,#17151185,#201a2019 34%,#221d220a 55%,#151511a3),
+    url('assets/ui/management-camp.webp') center/cover no-repeat #302c23;
+  padding:0 clamp(12px,3vw,52px)
+}
+#game.camp-management:has(.manage-frame.upgrade){--accent:#e1b878}
+#game.camp-management:has(.manage-frame.collection){--accent:#d5b989}
+#game.camp-management:has(.manage-frame.relics){--accent:#d5abc4}
+.camp-management .manage-shell{
+  max-width:1300px;min-height:100dvh;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);gap:12px
+}
+.camp-management .manage-shell.with-party-column{
+  grid-template-columns:clamp(175px,18vw,235px) minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr)
+}
+#game.camp-management .manage-header{
+  grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:38px minmax(0,1fr) 38px;
+  align-items:center;justify-content:stretch;gap:4px;padding:clamp(8px,2.6dvh,24px) 0 0
+}
+#game.camp-management .manage-tabs{
+  grid-column:2;justify-self:center;align-items:center;justify-content:center;
+  gap:clamp(12px,3.1vw,46px);max-width:none;overflow:visible;margin:0
+}
+#game.camp-management .manage-tab{
+  position:relative;margin:0;padding:8px 2px 11px;min-height:40px;border:0;clip-path:none;
+  color:#f6e7ce;background:none;box-shadow:none;transform:none;letter-spacing:.07em;
+  text-shadow:0 2px #211711,0 0 12px #191511;font-size:clamp(19px,2.25vw,28px)
+}
+#game.camp-management .manage-tab:is(:hover,[aria-current=page]){color:#ffda94}
+#game.camp-management .manage-tab[aria-current=page]::after{
+  content:"";position:absolute;left:2px;right:2px;bottom:4px;height:2px;border-radius:1px;
+  background:#edbf77;box-shadow:0 1px 6px #20100b80
+}
+#game.camp-management .manage-options{
+  grid-column:3;grid-row:1;justify-self:end;margin:0;width:36px;height:36px
+}
+#game.camp-management .manage-options:hover{background:var(--menu-hover)}
+#game.camp-management .manage-frame{
+  grid-column:1;grid-row:2;min-height:0;grid-template-rows:auto minmax(355px,1fr) auto;
+  border:1px solid #c8aa754a;background:#1b1715e6;
+  box-shadow:0 8px 22px #09060238;margin-bottom:clamp(14px,2.5dvh,24px)
+}
+#game.camp-management .with-party-column .manage-frame{grid-column:2}
+#game.camp-management .manage-frame:is(.party,.packs){
+  border-color:transparent;background:none;box-shadow:none;margin-bottom:0
+}
+#game.camp-management .manage-status{min-height:49px;padding:2px 12px}
+#game.camp-management .manage-status .manage-back{
+  height:34px;min-height:34px;background:#211b17cf;color:var(--t-parchment)
+}
+#game.camp-management .manage-footer{
+  padding:8px 12px clamp(14px,3.5dvh,32px);align-items:center
+}
+#game.camp-management .manage-footer:not(:has(.manage-party)) .manage-advance{grid-column:2;justify-self:center}
+#game.camp-management .with-party-column .pack-shop{
+  margin-bottom:clamp(14px,2.5dvh,24px);background:#231d18ee;border-color:#c8aa754a;box-shadow:none
+}
+#game.camp-management .party-board{
+  min-height:100%;display:grid;align-content:center;justify-items:center;gap:clamp(20px,4dvh,40px);padding:clamp(32px,15dvh,132px) 4px 0
+}
+.camp-management .hero-slots{
+  display:flex;flex-wrap:wrap;align-items:end;justify-content:center;gap:clamp(20px,4vw,62px)
+}
+#game.camp-management .hero-slot{
+  position:relative;display:grid;justify-items:center;align-content:end;gap:8px;
+  width:clamp(124px,12vw,178px);padding:5px 2px 10px;border:0;
+  cursor:pointer;background:none;box-shadow:none;transform:none
+}
+.camp-management .hero-slot-stage{
+  position:relative;display:grid;place-items:end center;isolation:isolate;width:100%
+}
+.camp-management .hero-slot-stage::before{
+  content:"";position:absolute;z-index:-1;bottom:4%;left:50%;width:74%;height:17%;translate:-50% 0;
+  background:radial-gradient(ellipse,#201711bd 9%,#21181076 40%,#20160d00 73%);pointer-events:none
+}
+.camp-management .hero-slot-sprite{
+  display:block;width:100%;height:clamp(118px,23dvh,199px);object-fit:contain;image-rendering:pixelated;
+  filter:drop-shadow(0 4px 3px #1b140e85);pointer-events:none
+}
+.camp-management .hero-slot b{
+  font:400 clamp(18px,1.85vw,25px)/1.1 'Vault Small',sans-serif;color:#fff2dc;text-align:center;
+  text-shadow:0 2px #201713,1px 0 #201713,-1px 0 #201713,0 0 8px #201713e0
+}
+.camp-management .hero-slot:is(:hover,.current) b{color:#ffd995}
+.camp-management .hero-slot.current::after{
+  content:"";width:7px;height:7px;position:absolute;bottom:-4px;left:50%;translate:-50% 0;rotate:45deg;
+  background:#efc680;border-radius:1px;box-shadow:0 1px 6px #28170c
+}
+#game.camp-management .add-hero{
+  position:absolute;right:0;top:0;width:40px;height:40px;border-radius:50%;
+  border:1px solid #d0b180a3;background:#211b16a6;color:#ffe1a8;font:28px/1 'Vault Small',sans-serif
+}
+#game.camp-management .add-hero:hover{background:#4a3728}
+.camp-management .party-actions{
+  min-height:40px;width:min(380px,100%);position:relative;padding:0 48px;
+  display:flex;justify-content:center;gap:12px
+}
+#game.camp-management .party-action{
+  min-width:108px;min-height:40px;color:#ffedcc;background:#251d17e6;
+  box-shadow:inset 0 0 0 1px #cdb08485,0 2px 7px #1c120b70;
+  font:400 19px/1 'Vault Small',sans-serif;letter-spacing:.035em
+}
+#game.camp-management .party-action:hover{background:#473527}
+#game.camp-management .packs-content{display:grid;justify-items:center;align-content:center;padding:16px 0}
+#game.camp-management .pack-market{
+  grid-area:auto;width:min(750px,100%);padding:clamp(12px,2.5vw,24px);
+  border-color:#b695655e;background:#231d18ec;box-shadow:0 8px 22px #09060244
+}
+.camp-management .pack-market .manage-booster-grid{
+  grid-template-columns:repeat(auto-fit,minmax(115px,1fr))
+}
+.camp-management .pack-market .manage-foil{height:clamp(105px,19dvh,170px)}
+.camp-management .pack-market .manage-foil img{height:min(88%,136px)}
+.camp-management .pack-market .shop-camp-tree{margin-top:16px}
+.dialog-synergies{margin:8px 0 12px}
+body:has(#game.camp-management) #party-tooltip{background:#262018;border-color:#a48863}
+body:has(#game.camp-management) #party-tooltip strong{background:#362c22;color:#ffe5b8;border-bottom-color:#67513a}
+body:has(#game.camp-management) #party-tooltip em{border-top-color:#67513a;color:#deccae}
+body:has(#game.camp-management) #party-tooltip[data-tone=available] em{color:#efc680}
+@media(max-width:780px){
+  .camp-management .manage-shell.with-party-column{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
+  #game.camp-management .with-party-column .manage-frame{grid-column:1;grid-row:3}
+  #game.camp-management .with-party-column .pack-shop{margin:0}
+  #game.camp-management .manage-frame{grid-template-rows:auto minmax(310px,1fr) auto}
+  .camp-management .hero-slots{gap:12px 26px}
+  #game.camp-management .hero-slot{width:clamp(111px,20vw,140px)}
+}
+@media(max-width:530px){
+  #game.camp-management{background-position:54% center}
+  #game.camp-management .manage-header{grid-template-columns:28px minmax(0,1fr) 28px}
+  #game.camp-management .manage-options{width:28px;height:32px}
+  #game.camp-management .manage-tabs{gap:clamp(7px,2vw,13px)}
+  #game.camp-management .manage-tab{font-size:clamp(14px,4.5vw,21px);letter-spacing:.025em;padding-inline:0}
+  #game.camp-management .party-board{gap:24px;padding-top:2px}
+  .camp-management .hero-slots{max-width:330px}
+  #game.camp-management .party-action{min-width:88px}
+  .camp-management .hero-slot-sprite{height:clamp(106px,17dvh,140px)}
+  #game.camp-management .manage-footer{padding-bottom:16px}
+}
+@media(max-width:410px){
+  #game.camp-management .manage-footer:not(:has(.manage-party)) .manage-advance{grid-column:1}
+}
