@@ -320,7 +320,7 @@
     const resumable=!!(p.run||p.draft),starter=A.selectedStarter(p);
     const occupant=campPortraits.has(starter)?`<div class="camp-occupant" data-camp-hero="${starter}" hidden>
       <img src="assets/open-trail/camp-starters/empty-seat.webp" width="500" height="500" alt="" draggable="false">
-      <img src="assets/open-trail/camp-starters/${starter}.webp" width="500" height="500" alt="" draggable="false">
+      <img src="assets/open-trail/camp-starters/${starter}.webp?v=pixel2" width="500" height="500" alt="" draggable="false">
     </div>`:'';
     const item=(act,name,medal,count)=>`<button class="hub-shortcut" data-act="go" data-to="${act}">${med(medal)}<span>${name}</span>${count?`<b class="bubble">${count}</b>`:''}</button>`;
     set(`<div class="clearing" aria-hidden="true"><div class="clearing-art">${occupant}<i class="camp-fire"></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
