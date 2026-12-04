@@ -129,12 +129,14 @@
         : button(p.run?'delve':'go',p.run?'‹ Expedition':'‹ Camp','small manage-back',p.run?'':'data-to="hub"');
     const collection=view==='collection',partyControls=section==='talents';
     const tabId=activeTab==='collection'?'roster':activeTab;
-    set('<div class="manage-shell'+(collection?' with-party-column':'')+'"><header class="manage-header"><nav class="manage-tabs" role="tablist" aria-label="Party management">'+tabs+'</nav>'+
+    set('<header class="manage-header">'+back+'<nav class="manage-tabs" role="tablist" aria-label="Party management">'+tabs+'</nav>'+
       button('options','<span aria-hidden="true">⚙</span>','manage-icon manage-options',tipAttrs('Options','Display, gameplay, and audio settings.'))+'</header>'+
+      '<div class="manage-shell'+(collection?' with-party-column':'')+'">'+
       (collection?'<aside class="pack-shop as-party" aria-label="Party">'+partyColumn(section)+'</aside>':'')+
-      '<section class="manage-frame '+view+'" id="manage-view" role="tabpanel" aria-labelledby="manage-tab-'+tabId+'"><div class="manage-status">'+back+
-      (partyControls?pointsBadge():'')+'</div><div class="manage-content '+section+'-content">'+body+'</div><footer class="manage-footer">'+
-      (partyControls?partyStrip():'')+button('partyAdvance',go,'primary manage-advance')+'</footer></section></div>','management-page camp-management');
+      '<section class="manage-frame '+view+'" id="manage-view" role="tabpanel" aria-labelledby="manage-tab-'+tabId+'">'+
+      (partyControls?'<div class="manage-status">'+pointsBadge()+'</div>':'')+
+      '<div class="manage-content '+section+'-content">'+body+'</div></section></div><footer class="manage-footer">'+
+      (partyControls?partyStrip():'')+button('partyAdvance',go,'primary manage-advance')+'</footer>','management-page party-management');
   }
   function collectionTools(section) {
     const pages=[['roster','cards','Heroes'],['gear','blade','Gear'],['bestiary','skirmish','Bestiary']];

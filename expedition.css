@@ -1154,150 +1154,159 @@ img.loadout-drag-ghost{
 #game .prep-stage.loadout-drop-ready{outline:0}
 #game .prep-stage.loadout-drop-ready .prep-zone{box-shadow:inset 0 0 0 2px #b9e7c3,0 0 18px #a0e2ba42}
 
-/* The campsite stays behind the management views. */
-#game.camp-management{
-  --accent:#e1b878;--menu-ink:#201b18;
+/* Dungeon party management */
+#game.party-management{
+  --accent:#e1b878;--menu-ink:#1e1d19;
   --t-parchment:#fff0d8;--t-text:#f4e5d3;--t-muted:#d4c2ac;
+  --party-portrait-height:clamp(118px,23dvh,199px);
+  display:grid;grid-template-rows:auto 1fr auto;gap:10px;
   background:
-    linear-gradient(180deg,#17151185,#201a2019 34%,#221d220a 55%,#151511a3),
-    url('assets/ui/management-camp.webp') center/cover no-repeat #302c23;
-  padding:0 clamp(12px,3vw,52px)
+    linear-gradient(180deg,#14141280,#1414120d 26%,#14141200 64%,#14141282),
+    url('assets/ui/management-dungeon.webp') center/cover no-repeat #262522;
+  padding:0 clamp(12px,2vw,32px)
 }
-#game.camp-management:has(.manage-frame.upgrade){--accent:#e1b878}
-#game.camp-management:has(.manage-frame.collection){--accent:#d5b989}
-#game.camp-management:has(.manage-frame.relics){--accent:#d5abc4}
-.camp-management .manage-shell{
-  max-width:1300px;min-height:100dvh;grid-template-columns:minmax(0,1fr);
-  grid-template-rows:auto minmax(0,1fr);gap:12px
+#game.party-management:has(.manage-frame.upgrade){--accent:#e1b878}
+#game.party-management:has(.manage-frame.collection){--accent:#d5b989}
+#game.party-management:has(.manage-frame.relics){--accent:#d5abc4}
+.party-management .manage-shell{
+  width:min(1300px,100%);margin:0 auto;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);gap:12px
 }
-.camp-management .manage-shell.with-party-column{
-  grid-template-columns:clamp(175px,18vw,235px) minmax(0,1fr);
-  grid-template-rows:auto minmax(0,1fr)
+.party-management .manage-shell.with-party-column{
+  grid-template-columns:clamp(175px,18vw,235px) minmax(0,1fr)
 }
-#game.camp-management .manage-header{
-  grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:38px minmax(0,1fr) 38px;
-  align-items:center;justify-content:stretch;gap:4px;padding:clamp(8px,2.6dvh,24px) 0 0
+#game.party-management .manage-header{
+  grid-column:1;grid-row:1;display:grid;grid-template-columns:minmax(116px,1fr) auto minmax(116px,1fr);
+  align-items:center;justify-content:stretch;gap:8px;padding:clamp(10px,2.6dvh,24px) 0 0
 }
-#game.camp-management .manage-tabs{
+#game.party-management .manage-tabs{
   grid-column:2;justify-self:center;align-items:center;justify-content:center;
   gap:clamp(12px,3.1vw,46px);max-width:none;overflow:visible;margin:0
 }
-#game.camp-management .manage-tab{
+#game.party-management .manage-tab{
   position:relative;margin:0;padding:8px 2px 11px;min-height:40px;border:0;clip-path:none;
   color:#f6e7ce;background:none;box-shadow:none;transform:none;letter-spacing:.07em;
   text-shadow:0 2px #211711,0 0 12px #191511;font-size:clamp(19px,2.25vw,28px)
 }
-#game.camp-management .manage-tab:is(:hover,[aria-current=page]){color:#ffda94}
-#game.camp-management .manage-tab[aria-current=page]::after{
+#game.party-management .manage-tab:is(:hover,[aria-current=page]){color:#ffda94}
+#game.party-management .manage-tab[aria-current=page]::after{
   content:"";position:absolute;left:2px;right:2px;bottom:4px;height:2px;border-radius:1px;
   background:#edbf77;box-shadow:0 1px 6px #20100b80
 }
-#game.camp-management .manage-options{
+#game.party-management .manage-options{
   grid-column:3;grid-row:1;justify-self:end;margin:0;width:36px;height:36px
 }
-#game.camp-management .manage-options:hover{background:var(--menu-hover)}
-#game.camp-management .manage-frame{
-  grid-column:1;grid-row:2;min-height:0;grid-template-rows:auto minmax(355px,1fr) auto;
+#game.party-management .manage-options:hover{background:var(--menu-hover)}
+#game.party-management .manage-header .manage-back{
+  grid-column:1;grid-row:1;justify-self:start;width:auto;height:auto;min-height:40px;padding:7px 14px;
+  background:#1d1b18e6;color:var(--t-parchment);font:400 20px/1 'Vault Small',sans-serif;
+  text-shadow:none;box-shadow:inset 0 0 0 1px #b2946680,0 2px 6px #10100e72
+}
+#game.party-management .manage-header .manage-back:hover{background:var(--menu-hover)}
+#game.party-management .manage-frame{
+  grid-column:1;grid-row:1;min-height:0;grid-template-rows:minmax(355px,1fr);
   border:1px solid #c8aa754a;background:#1b1715e6;
-  box-shadow:0 8px 22px #09060238;margin-bottom:clamp(14px,2.5dvh,24px)
+  box-shadow:0 8px 22px #09060238
 }
-#game.camp-management .with-party-column .manage-frame{grid-column:2}
-#game.camp-management .manage-frame:is(.party,.packs){
-  border-color:transparent;background:none;box-shadow:none;margin-bottom:0
+#game.party-management .manage-frame.upgrade{grid-template-rows:auto minmax(355px,1fr)}
+#game.party-management .with-party-column .manage-frame{grid-column:2}
+#game.party-management .manage-frame:is(.party,.packs){
+  border-color:transparent;background:none;box-shadow:none
 }
-#game.camp-management .manage-status{min-height:49px;padding:2px 12px}
-#game.camp-management .manage-status .manage-back{
-  height:34px;min-height:34px;background:#211b17cf;color:var(--t-parchment)
+#game.party-management .manage-status{min-height:49px;padding:2px 12px}
+#game.party-management .manage-footer{
+  padding:4px 0 clamp(14px,3.5dvh,32px);align-items:center
 }
-#game.camp-management .manage-footer{
-  padding:8px 12px clamp(14px,3.5dvh,32px);align-items:center
+#game.party-management .manage-advance{min-height:44px}
+#game.party-management .with-party-column .pack-shop{
+  grid-row:1;margin:0;background:#231d18ee;border-color:#c8aa754a;box-shadow:none
 }
-#game.camp-management .manage-footer:not(:has(.manage-party)) .manage-advance{grid-column:2;justify-self:center}
-#game.camp-management .with-party-column .pack-shop{
-  margin-bottom:clamp(14px,2.5dvh,24px);background:#231d18ee;border-color:#c8aa754a;box-shadow:none
+#game.party-management .party-board{
+  min-height:100%;display:grid;align-content:center;justify-items:center;gap:clamp(20px,4dvh,40px);padding:clamp(32px,12dvh,106px) 4px 0
 }
-#game.camp-management .party-board{
-  min-height:100%;display:grid;align-content:center;justify-items:center;gap:clamp(20px,4dvh,40px);padding:clamp(32px,15dvh,132px) 4px 0
+.party-management .hero-slots{
+  display:flex;flex-wrap:wrap;align-items:start;justify-content:center;gap:clamp(20px,4vw,62px)
 }
-.camp-management .hero-slots{
-  display:flex;flex-wrap:wrap;align-items:end;justify-content:center;gap:clamp(20px,4vw,62px)
-}
-#game.camp-management .hero-slot{
+#game.party-management .hero-slot{
   position:relative;display:grid;justify-items:center;align-content:end;gap:8px;
   width:clamp(124px,12vw,178px);padding:5px 2px 10px;border:0;
   cursor:pointer;background:none;box-shadow:none;transform:none
 }
-.camp-management .hero-slot-stage{
-  position:relative;display:grid;place-items:end center;isolation:isolate;width:100%
+.party-management .hero-slot-stage{
+  position:relative;isolation:isolate;width:min(100%,calc(var(--party-portrait-height) * 56 / 58))
 }
-.camp-management .hero-slot-stage::before{
-  content:"";position:absolute;z-index:-1;bottom:4%;left:50%;width:74%;height:17%;translate:-50% 0;
-  background:radial-gradient(ellipse,#201711bd 9%,#21181076 40%,#20160d00 73%);pointer-events:none
+.party-management .hero-slot-stage::before{
+  /* The 56 × 58 portrait cells leave two empty rows below the feet. */
+  content:"";position:absolute;z-index:-1;bottom:calc(100% * 2 / 58);left:50%;width:68%;height:13%;translate:-50% 50%;
+  background:radial-gradient(ellipse,#0d0d0bcf 5%,#13131082 39%,#13131000 73%);pointer-events:none
 }
-.camp-management .hero-slot-sprite{
-  display:block;width:100%;height:clamp(118px,23dvh,199px);object-fit:contain;image-rendering:pixelated;
-  filter:drop-shadow(0 4px 3px #1b140e85);pointer-events:none
+.party-management .hero-slot-sprite{
+  display:block;width:100%;height:auto;image-rendering:pixelated;pointer-events:none
 }
-.camp-management .hero-slot b{
+.party-management .hero-slot b{
   font:400 clamp(18px,1.85vw,25px)/1.1 'Vault Small',sans-serif;color:#fff2dc;text-align:center;
   text-shadow:0 2px #201713,1px 0 #201713,-1px 0 #201713,0 0 8px #201713e0
 }
-.camp-management .hero-slot:is(:hover,.current) b{color:#ffd995}
-.camp-management .hero-slot.current::after{
+.party-management .hero-slot:is(:hover,.current) b{color:#ffd995}
+.party-management .hero-slot.current::after{
   content:"";width:7px;height:7px;position:absolute;bottom:-4px;left:50%;translate:-50% 0;rotate:45deg;
   background:#efc680;border-radius:1px;box-shadow:0 1px 6px #28170c
 }
-#game.camp-management .add-hero{
+#game.party-management .add-hero{
   position:absolute;right:0;top:0;width:40px;height:40px;border-radius:50%;
   border:1px solid #d0b180a3;background:#211b16a6;color:#ffe1a8;font:28px/1 'Vault Small',sans-serif
 }
-#game.camp-management .add-hero:hover{background:#4a3728}
-.camp-management .party-actions{
+#game.party-management .add-hero:hover{background:#4a3728}
+.party-management .party-actions{
   min-height:40px;width:min(380px,100%);position:relative;padding:0 48px;
   display:flex;justify-content:center;gap:12px
 }
-#game.camp-management .party-action{
+#game.party-management .party-action{
   min-width:108px;min-height:40px;color:#ffedcc;background:#251d17e6;
   box-shadow:inset 0 0 0 1px #cdb08485,0 2px 7px #1c120b70;
   font:400 19px/1 'Vault Small',sans-serif;letter-spacing:.035em
 }
-#game.camp-management .party-action:hover{background:#473527}
-#game.camp-management .packs-content{display:grid;justify-items:center;align-content:center;padding:16px 0}
-#game.camp-management .pack-market{
+#game.party-management .party-action:hover{background:#473527}
+#game.party-management .packs-content{display:grid;justify-items:center;align-content:center;padding:16px 0}
+#game.party-management .pack-market{
   grid-area:auto;width:min(750px,100%);padding:clamp(12px,2.5vw,24px);
   border-color:#b695655e;background:#231d18ec;box-shadow:0 8px 22px #09060244
 }
-.camp-management .pack-market .manage-booster-grid{
+.party-management .pack-market .manage-booster-grid{
   grid-template-columns:repeat(auto-fit,minmax(115px,1fr))
 }
-.camp-management .pack-market .manage-foil{height:clamp(105px,19dvh,170px)}
-.camp-management .pack-market .manage-foil img{height:min(88%,136px)}
-.camp-management .pack-market .shop-camp-tree{margin-top:16px}
+.party-management .pack-market .manage-foil{height:clamp(105px,19dvh,170px)}
+.party-management .pack-market .manage-foil img{height:min(88%,136px)}
+.party-management .pack-market .shop-camp-tree{margin-top:16px}
 .dialog-synergies{margin:8px 0 12px}
-body:has(#game.camp-management) #party-tooltip{background:#262018;border-color:#a48863}
-body:has(#game.camp-management) #party-tooltip strong{background:#362c22;color:#ffe5b8;border-bottom-color:#67513a}
-body:has(#game.camp-management) #party-tooltip em{border-top-color:#67513a;color:#deccae}
-body:has(#game.camp-management) #party-tooltip[data-tone=available] em{color:#efc680}
+body:has(#game.party-management) #party-tooltip{background:#262018;border-color:#a48863}
+body:has(#game.party-management) #party-tooltip strong{background:#362c22;color:#ffe5b8;border-bottom-color:#67513a}
+body:has(#game.party-management) #party-tooltip em{border-top-color:#67513a;color:#deccae}
+body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#efc680}
 @media(max-width:780px){
-  .camp-management .manage-shell.with-party-column{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
-  #game.camp-management .with-party-column .manage-frame{grid-column:1;grid-row:3}
-  #game.camp-management .with-party-column .pack-shop{margin:0}
-  #game.camp-management .manage-frame{grid-template-rows:auto minmax(310px,1fr) auto}
-  .camp-management .hero-slots{gap:12px 26px}
-  #game.camp-management .hero-slot{width:clamp(111px,20vw,140px)}
+  .party-management .manage-shell.with-party-column{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  #game.party-management .with-party-column .manage-frame{grid-column:1;grid-row:2}
+  #game.party-management .manage-frame{grid-template-rows:minmax(310px,1fr)}
+  #game.party-management .manage-frame.upgrade{grid-template-rows:auto minmax(310px,1fr)}
+  .party-management .hero-slots{gap:12px 26px}
+  #game.party-management .hero-slot{width:clamp(111px,20vw,140px)}
+}
+@media(max-width:620px){
+  #game.party-management .manage-header{grid-template-columns:1fr 1fr;row-gap:2px}
+  #game.party-management .manage-options{grid-column:2}
+  #game.party-management .manage-tabs{grid-column:1/-1;grid-row:2}
 }
 @media(max-width:530px){
-  #game.camp-management{background-position:54% center}
-  #game.camp-management .manage-header{grid-template-columns:28px minmax(0,1fr) 28px}
-  #game.camp-management .manage-options{width:28px;height:32px}
-  #game.camp-management .manage-tabs{gap:clamp(7px,2vw,13px)}
-  #game.camp-management .manage-tab{font-size:clamp(14px,4.5vw,21px);letter-spacing:.025em;padding-inline:0}
-  #game.camp-management .party-board{gap:24px;padding-top:2px}
-  .camp-management .hero-slots{max-width:330px}
-  #game.camp-management .party-action{min-width:88px}
-  .camp-management .hero-slot-sprite{height:clamp(106px,17dvh,140px)}
-  #game.camp-management .manage-footer{padding-bottom:16px}
-}
-@media(max-width:410px){
-  #game.camp-management .manage-footer:not(:has(.manage-party)) .manage-advance{grid-column:1}
+  #game.party-management{--party-portrait-height:clamp(106px,17dvh,140px)}
+  #game.party-management .manage-options{width:34px;height:34px}
+  #game.party-management .manage-tabs{gap:clamp(7px,2vw,13px)}
+  #game.party-management .manage-tab{font-size:clamp(14px,4.5vw,21px);letter-spacing:.025em;padding-inline:0}
+  #game.party-management .party-board{gap:24px;padding-top:2px}
+  .party-management .hero-slots{max-width:330px}
+  #game.party-management .hero-slot{width:clamp(111px,34vw,138px)}
+  .party-management .hero-slot b{font-size:clamp(15px,4vw,18px)}
+  #game.party-management .party-action{min-width:88px}
+  #game.party-management .manage-footer{grid-template-columns:1fr;padding-bottom:16px}
+  #game.party-management .manage-footer :is(.manage-party,.manage-advance){grid-column:1}
+  #game.party-management .manage-party{justify-self:center}
 }
