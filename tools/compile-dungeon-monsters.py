@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from PIL import Image, ImageDraw
+from generated_enemy_motion import GeneratedEnemies
 
 ROOT = Path(__file__).resolve().parents[1]
 ARENA = ROOT / "assets" / "arena"
@@ -1117,7 +1118,9 @@ def main():
     portraits=Image.new("RGBA",(11*CELL,10*CELL))
     old_motion=Image.open(ARENA/"enemies-motion.webp").convert("RGBA")
     bows=Image.open(ARENA/"bow-motion.webp").convert("RGBA")
-    write_atlas("classic",classic,columns,portraits,0,lambda i,v:legacy_cels(old_motion,bows,i,v))
+    generated=GeneratedEnemies(ARENA)
+    write_atlas("classic",classic,columns,portraits,0,lambda i,v:
+                generated.archer(v) if classic[i]=="bonebow" else legacy_cels(old_motion,bows,i,v))
     offset=len(classic)
     for family in families:
         monsters=family["enemies"]
@@ -1126,6 +1129,10 @@ def main():
         assert len(colors)==3*len(monsters),family
         fitted=[]
         def make_cels(index,view):
+            if family=="bones":
+                return generated.skeleton(index,view)
+            if monsters[index][0]=="cave-bat":
+                return generated.flying_bat(view)
             if view==0:
                 palette=colors[index*3:index*3+3]
                 cels=[paint(family,monsters[index][8],index,palette,direction,pose)

@@ -48,7 +48,7 @@
         const revision=motionSheets.includes(name)||name==='gear'?'?v='+actorRevision:'';
         return [name,name.toLowerCase()+'.png'+revision];
       });
-      requests.push(['monsterPortraits','enemy-motion/portraits.webp?v=2']);
+      requests.push(['monsterPortraits','enemy-motion/portraits.webp?v=gen1']);
       return Promise.all(requests.map(loadSheet));
     },
     animationsReady:()=>animationsReady,
@@ -64,7 +64,7 @@
         const sheet=enemySheet(family);
         if(images[sheet]) return;
         if(!enemyLoads.has(family)) {
-          const promise=loadSheet([sheet,'enemy-motion/'+family+'.webp?v=2']).finally(()=>{
+          const promise=loadSheet([sheet,'enemy-motion/'+family+'.webp?v='+(['bones','beasts','classic'].includes(family)?'gen1':2)]).finally(()=>{
             enemyLoads.delete(family);
             if(!encounterAtlases.has(family)) delete images[sheet];
           });
@@ -199,7 +199,7 @@
     iconURL(name) { return Object.hasOwn(hud,name)?this.url('hud',hud[name]):this.url('ui',icons[name]??icons.spell); },
     heroURL(id,enemy) {
       const def=enemy?A.ENEMIES[id]:null;
-      if(def?.family) {
+      if(def?.family||(enemy&&id==='bonebow')) {
         const key='monster:'+id;
         if(urls.has(key)) return urls.get(key);
         const canvas=document.createElement('canvas');

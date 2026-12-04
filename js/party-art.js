@@ -192,7 +192,7 @@
           const next=at(tick+1)||u,fraction=time-tick;
           const world=position(u,next,at(tick-1),at(tick+2),fraction);
           const frame=A.locomotion.sample(u,next,fraction,event.facing);
-          const tip=enemyAction?A.media.monsterTip(u.id,frame.view,enemyAction.column+2):
+          const tip=enemyAction?A.media.monsterTip(u.look?.id||u.id,frame.view,enemyAction.column+2):
             clip?A.media.actionTip(clip,frame):A.media.bowTip(A.vfx.bowRow(u),frame);
           const pixel=spriteScale(u)/cell;
           launchFrom={cx:world.cx+(tip.x-cell/2)*pixel*(frame.mirror?-1:1),
