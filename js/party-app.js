@@ -113,7 +113,12 @@
         ${g.points?`<em class="party-slot-points">${plural(g.points,'point')}</em>`:''}</span></button>`;
     }).join('')+'</div>';
   }
+  const partyBackdrops=['chapel','forge','cistern','archive'];
   function manageScreen(section,body) {
+    const run=p.run;
+    // The final reward retains the boss floor's backdrop after the floor counter advances.
+    const floor=run?Math.min(run.floor,run.rooms.length-1):null;
+    const backdrop=floor===null?'':' backdrop-'+partyBackdrops[floor%partyBackdrops.length];
     const nav=[['party','Party'],['roster','Collection'],['relics','Relics'],['packs','Packs']];
     const view=currentTab(section);
     const activeTab=section==='talents'?'party':view;
@@ -136,7 +141,7 @@
       '<section class="manage-frame '+view+'" id="manage-view" role="tabpanel" aria-labelledby="manage-tab-'+tabId+'">'+
       (partyControls?'<div class="manage-status">'+pointsBadge()+'</div>':'')+
       '<div class="manage-content '+section+'-content">'+body+'</div></section></div><footer class="manage-footer">'+
-      (partyControls?partyStrip():'')+button('partyAdvance',go,'primary manage-advance')+'</footer>','management-page party-management');
+      (partyControls?partyStrip():'')+button('partyAdvance',go,'primary manage-advance')+'</footer>','management-page party-management'+backdrop);
   }
   function collectionTools(section) {
     const pages=[['roster','cards','Heroes'],['gear','blade','Gear'],['bestiary','skirmish','Bestiary']];

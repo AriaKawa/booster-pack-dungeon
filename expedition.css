@@ -1159,12 +1159,17 @@ img.loadout-drag-ghost{
   --accent:#e1b878;--menu-ink:#1e1d19;
   --t-parchment:#fff0d8;--t-text:#f4e5d3;--t-muted:#d4c2ac;
   --party-portrait-height:clamp(118px,23dvh,199px);
+  --party-backdrop:url('assets/ui/management-dungeon.webp');
   display:grid;grid-template-rows:auto 1fr auto;gap:10px;
   background:
     linear-gradient(180deg,#14141280,#1414120d 26%,#14141200 64%,#14141282),
-    url('assets/ui/management-dungeon.webp') center/cover no-repeat #262522;
+    var(--party-backdrop) center/cover no-repeat #262522;
   padding:0 clamp(12px,2vw,32px)
 }
+#game.party-management.backdrop-chapel{--party-backdrop:url('assets/ui/management-chapel.webp')}
+#game.party-management.backdrop-forge{--party-backdrop:url('assets/ui/management-forge.webp')}
+#game.party-management.backdrop-cistern{--party-backdrop:url('assets/ui/management-cistern.webp')}
+#game.party-management.backdrop-archive{--party-backdrop:url('assets/ui/management-archive.webp')}
 #game.party-management:has(.manage-frame.upgrade){--accent:#e1b878}
 #game.party-management:has(.manage-frame.collection){--accent:#d5b989}
 #game.party-management:has(.manage-frame.relics){--accent:#d5abc4}
@@ -1241,13 +1246,18 @@ img.loadout-drag-ghost{
   background:radial-gradient(ellipse,#0d0d0bcf 5%,#13131082 39%,#13131000 73%);pointer-events:none
 }
 .party-management .hero-slot-sprite{
-  display:block;width:100%;height:auto;image-rendering:pixelated;pointer-events:none
+  display:block;width:100%;height:auto;image-rendering:pixelated;pointer-events:none;
+  transition:filter .14s ease
 }
+.party-management .hero-slot:is(:hover,:focus-visible) .hero-slot-sprite{
+  filter:brightness(1.14) drop-shadow(0 0 4px #eecb863d)
+}
+@media(prefers-reduced-motion:reduce){.party-management .hero-slot-sprite{transition:none}}
 .party-management .hero-slot b{
   font:400 clamp(18px,1.85vw,25px)/1.1 'Vault Small',sans-serif;color:#fff2dc;text-align:center;
   text-shadow:0 2px #201713,1px 0 #201713,-1px 0 #201713,0 0 8px #201713e0
 }
-.party-management .hero-slot:is(:hover,.current) b{color:#ffd995}
+.party-management .hero-slot:is(:hover,:focus-visible,.current) b{color:#ffd995}
 .party-management .hero-slot.current::after{
   content:"";width:7px;height:7px;position:absolute;bottom:-4px;left:50%;translate:-50% 0;rotate:45deg;
   background:#efc680;border-radius:1px;box-shadow:0 1px 6px #28170c
