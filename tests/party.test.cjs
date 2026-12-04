@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'camp', 'monsters', 'arenas', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'camp', 'draft', 'monsters', 'arenas', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -122,7 +122,7 @@ test('56 heroes each have an Ability, a Passive or both, and 120 distinct items'
 
 test('camp unlocks gate new packs while legacy stock remains usable', () => {
   const p=A.newProfile(), db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
-  assert.deepEqual(Object.entries(p.packs).filter(([,stock])=>stock),[['vanguard',3]]);
+  assert.deepEqual(Object.entries(p.packs).filter(([,stock])=>stock),[]);
   assert.deepEqual(Object.keys(A.PACKS).filter(id=>A.packUnlocked(p,id)),['vanguard']);
   assert(!A.learnCamp(p,'weapons') && !A.buy(p,'weapons'));
   p.cleared=10;
@@ -206,6 +206,7 @@ test('one recruit focus changes draw odds and outcomes without changing rarity o
   assert(!A.setCampFocus(p,'Ranger'));
   assert(A.setCampFocus(p,'Tank'));
   p.pity.hero=7;
+  p.packs.vanguard=1;
   const {pulls:[reward]}=A.open(p,'vanguard',()=>0);
   assert.equal(reward.rarity,2);
   assert.equal(p.pity.hero,0);
@@ -216,6 +217,7 @@ test('one recruit focus changes draw odds and outcomes without changing rarity o
     a.cleared=4;
     assert(A.learnCamp(a,'hardening'));
     assert(A.learnCamp(a,'focusTank'));
+    a.packs.vanguard=b.packs.vanguard=1;
     const rollA=A.open(a,'vanguard',A.rng(seed)).pulls[0],rollB=A.open(b,'vanguard',A.rng(seed)).pulls[0];
     assert.equal(rollA.rarity,rollB.rarity);
     tankPulls+=Number(A.HEROES[rollA.id].role==='Tank');
@@ -294,6 +296,94 @@ test('cleared rooms and bosses earn Camp Points and drop unlocked packs only', (
   assert.equal(p.run.campPoints,5);
 });
 
+test('free starter draft offers three Common options per pack and resumes across reloads', () => {
+  const p=A.newProfile(),home=[...p.party],record=new Map();
+  const storage={getItem:key=>record.get(key),setItem:(key,value)=>record.set(key,value)};
+  const currencies=[p.gold,p.shards,p.packed,p.pity.hero,p.pity.gear];
+  assert(!A.buy(p,'starter')&&!A.open(p,'starter')&&!A.openDraft(p,'starter'));
+  assert(!A.beginDraft(p,2,56));
+  assert(A.beginDraft(p,0,56));
+  const offer=p.draft.heroes;
+  assert.equal(new Set(offer).size,3);
+  assert(offer.every(id=>A.HEROES[id].rarity===0));
+  assert.equal(new Set(offer.map(id=>A.HEROES[id].role)).size,3);
+  assert(!A.beginDraft(p,0,57));
+  assert(!A.pickDraft(p,offer[0]));
+  assert(!A.openDraft(p,'starterGear'));
+  assert(A.openDraft(p,'starter'));
+  assert(!A.openDraft(p,'starter'));
+  assert(A.save(p,storage));
+  const q=A.load(storage);
+  assert.deepEqual(q.draft,p.draft);
+  const hero=q.draft.heroes[0];
+  assert(A.pickDraft(q,hero));
+  const gear=q.draft.gear;
+  assert.equal(new Set(gear.map(id=>A.GEAR[id].slot)).size,3);
+  assert(gear.every(id=>A.GEAR[id].rarity===0&&A.canFitGear(hero,id)));
+  assert(!A.pickDraft(q,gear[0]));
+  assert(A.openDraft(q,'starterGear'));
+  assert(A.save(q,storage));
+  const ready=A.load(storage);
+  const item=ready.draft.gear[0];
+  const owned=Object.keys(ready.gear);
+  assert(!A.pickDraft(ready,'g0_9'));
+  assert(A.pickDraft(ready,item));
+  assert.equal(ready.draft,null);
+  assert.deepEqual(ready.party,[hero]);
+  assert.deepEqual(ready.run.party[0].gear,[item]);
+  assert.equal(ready.run.party[0].hp,A.runMaxHP(ready.run,ready.run.party[0]));
+  assert.deepEqual(Object.keys(ready.gear),owned);
+  assert.deepEqual([ready.gold,ready.shards,ready.packed,ready.pity.hero,ready.pity.gear],currencies);
+  assert(!A.pickDraft(ready,item));
+  assert(!A.beginDraft(ready,0,58));
+  assert(A.save(ready,storage));
+  const active=A.load(storage);
+  assert.deepEqual(active.party,[hero]);
+  assert.equal(A.equipped(active,hero),item);
+  assert(A.unequip(active,hero,item));
+  assert(!A.equipped(active,hero));
+  assert(A.equip(active,hero,item));
+  assert(A.assignParty(active,1,A.bench(active)[0]));
+  assert.equal(active.run.party.length,2);
+  assert(A.save(active,storage));
+  const joined=A.load(storage);
+  assert.deepEqual(joined.party,active.party);
+  assert.equal(A.equipped(joined,hero),item);
+  A.endRun(joined);
+  assert.deepEqual(joined.party,home);
+  assert.deepEqual(Object.keys(joined.gear),owned);
+  assert(A.beginDraft(joined,0,57));
+});
+
+test('a solo draft adjusts encounter size and keeps the draft hero playable on reload', () => {
+  const p=A.newProfile(),record=new Map(), storage={getItem:k=>record.get(k),setItem:(k,v)=>record.set(k,v)};
+  for(let seed=1;seed<100;seed++) {
+    assert(A.beginDraft(p,0,seed));
+    if(p.draft.heroes.some(id=>!p.heroes[id])) break;
+    p.draft=null;
+  }
+  const id=p.draft.heroes.find(id=>!p.heroes[id]);
+  assert(id);
+  assert(A.openDraft(p,'starter')&&A.pickDraft(p,id));
+  assert(A.openDraft(p,'starterGear')&&A.pickDraft(p,p.draft.gear[0]));
+  assert(!p.heroes[id]&&A.hasHero(p,id));
+  assert(A.enter(p,A.available(p.run)[0].id));
+  assert.equal(A.encounter(p.run).length,1);
+  assert(A.begin(p));
+  assert(A.save(p,storage));
+  const q=A.load(storage);
+  assert.equal(q.run.mode,'battle');
+  assert.equal(q.run.party[0].id,id);
+  assert(A.simulate(q.run).frames.length>1);
+  assert(A.finish(q,q.run.selected.id,{won:true,hp:{[id]:20}}));
+  assert(A.heroProgress(q,id).xp>0);
+  A.endRun(q);
+  assert(A.save(q,storage));
+  const r=A.load(storage);
+  assert(!A.hasHero(r,id));
+  assert.equal(A.heroProgress(r,id).xp,A.heroProgress(q,id).xp);
+});
+
 test('each pack grants exactly one Rare+ reward and awards it once', () => {
   for (const [id,pack] of Object.entries(A.PACKS)) for (let seed=0;seed<70;seed++) {
     const p=A.newProfile();
@@ -369,6 +459,7 @@ test('duplicate recruits grant rarity-scaled XP to that hero once and cap at max
 
 test('first-time recruits and duplicate equipment award zero recruit XP', () => {
   const p=A.newProfile();
+  p.packs.vanguard=1;
   const [recruit]=A.open(p,'vanguard',()=>0).pulls;
   assert(recruit.newItem);
   assert.equal(recruit.heroXP,0);

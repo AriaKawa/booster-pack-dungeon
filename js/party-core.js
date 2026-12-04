@@ -41,13 +41,13 @@
     gear:{g0_0:true,g5_0:true,g9_0:true},
     equips:{wren:{Weapon:'g0_0'},flint:{Armor:'g5_0'},moss:{Charm:'g9_0'}},
     party:A.STARTERS.slice(0,MAX_PARTY), formation:{}, plans:{}, heroGrowth:{},
-    packs:Object.fromEntries(Object.keys(A.PACKS).map(id=>[id,id==='vanguard'?3:0])),
+    packs:Object.fromEntries(Object.keys(A.PACKS).map(id=>[id,0])),
     camp:[], campFocus:null, pity:{hero:0,gear:0}, acquired:emptyAcquisitions(),
     relics:{[A.STARTER_RELIC]:true}, relic:A.STARTER_RELIC,
     settings:{muted:!!settings.muted,music:settings.music!==false,quick:!!(settings.quick??settings.quickReveal),
       speed:[1,2,4].includes(settings.speed)?settings.speed:1,
       brightness:A.displayValue('brightness',settings.brightness),contrast:A.displayValue('contrast',settings.contrast),crt:settings.crt===true},
-    run:null, reveal:null,
+    run:null, reveal:null, draft:null,
   });
 
   A.canManage=p=>p.run?.mode!=='battle';
@@ -97,7 +97,7 @@
       for (const id of A.STARTERS) p.heroes[id]=true;
       p.relics[A.STARTER_RELIC]=true;
       p.relic=Object.hasOwn(p.relics,raw.relic)?raw.relic:null;
-      for(const id of Object.keys(p.heroes)) {
+      for(const id of Object.keys(A.HEROES)) {
         const growth=raw.heroGrowth?.[id];
         if(!growth) continue;
         const xp=safeInt(growth.xp,A.heroXPMax);
@@ -110,8 +110,8 @@
         const gear=raw.equips?.[id]?.[slot];
         if(A.GEAR[gear]?.slot===slot && !A.equipOwner(p,gear) && A.equip(p,id,gear)) break;
       }
-      p.formation=Object.fromEntries(Object.keys(p.heroes).filter(id=>A.deployPoint(raw.formation?.[id])).map(id=>[id,raw.formation[id]]));
-      p.plans=Object.fromEntries(Object.keys(p.heroes).filter(id=>Object.hasOwn(A.PLANS,raw.plans?.[id])).map(id=>[id,raw.plans[id]]));
+      p.formation=Object.fromEntries(Object.keys(A.HEROES).filter(id=>A.deployPoint(raw.formation?.[id])).map(id=>[id,raw.formation[id]]));
+      p.plans=Object.fromEntries(Object.keys(A.HEROES).filter(id=>Object.hasOwn(A.PLANS,raw.plans?.[id])).map(id=>[id,raw.plans[id]]));
       for(const [kind,owned] of [['hero',p.heroes],['gear',p.gear]]) {
         for(const id of Object.keys(owned)) if(raw.acquired?.[kind]?.[id]===true) p.acquired[kind][id]=true;
       }
@@ -121,10 +121,13 @@
         if(acquired) p.acquired.pack[id]=acquired;
       }
       for (const type of ['hero','gear']) p.pity[type]=safeInt(raw.pity?.[type],7);
-      const r=raw.run;
+      const r=raw.run, starter=A.validStarter(p,r?.starter);
       if (r && validRoute(r) && Number.isInteger(r.floor) && r.floor>=0 && r.floor<=8 && A.DIFFICULTY[r.difficulty] &&
-          ['map','prepare','battle','event','reward','end'].includes(r.mode) && r.party?.length===4 &&
-          r.party.every(h=>A.HEROES[h.id] && A.PLANS[h.plan] && Array.isArray(h.gear)) && settleRoom(r,p)) {
+          ['map','prepare','battle','event','reward','end'].includes(r.mode) && Array.isArray(r.party) &&
+          r.party.length>=(starter?1:MAX_PARTY) && r.party.length<=MAX_PARTY &&
+          r.party.every(h=>A.HEROES[h?.id] && (p.heroes[h.id]||starter?.hero===h.id) && A.PLANS[h.plan] && Array.isArray(h.gear)) &&
+          new Set(r.party.map(h=>h.id)).size===r.party.length && settleRoom(r,p)) {
+        r.starter=starter;
         const stored=Object.fromEntries(r.party.map(h=>[h.id,h.spot]));
         const legacyDefault=r.mode!=='battle' && r.mode!=='end' && !Object.keys(p.formation).length &&
           OLD_DEPLOY.every(([x,y])=>r.party.some(h=>h.spot?.[0]===x && h.spot?.[1]===y));
@@ -142,11 +145,11 @@
         }
         r.party.forEach((h,i)=>{
           h.spot=spots[i];
-          h.gear=A.SLOTS.map(slot=>h.gear.find(id=>A.GEAR[id]?.slot===slot && p.gear[id])).filter(Boolean).slice(0,1);
+          h.gear=A.SLOTS.map(slot=>h.gear.find(id=>A.GEAR[id]?.slot===slot && (p.gear[id]||(starter?.hero===h.id&&starter.item===id)))).filter(Boolean).slice(0,1);
           h.hp=Math.min(safeInt(h.hp),A.runMaxHP(r,h));
           h.talents=A.validTalents(h.id,A.heroProgress(p,h.id).xp,h.talents);
         });
-        r.reserve=Object.fromEntries(Object.keys(p.heroes).filter(id=>Number.isFinite(r.reserve?.[id])).map(id=>[id,safeInt(r.reserve[id])]));
+        r.reserve=Object.fromEntries([...new Set([...Object.keys(p.heroes),starter?.hero].filter(Boolean))].filter(id=>Number.isFinite(r.reserve?.[id])).map(id=>[id,safeInt(r.reserve[id])]));
         p.run=r;
         p.party=r.party.map(h=>h.id);
         syncRunBuild(p);
@@ -158,6 +161,7 @@
         const seen=Array.isArray(rev.revealed)?rev.revealed:[];
         p.reveal={...rev,revealed:[...new Set(seen)].filter(i=>Number.isInteger(i)&&i>=0&&i<rev.pulls.length)};
       }
+      if(!p.run) p.draft=A.validDraft(p,raw.draft);
       return p;
     } catch (_) { return A.newProfile(); }
   };
@@ -259,17 +263,29 @@
     p.acquired[kind][id]=true;
     return true;
   };
+  const savedGear=(p,hero)=>A.SLOTS.map(slot=>p.equips[hero]?.[slot]).find(Boolean);
   A.equip = (p,hero,id) => {
-    const item=A.GEAR[id];
-    if (!A.canManage(p) || !item || !p.gear[id] || !p.heroes[hero] || (item.slot==='Weapon' && item.icon==='bow' && !['Mage','Ranger','Support'].includes(A.HEROES[hero].role))) return false;
-    const owner=A.equipOwner(p,id);
-    if(owner && owner!==hero) p.equips[owner]={};
-    p.equips[hero]={[item.slot]:id};
+    const item=A.GEAR[id],starter=p.run?.starter;
+    if(!A.canManage(p)||!A.hasHero(p,hero)||!A.canUseGear(p,hero,id)||!A.canFitGear(hero,id)) return false;
+    if(starter?.hero===hero) starter.loadout=id;
+    else {
+      if(starter?.loadout===id) starter.loadout=null;
+      const owner=Object.keys(p.equips).find(key=>savedGear(p,key)===id);
+      if(owner&&owner!==hero) p.equips[owner]={};
+      p.equips[hero]={[item.slot]:id};
+    }
     syncRunBuild(p);
     return true;
   };
-  A.equipped=(p,hero)=>A.SLOTS.map(slot=>p.equips[hero]?.[slot]).find(Boolean);
-  A.equipOwner=(p,id)=>Object.keys(p.equips).find(hero=>A.equipped(p,hero)===id);
+  A.equipped=(p,hero)=>{
+    const starter=p.run?.starter,gear=savedGear(p,hero);
+    if(starter?.hero===hero) return starter?.loadout||undefined;
+    return starter?.loadout===gear?undefined:gear;
+  };
+  A.equipOwner=(p,id)=>{
+    const starter=p.run?.starter;
+    return starter?.loadout===id?starter?.hero:Object.keys(p.equips).find(hero=>A.equipped(p,hero)===id);
+  };
   A.equipRelic=(p,id)=>{
     if(!A.canManage(p)||(id!==null && !Object.hasOwn(p.relics,id))) return false;
     p.relic=id;
@@ -277,15 +293,16 @@
     return true;
   };
   A.unequip=(p,hero,id)=>{
-    const slot=A.GEAR[id]?.slot;
-    if(!A.canManage(p)||!slot||p.equips[hero]?.[slot]!==id) return false;
-    p.equips[hero]={};
+    const starter=p.run?.starter;
+    if(!A.canManage(p)||!A.GEAR[id]||A.equipped(p,hero)!==id) return false;
+    if(starter?.hero===hero) starter.loadout=null;
+    else p.equips[hero]={};
     syncRunBuild(p);
     return true;
   };
   A.learn=(p,hero,id)=>{
     const perk=A.TREES[hero]?.find(node=>node.id===id);
-    if(!perk||!p.heroes[hero]||!A.canManage(p)) return false;
+    if(!perk||!A.hasHero(p,hero)||!A.canManage(p)) return false;
     const {xp,level,points,talents}=A.heroProgress(p,hero);
     if(A.perkBlock(hero,perk,talents,level,points)) return false;
     p.heroGrowth[hero]={xp,talents:A.validTalents(hero,xp,[...talents,id])};
@@ -293,7 +310,7 @@
     return true;
   };
   A.setPlan=(p,id,plan)=>{
-    if(!A.canManage(p)||!p.heroes[id]||!Object.hasOwn(A.PLANS,plan)) return false;
+    if(!A.canManage(p)||!A.hasHero(p,id)||!Object.hasOwn(A.PLANS,plan)) return false;
     p.plans[id]=plan;
     syncRunBuild(p);
     return true;
@@ -384,8 +401,18 @@
     }
   }
   A.assignParty=(p,slot,id)=>{
-    if(!A.canManage(p)||!p.heroes[id]||!Number.isInteger(slot)||slot<0||slot>=p.party.length) return false;
+    if(!A.canManage(p)||!A.hasHero(p,id)||!Number.isInteger(slot)||slot<0||slot>p.party.length) return false;
     const current=p.party[slot],other=p.party.indexOf(id),run=p.run;
+    if(slot===p.party.length) {
+      if(!A.canAddHero(p)||other>=0) return false;
+      const ids=[...p.party,id],spots=Object.fromEntries(run.party.map(member=>[member.id,member.spot]));
+      const incoming={...build(p,id),spot:A.formation(ids,spots).at(-1)};
+      const cap=A.runMaxHP(run,incoming);
+      incoming.hp=Math.min(cap,run.reserve[id]??cap);
+      delete run.reserve[id];
+      p.party.push(id);run.party.push(incoming);
+      return true;
+    }
     if(current===id) return true;
     if(other>=0) {
       [p.party[slot],p.party[other]]=[p.party[other],p.party[slot]];
@@ -425,16 +452,24 @@
   };
   A.available = (run) => (run.rooms[run.floor]||[]).filter(n=>run.lane<0 || Math.abs(n.lane-run.lane)<=1 || n.type==='boss' ||
     !(run.rooms[run.floor]||[]).some(other=>Math.abs(other.lane-run.lane)<=1));
-  A.start = (p,difficulty,seed=Math.floor(Math.random()*2**32)) => {
-    const d=A.DIFFICULTY[difficulty];
-    if(p.run || !d || !A.unlocked(p,difficulty) || p.party.length!==4) return false;
-    const spots=A.formation(p.party,p.formation),camp=[...p.camp];
-    const party=p.party.map((id,i)=>{
+  A.start = (p,difficulty,seed=Math.floor(Math.random()*2**32),kit=null) => {
+    if(p.run||!A.unlocked(p,difficulty)||p.party.length!==MAX_PARTY) return false;
+    const starter=kit?A.validStarter(p,{...kit,loadout:kit.item,home:p.party}):null;
+    if(kit&&!starter) return false;
+    const ids=starter?[starter.hero]:p.party,camp=[...p.camp];
+    const spots=starter?[[2.5,5]]:A.formation(ids,p.formation);
+    const party=ids.map((id,i)=>{
       const member=build(p,id);
+      if(starter) member.gear=[starter.loadout];
       return {...member,spot:spots[i],hp:maxHP(member,p.relic,camp)};
     });
-    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],reserve:{},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
+    p.party=[...ids];
+    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,starter,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],reserve:{},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
     return true;
+  };
+  A.endRun=p=>{
+    if(p.run?.starter) p.party=[...p.run.starter.home];
+    p.run=null;
   };
   A.enter = (p,id) => {
     const r=p.run;
@@ -480,9 +515,11 @@
   }
   A.encounter = function (run) {
     const room=run.selected, i=room.floor, rng=A.rng(room.seed);
-    const ids=run.bestiary===1?A.monsterLineup(room,rng):classicLineup(room,rng);
+    const squad=run.bestiary===1?A.monsterLineup(room,rng):classicLineup(room,rng);
+    const size=run.starter?run.party.length:MAX_PARTY;
+    const ids=squad.slice(0,Math.ceil(squad.length*size/MAX_PARTY));
     const growth=run.bestiary===1?A.BESTIARY_GROWTH:A.FLOOR_GROWTH;
-    const scale=A.DIFFICULTY[run.difficulty].mult*(1+i*growth);
+    const scale=A.DIFFICULTY[run.difficulty].mult*(1+i*growth)*(size===1 ? .78 : size===2 ? .93 : 1);
     const useOldGates=run.mode==='battle'&&!run.mirroredEnemyDeployment;
     const centreY=(A.DEPLOY_ZONE.top+A.DEPLOY_ZONE.bottom)/2;
     const spacing=ids.length<=3?2.12:1.55;
@@ -560,7 +597,7 @@
   };
   A.study=(p,id)=>{
     const growth=A.heroProgress(p,id);
-    if(!A.canManage(p) || !p.heroes[id] || growth.xp>=A.heroXPMax || p.shards<A.STUDY.cost) return false;
+    if(!A.canManage(p) || !A.hasHero(p,id) || growth.xp>=A.heroXPMax || p.shards<A.STUDY.cost) return false;
     p.shards-=A.STUDY.cost;
     grantHeroXP(p,id,A.STUDY.xp,growth);
     return true;

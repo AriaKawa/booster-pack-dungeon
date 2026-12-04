@@ -320,6 +320,23 @@
 .reveal-stage[data-tier="3"].struck .reveal-light {animation-duration:1.25s}
 @keyframes reward-light {0% {opacity:.74} 100% {opacity:.15}}
 .pull-row {display:flex;flex-wrap:wrap;gap:12px;justify-content:center;width:100%;z-index:1}
+.draft-reveal .pull-row{flex-wrap:nowrap;gap:clamp(6px,2.4vw,30px);padding-inline:12px;box-sizing:border-box}
+.draft-reveal .pull{width:clamp(87px,min(25vw,32dvh),254px)}
+.draft-option.shown:not(:disabled){cursor:pointer}
+.draft-option.shown:not(.turning):is(:hover,:focus-visible) .pull-front,
+.draft-option.shown.turning:not(:disabled):is(:hover,:focus-visible) .pull-front{
+  filter:drop-shadow(0 9px 13px #090615b8) drop-shadow(0 0 8px var(--pack-light)) brightness(1.1)
+}
+.draft-option.shown:not(:disabled):is(:hover,:focus-visible){outline:2px solid var(--pack-light);outline-offset:3px}
+.hero-slot.add-hero{align-content:center;gap:8px;min-height:120px;color:var(--accent);--rarity:var(--menu-edge)}
+.hero-slot.add-hero span{font:400 40px/1 'Vault Small',sans-serif}
+.hero-slot.add-hero b{color:inherit}
+@media(max-width:460px){
+  .draft-reveal .page-heading h1{font-size:clamp(30px,8vw,44px)}
+  .draft-reveal .pull-front b{font-size:clamp(9px,9cqw,16px)}
+  .draft-reveal .pull-role{font-size:clamp(8px,5.5cqw,12px)}
+}
+
 .pull {
   position:relative;width:clamp(132px,17vw,178px);aspect-ratio:4/7;
   padding:0;border:0;border-radius:10px;background:none;color:#f1e7c9;perspective:850px;
