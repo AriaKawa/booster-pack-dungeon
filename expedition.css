@@ -97,7 +97,9 @@
   background:linear-gradient(145deg,#292014e8,#1e170ef5);
   box-shadow:inset 0 0 0 3px #211a10,0 14px 30px #1711085c;
 }
-.hub .hub-actions>.primary {width:100%;min-width:0;font-size:clamp(23px,3vw,33px)}
+.hub-run-actions{display:flex;gap:7px}
+.hub .hub-run-actions>.button{flex:1;min-width:0;font-size:clamp(19px,2.7vw,33px)}
+.hub .hub-run-actions>.secondary{background:#312719}
 .hub .hub-actions>.row {gap:7px}
 .hub .hub-actions .small {flex:1;min-width:0;background:#312719}
 .hub .hub-shortcuts {grid-template-columns:repeat(4,minmax(0,1fr));width:min(60%,560px);bottom:6%;gap:7px}
@@ -222,7 +224,7 @@
   :is(.camp-page,.dungeon-page,.opening) .currencies,.hub .hub-stats {gap:4px;font-size:17px}
   :is(.camp-page,.dungeon-page,.opening) .currencies span,.hub .hub-stats span {padding:4px}
   .hub .hub-actions {top:35%;width:48%;padding:6px}
-  .hub .hub-actions>.primary {font-size:21px;min-height:31px;padding:4px}
+  .hub .hub-run-actions>.button {font-size:clamp(14px,4.4vw,21px);min-height:31px;padding:4px}
   .hub .hub-actions .small {font-size:15px;min-height:26px;padding:4px}
   .hub .hub-actions>.row {margin-top:5px}
   .hub .hub-shortcuts {width:76%;bottom:4%}
@@ -323,10 +325,7 @@
 .draft-reveal .pull-row{flex-wrap:nowrap;gap:clamp(6px,2.4vw,30px);padding-inline:12px;box-sizing:border-box}
 .draft-reveal .pull{width:clamp(87px,min(25vw,32dvh),254px)}
 .draft-option.shown:not(:disabled){cursor:pointer}
-.draft-option.shown:not(.turning):is(:hover,:focus-visible) .pull-front,
-.draft-option.shown.turning:not(:disabled):is(:hover,:focus-visible) .pull-front{
-  filter:drop-shadow(0 9px 13px #090615b8) drop-shadow(0 0 8px var(--pack-light)) brightness(1.1)
-}
+.draft-option.shown:not(:disabled):is(:hover,:focus-visible) .pull-front{filter:var(--card-glow) brightness(1.12)}
 .draft-option.shown:not(:disabled):is(:hover,:focus-visible){outline:2px solid var(--pack-light);outline-offset:3px}
 .hero-slot.add-hero{align-content:center;gap:8px;min-height:120px;color:var(--accent);--rarity:var(--menu-edge)}
 .hero-slot.add-hero span{font:400 40px/1 'Vault Small',sans-serif}
@@ -378,9 +377,26 @@
 .pull-caption.compact-caption {gap:1px}
 .pull-caption.compact-caption b {font-size:clamp(10px,6.6cqw,19px)}
 .pull-front .pull-role {font-size:clamp(9px,5.5cqw,13px);line-height:1.16;color:#ddd0c2}
-.pull.shown:is([data-tier="2"],[data-tier="3"]) .pull-front {
-  filter:drop-shadow(0 10px 12px #0c0812b5) drop-shadow(0 0 10px color-mix(in srgb,var(--rarity) 35%,transparent));
+.pull{
+  --glow-size:10px;--glow-intensity:47%;
+  --card-glow:drop-shadow(0 9px 12px #0c0812b5) drop-shadow(0 0 var(--glow-size) color-mix(in srgb,var(--rarity) var(--glow-intensity),transparent))
 }
+.pull[data-tier="1"]{--glow-size:15px;--glow-intensity:61%}
+.pull[data-tier="2"]{--glow-size:23px;--glow-intensity:72%}
+.pull[data-tier="3"]{--glow-size:33px;--glow-intensity:88%}
+.pull.shown .pull-front{filter:var(--card-glow)}
+.pull.charging .pull-back{animation:card-omen var(--charge-time) cubic-bezier(.26,.62,.4,1) both}
+.pull.charging::after{
+  content:'';position:absolute;inset:4px;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 0 0 2px var(--rarity),0 0 var(--glow-size) var(--rarity);
+  animation:card-omen-rim var(--charge-time) ease-out both
+}
+.reveal-stage:has(.pull.charging) .reveal-light{opacity:.33}
+@keyframes card-omen{
+  0%{filter:drop-shadow(0 10px 12px #0c0812b5)}
+  100%{filter:var(--card-glow) brightness(1.27)}
+}
+@keyframes card-omen-rim{0%{opacity:0}65%{opacity:.66}100%{opacity:.93}}
 .reveal-actions {min-height:47px;margin:22px auto 0;justify-content:center;z-index:1}
 .sr-only {
   position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
@@ -406,7 +422,7 @@
   .hub .clearing {background-position:40% center}
   .hub .wordmark {width:80%;top:13%}
   .hub .hub-actions {top:37%;width:76%;padding:11px}
-  .hub .hub-actions>.primary {font-size:27px;min-height:39px}
+  .hub .hub-run-actions>.button {font-size:clamp(18px,5.2vw,26px);min-height:39px}
   .hub .hub-actions .small {font-size:20px;min-height:34px}
   .hub .hub-shortcuts {width:94%;bottom:12%}
   .hub .hub-shortcut {font-size:21px;padding:5px 0 7px}
@@ -723,7 +739,6 @@ html,body{background:#120c08}
 #game .upgrade-board .talent-node.learned{--node:var(--learned);background:#19271f}
 #game .upgrade-board .talent-node.excluded{opacity:.55}
 #game .upgrade-board .talent-node.innate{--node:color-mix(in srgb,var(--accent) 60%,white)}
-#game .upgrade-board .talent-node:hover{translate:0 -2px}
 @keyframes node-ready{50%{filter:brightness(1.28)}}
 #game .upgrade-board .just-learned{animation:node-pop .45s ease-out}
 @keyframes node-pop{0%{scale:1.35;filter:brightness(1.8)}100%{scale:1;filter:none}}
@@ -929,7 +944,7 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 .camp-node.available img{filter:drop-shadow(0 2px 3px #080613d9) drop-shadow(0 0 9px color-mix(in srgb,var(--camp-hue) 48%,transparent))}
 .camp-node.active img{filter:drop-shadow(0 2px 3px #080613d9) drop-shadow(0 0 11px #ffe29a)}
 .camp-node:is(:hover,:focus-visible) img{
-  opacity:1;translate:0 -4px;filter:brightness(1.18) drop-shadow(0 3px 3px #080613) drop-shadow(0 0 9px var(--camp-hue))
+  opacity:1;filter:brightness(1.18) drop-shadow(0 3px 3px #080613) drop-shadow(0 0 9px var(--camp-hue))
 }
 .camp-node:is(.available,.learned,.active)::after{
   content:'';position:absolute;bottom:8%;left:50%;translate:-50% 0;rotate:45deg;
@@ -1151,3 +1166,22 @@ body:has(#game.prep-page) #notices{bottom:auto;top:76px}
 .prep-card.enemy .prep-card-sprite{height:min(84cqh,210px,40cqw)}
 .prep-card-text b{white-space:normal;overflow:visible;line-height:1.05;font-size:clamp(13px,min(15cqh,7.5cqw),26px)}
 .prep-card .prep-slot.gear{width:clamp(34px,min(52cqh,20cqw),64px);height:clamp(34px,min(52cqh,20cqw),64px)}
+
+/* Loadout drag uses the sprite itself as a pointer preview. */
+#game img{-webkit-user-drag:none}
+#game :is(.collection-tile.owned,.hero-slot[data-i],.party-slot,.manage-hero,.stage-unit.party,
+  .prep-card-main,.prep-slot.gear.filled,.prep-relic.filled,.prep-tile.hero-tile,.prep-tile.gear-tile,
+  .prep-tile.relic-tile,.relic-card:not(.locked),.gear-slot){
+  touch-action:none;cursor:grab
+}
+.loadout-dragging,.loadout-dragging *{cursor:grabbing!important;user-select:none}
+img.loadout-drag-ghost{
+  position:fixed;z-index:50;width:clamp(62px,7vw,105px);height:auto;aspect-ratio:1;object-fit:contain;
+  translate:-50% -60%;pointer-events:none;image-rendering:pixelated;
+  filter:drop-shadow(0 7px 4px #05050bb8) drop-shadow(0 0 6px #d5d2f47a)
+}
+.loadout-drag-ghost[data-kind="gear"],.loadout-drag-ghost[data-kind="relic"]{width:clamp(51px,5.5vw,79px)}
+#game .loadout-drag-source{opacity:.42}
+#game .loadout-drop-ready{outline:2px solid #b9e7c3;outline-offset:2px}
+#game .prep-stage.loadout-drop-ready{outline:0}
+#game .prep-stage.loadout-drop-ready .prep-zone{box-shadow:inset 0 0 0 2px #b9e7c3,0 0 18px #a0e2ba42}

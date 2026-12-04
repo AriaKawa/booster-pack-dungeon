@@ -4,7 +4,7 @@
   const state={screen:'hub',role:'All',owned:true,slot:0,addSlot:false,gearHero:p.party[0],skillHero:p.party[0],tacticsHero:p.party[0],gearSlot:'All',gearOwned:true,
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
-  let screenVersion=0;
+  let screenVersion=0,arenaObserver=null,cancelLoadoutDrag=null;
   const tip=document.createElement('div');
   tip.id='party-tooltip';tip.setAttribute('role','tooltip');tip.hidden=true;
   document.body.append(tip);
@@ -143,6 +143,9 @@
       button('go',icon(mark)+name,'collection-view'+(page===section?' current':''),'data-to="'+page+'"'+(page===section?' aria-current="page"':''))).join('')+'</nav>';
   }
   function set(htmlText,cls='') {
+    cancelLoadoutDrag?.();
+    arenaObserver?.disconnect();arenaObserver=null;
+    state.prepDrag=null;
     hideTip();
     root.className=cls;
     root.innerHTML=htmlText;
@@ -296,11 +299,15 @@
     </div>`);
   }
   function hub() {
+    const resumable=!!(p.run||p.draft);
     const item=(act,name,medal,count)=>`<button class="hub-shortcut" data-act="go" data-to="${act}">${med(medal)}<span>${name}</span>${count?`<b class="bubble">${count}</b>`:''}</button>`;
     set(`<div class="clearing"></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
       <img class="wordmark" src="assets/open-trail/wordmark.png" alt="Booster Pack Dungeon">
       <div class="hub-actions">
-        ${button('delve',p.run||p.draft?'Continue expedition':'Enter dungeon','primary')}
+        <div class="hub-run-actions">
+          ${resumable?button('delve','Continue','primary'):''}
+          ${button('newRun','New Run',resumable?'secondary':'primary')}
+        </div>
         <div class="row">${button('options','Options','small')}${button('help','How to Play','small')}</div>
       </div>
       <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('packs','Packs','pack',countPacks())}${item('party','Party','cards')}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
@@ -502,8 +509,8 @@
     const previous=source&&!reducePackMotion.matches&&typeof source.animate==='function'?source.closest('.seal-stage'):null;
     const cards=ids.map(id=>{
       const item=(equipping?A.GEAR:A.HEROES)[id];
-      return `<button type="button" class="pull draft-option ${previous?'':'shown'}" ${rarity(0)} data-act="chooseDraft" data-id="${id}"
-        ${tipAttrs('Choose '+rewardLabel(item),equipping?gearText(item):draftHeroText(item))} ${previous?'disabled':''}>${rewardFaces(item,pack.kind,!previous)}</button>`;
+      return `<button type="button" class="pull draft-option ${previous?'':'shown'}" ${rarity(item.rarity)} data-tier="${item.rarity}" data-act="chooseDraft" data-id="${id}"
+        ${tipAttrs('Choose '+rewardLabel(item),A.RARITIES[item.rarity].name+' · '+(equipping?gearText(item):draftHeroText(item)))} ${previous?'disabled':''}>${rewardFaces(item,pack.kind,!previous)}</button>`;
     }).join('');
     const cardTitle=equipping?'Choose equipment for '+html(A.HEROES[draft.hero].name):'Choose your starter';
     const scene=`<section class="reveal-stage draft-reveal ${previous?'pack-arriving':''}" ${packPalette(pack)}>
@@ -518,13 +525,16 @@
     const choices=[...stage.querySelectorAll('.draft-option')];
     const flips=choices.map((card,i)=>{
       const animation=liftCard(card,wrapper,55+i*125);
-      return animation.finished.then(()=>{
+      return animation.finished.then(async()=>{
         animation.cancel();
+        if(!stage.isConnected||p.draft!==draft) return;
+        cue('deal');
+        await chargeCard(card,Number(card.dataset.tier),i===0);
         if(!stage.isConnected||p.draft!==draft) return;
         card.classList.add('shown','turning');
         const face=card.querySelector('.pull-front');
         face.setAttribute('aria-hidden','false');
-        cue('deal');cue('flip');
+        cue('flip');
         return Promise.allSettled(face.getAnimations().map(flip=>flip.finished));
       },()=>{});
     });
@@ -605,7 +615,7 @@
     const catalog=pending.kind==='hero'?A.HEROES:A.GEAR;
     const rendered=pending.pulls.map((pull,i)=>{
       const item=catalog[pull.id],flipped=pending.revealed.includes(i);
-      return `<button type="button" class="pull ${flipped?'shown':''}" ${rarity(pull.rarity)} data-act="reveal" data-i="${i}" data-tier="${pull.rarity}" ${flipped?'disabled':''} aria-label="${flipped?attr(rewardLabel(item)):'Reveal '+(pending.kind==='hero'?'recruit':'equipment')}">
+      return `<button type="button" class="pull ${flipped?'shown':''}" ${rarity(pull.rarity)} data-act="reveal" data-i="${i}" data-tier="${pull.rarity}" ${flipped?'disabled':''} aria-label="${flipped?attr(A.RARITIES[pull.rarity].name+' · '+rewardLabel(item)):'Reveal '+(pending.kind==='hero'?'recruit':'equipment')}">
         ${rewardFaces(item,pending.kind,flipped)}
       </button>`;
     }).join('');
@@ -654,19 +664,34 @@
     block.innerHTML=packDone(pending)?`${button('donePack','Back to '+back,'primary')}${p.packs[id]?button('another','Open another','',`data-id="${id}"`):''}${button('finds',pending.kind==='hero'?'View recruits':'View armory')}`:
       pending.pulls.length>1?button('revealAll','Reveal all','primary'):'';
   }
-  function reveal(i,animate=true) {
+  function chargeCard(card,tier,withSound=true) {
+    const duration=[430,690,980,1310][tier];
+    card.style.setProperty('--charge-time',duration+'ms');
+    card.classList.add('charging');
+    if(withSound) cue('packCharge');
+    return new Promise(resolve=>setTimeout(()=>{
+      card.classList.remove('charging');
+      resolve();
+    },duration));
+  }
+  async function reveal(i,animate=true) {
     const pending=p.reveal,pull=pending?.pulls[i],el=root.querySelector(`.pull[data-i="${i}"]`);
-    if(!pull || !el || state.screen!=='opening' || pending.revealed.includes(i)) return;
-    pending.revealed.push(i);
+    if(!pull||!el||state.screen!=='opening'||pending.revealed.includes(i)||el.classList.contains('charging')) return;
     const restore=document.activeElement===el;
+    const cinematic=animate&&!reducePackMotion.matches;
+    el.disabled=true;
+    if(cinematic) {
+      await chargeCard(el,pull.rarity);
+      if(!el.isConnected||p.reveal!==pending) return;
+    }
+    pending.revealed.push(i);
     const item=(pending.kind==='hero'?A.HEROES:A.GEAR)[pull.id];
     el.classList.add('shown');
-    el.disabled=true;
-    el.setAttribute('aria-label',rewardLabel(item));
+    const level=A.RARITIES[pull.rarity],label=level.name+' · '+rewardLabel(item);
+    el.setAttribute('aria-label',label);
     el.querySelector('.pull-front').setAttribute('aria-hidden','false');
-    const level=A.RARITIES[pull.rarity];
-    document.getElementById('reveal-status').textContent=rewardLabel(item);
-    if(animate&&!reducePackMotion.matches) {
+    document.getElementById('reveal-status').textContent=label;
+    if(cinematic) {
       cue('flip');
       const stage=el.closest('.reveal-stage');
       stage.style.setProperty('--reward-light',level.color);
@@ -677,8 +702,8 @@
         cue(level.name.toLowerCase());
         stage.classList.add('struck');
         const r=B.UI.rectInStage(el);
-        B.UI.burst(r.x+r.w*.55,r.y+r.h*.52,[level.color,'#b4acc9'],5+pull.rarity*4,
-          {size:3,speed:3,spread:150});
+        B.UI.burst(r.x+r.w*.55,r.y+r.h*.52,[level.color,'#b4acc9'],6+pull.rarity*7,
+          {size:3,speed:3,spread:110+pull.rarity*30});
       },285);
     } else cue(level.name.toLowerCase());
     save();revealControls();
@@ -868,16 +893,34 @@
     tipTarget=null;tip.hidden=true;
   }
   function showTip(target) {
-    if(!target||tipTarget===target) return;
+    if(!target||tipTarget===target||document.body.classList.contains('loadout-dragging')) return;
     hideTip();tipTarget=target;
     tip.innerHTML='<strong>'+html(target.dataset.tip)+'</strong>'+
       (target.dataset.explain?'<span>'+html(target.dataset.explain)+'</span>':'')+
       (target.dataset.foot?'<em>'+html(target.dataset.foot)+'</em>':'');
     tip.dataset.tone=target.dataset.tone||'';
     target.setAttribute('aria-describedby','party-tooltip');tip.hidden=false;
+    tip.style.left='8px';tip.style.top='8px';
     const b=target.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
-    tip.style.left=Math.max(8,Math.min(innerWidth-w-8,b.left+(b.width-w)/2))+'px';
-    tip.style.top=(b.top>=h+18?b.top-h-9:Math.min(innerHeight-h-8,b.bottom+9))+'px';
+    const clampX=x=>Math.max(8,Math.min(innerWidth-w-8,x));
+    const clampY=y=>Math.max(8,Math.min(innerHeight-h-8,y));
+    let x=clampX(b.left+(b.width-w)/2),y=clampY(b.top>=h+18?b.top-h-9:b.bottom+9);
+    if(target.matches('.talent-node,.tree-equipment,.points-badge,.camp-node,.node-tile')){
+      const neighbors=[...root.querySelectorAll('.talent-node,.tree-equipment,.points-badge,.camp-node,.node-tile')]
+        .map(el=>el.getBoundingClientRect());
+      const space=12,right=b.right+space,left=b.left-w-space,above=b.top-h-space,below=b.bottom+space;
+      const options=[[right,above],[left,above],[right,b.top],[left,b.top],[right,below],[left,below],[x,above],[x,below]];
+      let best=Infinity;
+      for(const [rawX,rawY] of options) {
+        const nextX=clampX(rawX),nextY=clampY(rawY);
+        const area=rect=>Math.max(0,Math.min(nextX+w,rect.right)-Math.max(nextX,rect.left))*
+          Math.max(0,Math.min(nextY+h,rect.bottom)-Math.max(nextY,rect.top));
+        const score=area(b)*8+neighbors.reduce((sum,rect)=>sum+area(rect),0)+
+          Math.abs(nextX-rawX)+Math.abs(nextY-rawY);
+        if(score<best){best=score;x=nextX;y=nextY;}
+      }
+    }
+    tip.style.left=x+'px';tip.style.top=y+'px';
   }
 
   function runScreen() {
@@ -1063,6 +1106,8 @@
   }
   function prepare() {
     const r=p.run,room=r.selected,board=A.board(room.layout);
+    // Draft reinforcements can add enemies from another family to the deployment preview.
+    if(!A.media.enemyArtReady(A.encounter(r).map(unit=>unit.id))){show('prepare');return;}
     if(!r.party.some(member=>member.id===state.selected)) state.selected=r.party[0].id;
     if(!PREP_TABS.some(([t])=>t===state.prepTab)) state.prepTab='heroes';
     const keepScroll=root.querySelector('.prep-strip')?.scrollLeft||0;
@@ -1093,14 +1138,15 @@
       </div>`,'dungeon-page battle-page prep-page');
     root.querySelector('.prep-strip').scrollLeft=keepScroll;
     const canvas=document.getElementById('arena'),stage=root.querySelector('.prep-stage'),overlay=root.querySelector('.prep-overlay');
-    const draw=()=>{
-      const now=A.preview(r);
+    const draw=(hidden=null)=>{
+      const now=A.preview(r).filter(unit=>unit.side!=='party'||unit.id!==hidden);
       A.drawArena(canvas,board,{units:now},null,0,[],{selected:state.selected,freshHeroes:p.acquired.hero});
       overlay.innerHTML=stageOverlay(now);
     };
     draw();
     // The arena renders at its on-screen size, so redraw it whenever that changes.
-    new ResizeObserver(()=>{if(canvas.isConnected) draw();}).observe(canvas);
+    arenaObserver=new ResizeObserver(()=>{if(canvas.isConnected) draw();});
+    arenaObserver.observe(canvas);
     const toTile=e=>{
       const box=canvas.getBoundingClientRect();
       return [(e.clientX-box.left-canvas.clientLeft)/canvas.clientWidth*A.W-.5,(e.clientY-box.top-canvas.clientTop)/canvas.clientHeight*A.H-.5];
@@ -1108,30 +1154,7 @@
     canvas.addEventListener('click',e=>{
       if(A.runDeploy(r,state.selected,...toTile(e))) {cue('aim');saveFormation(r);draw();}
     });
-    // Drag a hero to move it; a press without movement just selects.
-    let drag=null;
-    stage.addEventListener('pointerdown',e=>{
-      const unit=e.target.closest('.stage-unit.party');
-      if(!unit||e.button!==0) return;
-      state.selected=unit.dataset.id;
-      drag={id:unit.dataset.id,x:e.clientX,y:e.clientY,moved:false};
-      stage.setPointerCapture(e.pointerId);
-      draw();refreshPrep();
-    });
-    stage.addEventListener('pointermove',e=>{
-      if(!drag) return;
-      if(!drag.moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5) return;
-      drag.moved=true;stage.classList.add('dragging');
-      if(A.runDeploy(r,drag.id,...toTile(e))) draw();
-    });
-    const drop=()=>{
-      if(!drag) return;
-      if(drag.moved) {cue('aim');saveFormation(r);}
-      stage.classList.remove('dragging');
-      drag=null;
-      refreshPrep();
-    };
-    stage.addEventListener('pointerup',drop);stage.addEventListener('pointercancel',drop);
+    state.prepDrag={stage,draw,toTile};
     canvas.addEventListener('keydown',e=>{
       const step={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
       if(!step) return;
@@ -1152,6 +1175,92 @@
     panel.innerHTML='<div class="prep-strip '+state.prepTab+'">'+prepStrip(state.prepTab,state.selected)+'</div>';
     panel.querySelector('.prep-strip').scrollLeft=keep;
   }
+  function loadoutSource(el) {
+    if(!A.canManage(p)||el.disabled) return null;
+    const {act,id,hero,tab}=el.dataset;
+    let kind,key,owner;
+    if(act==='item'||act==='prepEquip') {kind='gear';key=id;owner=state.screen==='gear'?state.gearHero:state.selected;}
+    if(act==='loadoutSlot'||(act==='prepFocus'&&tab==='gear')) {kind='gear';owner=hero||id;key=A.equipped(p,owner);}
+    if(['benchSwap','prepSelect','deployHero','pickManagementHero'].includes(act)||(act==='hero'&&el.matches('.collection-tile'))) {
+      kind='hero';key=id;
+    }
+    if(act==='prepRelic'||act==='relicInspect'||(act==='prepFocus'&&tab==='relic')) {
+      kind='relic';key=act==='prepFocus'?p.relic:id;
+    }
+    if(!key) return null;
+    if(kind==='gear'&&A.canUseGear(p,owner,key)) return {kind,id:key,owner:A.equipOwner(p,key),art:A.gearURL(key)};
+    if(kind==='hero'&&A.hasHero(p,key)) return {kind,id:key,art:A.heroURL(key),fromArena:act==='deployHero'};
+    if(kind==='relic'&&p.relics[key]) return {kind,id:key,art:A.iconURL(A.RELICS[key].icon)};
+    return null;
+  }
+  function loadoutTarget(payload,hit,event) {
+    if(!hit||!root.contains(hit)) return null;
+    const slot=hit.closest('.party-slot,.hero-slot[data-i],.manage-hero,.prep-card.party,.stage-unit.party,.gear-slot[data-hero]');
+    const hero=slot?.dataset.hero||slot?.dataset.id||slot?.querySelector('.prep-card-main')?.dataset.id;
+    if(payload.kind==='gear') {
+      if(hero&&hero!==payload.owner&&A.canUseGear(p,hero,payload.id)&&A.canFitGear(hero,payload.id)) {
+        return {element:slot.querySelector('.prep-slot.gear')||slot,hero};
+      }
+      const tray=hit.closest('.prep-strip.gear,.gear-grid');
+      if(tray&&payload.owner&&A.equipped(p,payload.owner)===payload.id&&!hit.closest('.gear-tile')) return {element:tray,remove:true};
+    }
+    if(payload.kind==='relic') {
+      const pedestal=hit.closest('.prep-relic,.relics-content .card-board-head')||slot;
+      if(pedestal&&p.relic!==payload.id) return {element:pedestal};
+    }
+    if(payload.kind==='hero') {
+      const arena=hit.closest('.prep-stage'),deploy=state.prepDrag;
+      if(arena&&deploy&&A.deployPoint(deploy.toTile(event))) return {element:arena,arena:true};
+      if(hero&&hero!==payload.id) return {element:slot,slot:p.party.indexOf(hero)};
+      const add=hit.closest('.add-hero,.party-column');
+      if(add&&A.canAddHero(p)&&!p.party.includes(payload.id)) return {element:add,slot:p.party.length};
+    }
+    return null;
+  }
+  function dropLoadout(payload,target,event) {
+    const {kind,id}=payload;
+    let changed;
+    if(kind==='gear') {
+      changed=target.remove?A.unequip(p,payload.owner,id):A.equip(p,target.hero,id);
+      if(changed&&target.hero) state.gearHero=state.selected=target.hero;
+    } else if(kind==='relic') changed=A.equipRelic(p,id);
+    else {
+      const r=p.run;
+      const deploy=target.arena&&state.prepDrag;
+      const existing=p.party.indexOf(id);
+      if(deploy) {
+        if(existing<0) {
+          const slot=A.canAddHero(p)?p.party.length:p.party.indexOf(state.selected);
+          changed=A.assignParty(p,slot,id);
+        }
+        changed=A.runDeploy(r,id,...deploy.toTile(event))||changed;
+        if(changed) saveFormation(r);
+      } else changed=A.assignParty(p,target.slot,id);
+      if(changed) {
+        state.slot=p.party.indexOf(id);
+        state.gearHero=state.skillHero=state.tacticsHero=state.selected=id;
+      }
+    }
+    if(!changed) return false;
+    cue(kind==='gear'?'block':kind==='relic'?'buff':'aim');
+    save();
+    if(state.screen==='prepare') prepare();
+    else refreshManagement();
+    return true;
+  }
+  cancelLoadoutDrag=A.bindLoadoutDrag(root,loadoutSource,loadoutTarget,dropLoadout,
+    payload=>{
+      hideTip();
+      if(payload.kind==='hero'&&state.prepDrag) {
+        state.prepDrag.stage.classList.add('dragging');
+        if(payload.fromArena) state.prepDrag.draw(payload.id);
+      }
+    },
+    changed=>{
+      if(!state.prepDrag) return;
+      state.prepDrag.stage.classList.remove('dragging');
+      if(!changed) state.prepDrag.draw();
+    });
   const lookup=(u)=>(u?.side==='enemy'?A.ENEMIES:A.HEROES)[u?.id];
   function fightView() {
     const r=p.run, room=r.selected, record=A.simulate(r), frames=record.frames;
@@ -1363,6 +1472,10 @@
       </div>`,'dungeon-page result-page');
   }
 
+  function startOver() {
+    A.endRun(p);p.draft=null;resetPartySelection();save();
+    show(p.reveal?'opening':'difficulty');
+  }
   function resetPartySelection() {
     state.slot=0;state.addSlot=false;
     state.gearHero=state.skillHero=state.tacticsHero=state.selected=p.party[0];
@@ -1394,6 +1507,13 @@
     options, help, odds, close:()=>dialog.close(), sound:changeSound,
     settingsTab:el=>selectSettingsTab(el.dataset.id,true),
     delve:runScreen,
+    newRun:()=>{
+      if(!p.run&&!p.draft){startOver();return;}
+      if(A.relicPending(p)){runScreen();return;}
+      modal('Start a new run?',`<p>The current expedition will end. Banked rewards stay in your collection.</p>
+        <div class="row">${button('close','Keep playing','small')}${button('confirmNewRun','New Run','danger')}</div>`);
+    },
+    confirmNewRun:startOver,
     enemy:el=>detailsEnemy(Number(el.dataset.i)),
     monster:el=>inspectMonster(el.dataset.id),
     monsterFamily:el=>{
@@ -1568,6 +1688,7 @@
     commands[act](el);
   }
   root.addEventListener('click',dispatch);dialog.addEventListener('click',dispatch);
+  dialog.addEventListener('dragstart',event=>event.preventDefault());
   let treeTick=0;
   root.addEventListener('pointerover',event=>{
     const target=event.target.closest('[data-tip]');

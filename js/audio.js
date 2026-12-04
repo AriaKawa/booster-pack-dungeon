@@ -146,6 +146,10 @@
       noise(0.22, { filter: 'highpass', freq: 7100, end: 3900, vol: 0.18 });
     },
     packOpen: () => arp([392, 523, 784], 0.045, { vol: 0.13, dur: 0.1 }),
+    packCharge() {
+      tone(117,.41,{end:205,type:'sine',vol:.13});
+      tone(330,.27,{end:554,type:'sine',vol:.075,delay:.09});
+    },
     deal() {
       noise(0.045, { filter: 'bandpass', freq: 1900, vol: 0.29 });
       tone(255, 0.037, { end: 171, vol: 0.09 });
