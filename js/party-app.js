@@ -304,53 +304,33 @@
       </div>
       <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('packs','Packs','pack',countPacks())}${item('party','Party','cards')}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
   }
-  const campLanes=[
-    {name:'Expedition',hue:'expedition',nodes:{wilds:[70,43],focusRanger:[70,115]}},
-    {name:'Battle',hue:'battle',nodes:{drills:[210,43],focusFighter:[245,115],veterans:[181,189],company:[210,274]}},
-    {name:'Skill',hue:'skill',nodes:{arcana:[350,43],focusMage:[321,115],focusSupport:[379,115],attunement:[350,189]}},
-    {name:'Survival',hue:'survival',nodes:{focusTank:[490,43],hardening:[490,189]}},
-    {name:'Equipment',hue:'weapon',nodes:{weapons:[630,43],armor:[630,115],charms:[630,189]}},
-  ];
-  const campSpots=Object.assign({},...campLanes.map(lane=>lane.nodes));
-  const campLineBends={wilds:77,arcana:77,drills:150};
   function campTree() {
     const points=A.campPoints(p);
-    const nodeCard=(id,hue,[x,y])=>{
+    const nodeCard=id=>{
       const node=A.CAMP_NODES[id],why=A.campBlock(p,id),learned=why==='learned',focus=node.focus;
       const active=learned && !!focus && p.campFocus===focus;
       const canSwitch=learned && !!focus && !p.run;
       const price=plural(node.cost,'point');
-      const unmet=node.needs?.filter(need=>!p.camp.includes(need)).map(need=>A.CAMP_NODES[need].name);
-      const detail=why==='requires'?'Requires '+unmet.join(', '):
+      const unmet=A.campRequirement(p,id);
+      const detail=why==='requires'?'Requires '+A.CAMP_NODES[unmet].name:
         learned?active?'Active focus':canSwitch?'Set focus':focus?'Switch focus between expeditions':node.pack?'Unlocked':'Learned':
         why==='points'?price+' needed':why==='expedition'?'Between expeditions':price;
       const description=node.text||'Doubles the draw weight of '+focus+' recruits within their rarity.';
       const tone=active?'active':learned?'learned':why?'locked':'available';
       const attrs=tipAttrs(node.name,description)+' data-foot="'+attr(detail)+'" data-tone="'+tone+'" data-id="'+id+'"'+
-        ' style="--x:'+x/7+'%;--y:'+y/3.1+'%"'+(learned&&focus?' aria-pressed="'+active+'"':'')+
+        (learned&&focus?' aria-pressed="'+active+'"':'')+
         (why&&!canSwitch?' aria-disabled="true"':'');
       const art=node.pack?'<img src="'+A.packURL(node.pack)+'" alt="">':icon(node.icon);
       return button(canSwitch?'focusCamp':'learnCamp',art+'<span aria-hidden="true">'+Number(learned)+'/1</span>',
-        'camp-node camp-'+hue+' '+tone,attrs);
+        'camp-node '+tone,attrs);
     };
-    const links=campLanes.flatMap(({hue,nodes})=>Object.entries(nodes).flatMap(([id,[x,y]])=>
-      (A.CAMP_NODES[id].needs||[]).map(need=>{
-        const [fromX,fromY]=campSpots[need],bend=id==='company'?236:campLineBends[need];
-        const tone=p.camp.includes(id)?'lit':p.camp.includes(need)?'linked':'locked';
-        return '<path class="camp-'+hue+' '+tone+'" data-from="'+need+'" data-to="'+id+'" d="M'+fromX+' '+fromY+'V'+bend+'H'+x+'V'+y+'"/>';
-      }))).join('');
-    const headings=campLanes.map(({name})=>'<h2>'+name+'</h2>').join('');
-    const nodes=campLanes.flatMap(({hue,nodes})=>Object.entries(nodes).map(([id,spot])=>nodeCard(id,hue,spot))).join('');
-    const pointHelp='Earn a point every two rooms cleared and a bonus point for each boss win.';
+    const tracks=A.CAMP_TRACKS.map(({name,hue,nodes})=>
+      '<section class="camp-track camp-'+hue+'"><h2>'+name+'</h2><div class="camp-ranks">'+nodes.map(nodeCard).join('')+'</div></section>'
+    ).join('');
+    const pointHelp='Unlock each column from top to bottom. Earn a point every two rooms cleared and a bonus point for each boss win.';
     set(`${top('Camp Tree')}<section class="camp-tree" aria-label="Camp progression">
       <div class="camp-board-scroll" tabindex="0" role="region" aria-label="Camp upgrade tree">
-        <div class="camp-board">
-          <div class="camp-lanes">${headings}</div>
-          <div class="camp-grid">
-            <svg class="camp-links" viewBox="0 0 700 310" preserveAspectRatio="none" aria-hidden="true">${links}</svg>
-            ${nodes}
-          </div>
-        </div>
+        <div class="camp-board">${tracks}</div>
       </div>
       <footer class="camp-tree-footer">
         <span class="camp-points" tabindex="0" ${tipAttrs(plural(points,'Camp Point'),pointHelp)}>${icon('crown')}${plural(points,'Camp Point')}</span>
@@ -384,15 +364,15 @@
   const wallet=()=>currency('Gold',p.gold,'gold')+currency('Shards',p.shards,'shards');
   function packShop() {
     const packs=Object.values(A.PACKS).filter(pack=>A.packUnlocked(p,pack.id)||p.packs[pack.id]).map(pack=>{
-      const available=p.packs[pack.id],locked=!A.canManage(p),unlocked=A.packUnlocked(p,pack.id);
+      const available=p.packs[pack.id],locked=!A.canManage(p),unlocked=A.packUnlocked(p,pack.id),price=A.packPrice(p,pack.id);
       const title=available?'Open '+pack.name:pack.name;
-      const summary=available?available+' unopened · '+pack.caption+'.':pack.caption+' · Buy for '+pack.price+' gold.';
+      const summary=available?available+' unopened · '+pack.caption+'.':pack.caption+' · Buy for '+price+' gold.';
       const art='<img class="foil" src="'+A.packURL(pack.id)+'" alt="">'+
         (available?'<span class="pack-stock" aria-hidden="true">'+available+'</span>':'');
       return '<article class="manage-booster">'+
-        (unlocked?button('buy',icon('gold','icon inline-icon')+pack.price,'manage-icon pack-buy',
-          tipAttrs('Buy '+pack.name,pack.price+' gold · '+pack.caption+'.')+' data-id="'+pack.id+'" '+
-          (locked||p.gold<pack.price?'aria-disabled="true"':'')):'<span class="pack-buy pack-stashed">Stash only</span>')+
+        (unlocked?button('buy',icon('gold','icon inline-icon')+price,'manage-icon pack-buy',
+          tipAttrs('Buy '+pack.name,price+' gold · '+pack.caption+'.')+' data-id="'+pack.id+'" '+
+          (locked||p.gold<price?'aria-disabled="true"':'')):'<span class="pack-buy pack-stashed">Stash only</span>')+
         button('open',art,'manage-icon manage-foil',tipAttrs(title,summary,acquired('pack',pack.id))+' data-id="'+pack.id+'" '+
           (locked||!available?'aria-disabled="true"':''))+'</article>';
     }).join('');
@@ -408,7 +388,7 @@
   // Stats as they will apply in battle, including synergies when the hero is in the party.
   function heroStats(id) {
     const hero=A.HEROES[id],g=A.heroProgress(p,id);
-    return A.stats(hero,[A.equipped(p,id)].filter(Boolean),g.talents,p.relic,A.campBonus(p.camp,hero,p.party.includes(id)?A.synergyStats(p.party,hero.role):{}));
+    return A.stats(hero,[A.equipped(p,id)].filter(Boolean),g.talents,p.relic,A.campBonus(p.run?.camp||p.camp,hero,p.party.includes(id)?A.synergyStats(p.party,hero.role):{},p.run?.campRevision));
   }
   function synergyStrip(ids,compact=false) {
     const active=A.activeSynergies(ids);

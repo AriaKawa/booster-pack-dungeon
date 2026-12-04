@@ -101,7 +101,7 @@
     const ids=run.party.map(member=>member.id);
     return [
       ...run.party.map((member,i)=>pawn({...member,uid:'p'+i,side:'party',relic:run.relic,ward:run.ward,trained:run.trained,
-        bonus:A.campBonus(run.camp,A.HEROES[member.id],A.synergyStats(ids,A.HEROES[member.id].role))},A.HEROES[member.id])),
+        bonus:A.campBonus(run.camp,A.HEROES[member.id],A.synergyStats(ids,A.HEROES[member.id].role),run.campRevision)},A.HEROES[member.id])),
       ...A.encounter(run).map(meta=>pawn(meta,A.ENEMIES[meta.id])),
     ];
   }

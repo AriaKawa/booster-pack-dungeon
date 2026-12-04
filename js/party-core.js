@@ -130,6 +130,7 @@
           OLD_DEPLOY.every(([x,y])=>r.party.some(h=>h.spot?.[0]===x && h.spot?.[1]===y));
         const spots=A.formation(r.party.map(h=>h.id),legacyDefault?{}:stored);
         r.camp=A.validCamp(r.camp);
+        r.campRevision=r.campRevision===A.CAMP_REVISION?A.CAMP_REVISION:1;
         r.relic=r.mode==='battle'?(Object.hasOwn(p.relics,r.relic)?r.relic:null):p.relic;
         r.relicDrops=Array.isArray(r.relicDrops)?[...new Set(r.relicDrops.filter(id=>Object.hasOwn(p.relics,id)))]:[];
         // Runs saved before the HP multiplier existed hold HP on the old scale; bring them up to it.
@@ -142,7 +143,7 @@
         r.party.forEach((h,i)=>{
           h.spot=spots[i];
           h.gear=A.SLOTS.map(slot=>h.gear.find(id=>A.GEAR[id]?.slot===slot && p.gear[id])).filter(Boolean).slice(0,1);
-          h.hp=Math.min(safeInt(h.hp),maxHP(h,r.relic,r.camp));
+          h.hp=Math.min(safeInt(h.hp),A.runMaxHP(r,h));
           h.talents=A.validTalents(h.id,A.heroProgress(p,h.id).xp,h.talents);
         });
         r.reserve=Object.fromEntries(Object.keys(p.heroes).filter(id=>Number.isFinite(r.reserve?.[id])).map(id=>[id,safeInt(r.reserve[id])]));
@@ -213,9 +214,10 @@
     return chances;
   };
   A.buy = (p,id) => {
-    const pack=A.PACKS[id];
-    if (!A.canManage(p) || !A.packUnlocked(p,id) || p.gold<pack.price) return false;
-    p.gold-=pack.price;
+    if(!A.canManage(p)||!A.packUnlocked(p,id)) return false;
+    const price=A.packPrice(p,id);
+    if(p.gold<price) return false;
+    p.gold-=price;
     p.packs[id]++;
     p.acquired.pack[id]=(p.acquired.pack[id]||0)+1;
     return true;
@@ -364,11 +366,11 @@
 
   const build=(p,id)=>({id,gear:[A.equipped(p,id)].filter(Boolean),
     talents:[...A.heroProgress(p,id).talents],plan:p.plans[id]||'hold'});
-  const maxHP=(member,relic,camp)=>{
+  const maxHP=(member,relic,camp,revision)=>{
     const hero=A.HEROES[member.id];
-    return A.stats(hero,member.gear,member.talents,relic,A.campBonus(camp,hero)).hp;
+    return A.stats(hero,member.gear,member.talents,relic,A.campBonus(camp,hero,{},revision)).hp;
   };
-  A.runMaxHP=(run,member)=>maxHP(member,run.relic,run.camp);
+  A.runMaxHP=(run,member)=>maxHP(member,run.relic,run.camp,run.campRevision);
   // Gear, relic and talent changes keep each hero's share of HP, so swapping a build back restores it.
   const rescale=(hp,before,after)=>hp<=0?0:Math.min(after,Math.max(1,Math.round(hp*after/Math.max(1,before))));
   function syncRunBuild(p) {
@@ -376,7 +378,7 @@
     const relic=p.run.relic;
     p.run.relic=p.relic;
     for(const member of p.run.party) {
-      const before=maxHP(member,relic,p.run.camp);
+      const before=maxHP(member,relic,p.run.camp,p.run.campRevision);
       Object.assign(member,build(p,member.id));
       member.hp=rescale(member.hp,before,A.runMaxHP(p.run,member));
     }
@@ -431,7 +433,7 @@
       const member=build(p,id);
       return {...member,spot:spots[i],hp:maxHP(member,p.relic,camp)};
     });
-    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,camp,mode:'map',selected:null,visits:[],reserve:{},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
+    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],reserve:{},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
     return true;
   };
   A.enter = (p,id) => {
@@ -603,11 +605,12 @@
       p.acquired=emptyAcquisitions();r.won=false;r.mode='end';
       return true;
     }
+    const recovery=r.camp?.includes('fieldMedicine') ? .26 : A.ROOM_EFFECTS.recover;
     for(const h of r.party) {
       const cap=A.runMaxHP(r,h);
-      h.hp=Math.min(cap,Math.max(0,result.hp[h.id]||0)+Math.ceil(cap*A.ROOM_EFFECTS.recover));
+      h.hp=Math.min(cap,Math.max(0,result.hp[h.id]||0)+Math.ceil(cap*recovery));
     }
-    finishRoom(p,r.selected.type==='boss'?'You defeated the dungeon boss.':'Each hero recovered up to '+pct(A.ROOM_EFFECTS.recover)+' of max HP.');
+    finishRoom(p,r.selected.type==='boss'?'You defeated the dungeon boss.':'Each hero recovered up to '+pct(recovery)+' of max HP.');
     return true;
   };
 })(globalThis.ArenaParty ||= {});

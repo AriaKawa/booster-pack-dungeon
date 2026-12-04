@@ -155,19 +155,20 @@ test('camp unlocks gate new packs while legacy stock remains usable', () => {
 test('camp training is permanent, respects role and prerequisites, and is snapshotted into combat', () => {
   const p=A.newProfile(), db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
   p.cleared=10;
-  assert.equal(A.campBlock(p,'hardening'),'requires');
-  assert(!A.learnCamp(p,'hardening'));
+  assert.equal(A.campBlock(p,'veterans'),'requires');
+  assert(!A.learnCamp(p,'veterans'));
   assert(A.learnCamp(p,'drills'));
   assert(A.learnCamp(p,'hardening'));
+  assert(!A.learnCamp(p,'veterans'));
+  assert(A.learnCamp(p,'focusFighter'));
   assert(A.learnCamp(p,'veterans'));
-  assert(A.learnCamp(p,'attunement'));
   assert.equal(A.campBlock(p,'company'),'points');
   p.wins=1;
   assert(A.learnCamp(p,'company'));
   assert.equal(A.campPoints(p),0);
   const tank=A.HEROES.flint,fighter=A.HEROES.wren;
-  assert.deepEqual(A.campBonus(p.camp,tank),{hp:Math.round(tank.hp*.2),guard:2,power:Math.round(tank.power*.05),opening:12});
-  assert.deepEqual(A.campBonus(p.camp,fighter),{hp:Math.round(fighter.hp*.08),power:Math.round(fighter.power*.15),opening:12});
+  assert.deepEqual(A.campBonus(p.camp,tank),{hp:Math.round(tank.hp*.1),guard:2,power:2,skill:3,opening:18});
+  assert.deepEqual(A.campBonus(p.camp,fighter),{hp:Math.round(fighter.hp*.1),power:6,skill:3,opening:18});
   assert(A.start(p,0,81));
   p.cleared+=2;
   assert(!A.learnCamp(p,'arcana'));
@@ -192,6 +193,7 @@ test('one recruit focus changes draw odds and outcomes without changing rarity o
   assert(A.learnCamp(p,'arcana'));
   assert(A.learnCamp(p,'focusMage'));
   assert.equal(p.campFocus,'Mage');
+  assert(A.learnCamp(p,'hardening'));
   assert(A.learnCamp(p,'focusTank'));
   assert.equal(p.campFocus,'Tank');
   const focused=A.recruitOdds(p,'vanguard');
@@ -211,7 +213,8 @@ test('one recruit focus changes draw odds and outcomes without changing rarity o
   let tankPulls=0,controlPulls=0;
   for(let seed=0;seed<300;seed++) {
     const a=A.newProfile(),b=A.newProfile();
-    a.cleared=2;
+    a.cleared=4;
+    assert(A.learnCamp(a,'hardening'));
     assert(A.learnCamp(a,'focusTank'));
     const rollA=A.open(a,'vanguard',A.rng(seed)).pulls[0],rollB=A.open(b,'vanguard',A.rng(seed)).pulls[0];
     assert.equal(rollA.rarity,rollB.rarity);
@@ -219,6 +222,57 @@ test('one recruit focus changes draw odds and outcomes without changing rarity o
     controlPulls+=Number(A.HEROES[rollB.id].role==='Tank');
   }
   assert(tankPulls>controlPulls);
+});
+
+test('linear Camp tracks gate later ranks and apply trade and recovery upgrades', () => {
+  const p=A.newProfile();
+  p.cleared=14;
+  assert.equal(A.campRequirement(p,'provisioner'),'wilds');
+  assert(!A.learnCamp(p,'armor') && !A.learnCamp(p,'charms'));
+  assert(A.learnCamp(p,'wilds'));
+  assert.equal(A.campRequirement(p,'provisioner'),'focusRanger');
+  assert(A.learnCamp(p,'focusRanger'));
+  assert(A.learnCamp(p,'provisioner'));
+  assert.equal(A.packPrice(p,'vanguard'),60);
+  assert(A.buy(p,'vanguard'));
+  assert.equal(p.gold,40);
+  assert(A.learnCamp(p,'hardening'));
+  assert(A.learnCamp(p,'focusTank'));
+  assert(A.learnCamp(p,'fieldMedicine'));
+  assert(A.start(p,0,21));
+  assert(A.enter(p,A.available(p.run)[0].id));
+  assert(A.begin(p));
+  const hp=Object.fromEntries(p.run.party.map(member=>[member.id,1]));
+  assert(A.finish(p,p.run.selected.id,{won:true,hp}));
+  for(const h of p.run.party) assert.equal(h.hp,1+Math.ceil(A.runMaxHP(p.run,h)*.26));
+});
+
+test('existing Camp purchases and in-progress combat keep their saved state across the rework', () => {
+  const p=A.newProfile(),db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  p.cleared=16;
+  p.camp=['focusTank','armor','company','drills','hardening'];
+  p.campFocus='Tank';
+  assert(A.start(p,0,41));
+  delete p.run.campRevision;
+  assert(A.enter(p,A.available(p.run)[0].id));
+  assert(A.begin(p));
+  const member=p.run.party[0],tank=A.HEROES[member.id];
+  const oldBonus=A.campBonus(p.run.camp,tank,{},1);
+  const legacyHP=A.stats(tank,member.gear,member.talents,p.run.relic,oldBonus).hp;
+  member.hp=legacyHP;
+  assert(A.save(p,driver));
+  const q=A.load(driver);
+  assert.deepEqual(q.camp,p.camp);
+  assert.equal(q.campFocus,'Tank');
+  assert(A.packUnlocked(q,'armor'));
+  assert(!A.packUnlocked(q,'weapons'));
+  assert.equal(q.run.campRevision,1);
+  assert.equal(A.runMaxHP(q.run,q.run.party[0]),legacyHP);
+  assert.equal(A.simulate(q.run).frames[0].units.find(unit=>unit.id===member.id).max,legacyHP);
+  q.run=null;
+  assert.equal(A.campBlock(q,'charms'),'requires');
+  assert(A.learnCamp(q,'weapons'));
+  assert(A.learnCamp(q,'charms'));
 });
 
 test('cleared rooms and bosses earn Camp Points and drop unlocked packs only', () => {
