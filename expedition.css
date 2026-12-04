@@ -99,6 +99,14 @@
   transform:translate(calc(-1 * var(--camp-x)),calc(-1 * var(--camp-y)));
   background:url('assets/open-trail/clearing-card-dagger.webp') center/100% 100% no-repeat
 }
+#game.hub .clearing-art::before{
+  /* The edited art region matches the original 1672 × 941 backdrop coordinates. */
+  content:"";position:absolute;left:73.9234%;top:64.6121%;width:15.3110%;height:26.9926%;
+  background:url('assets/open-trail/camp-small-pack.webp') 0 0/100% 100% no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent),
+    linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);
+  mask-composite:intersect
+}
 #game.hub .clearing::after{
   content:"";position:absolute;inset:0;
   background:linear-gradient(180deg,#0e171599,transparent 26%,transparent 62%,#0d1514bd)
