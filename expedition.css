@@ -117,9 +117,19 @@
   background:linear-gradient(180deg,#0e1a1964,transparent 31%,transparent 67%,#0d17138b)
 }
 /* The resting hero is registered to the 500×500 crop at x=99, y=301. */
-#game.hub .camp-occupant{
+#game.hub .camp-hero-picker{
   position:absolute;left:5.9211%;top:31.9872%;width:29.9043%;height:53.1350%;
-  image-rendering:pixelated;
+  pointer-events:none;cursor:default;background:none;border:0;padding:0;appearance:none;
+}
+#game.hub .camp-hero-picker[data-hero-ready]{pointer-events:auto}
+#game.hub .camp-hero-picker[data-hero-hover]{cursor:pointer}
+#game.hub .camp-hero-picker[data-hero-ready]:focus-visible{outline:none}
+#game.hub .camp-occupant{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  image-rendering:pixelated;transition:filter .14s ease;
+}
+#game.hub .camp-hero-picker:is([data-hero-hover],:focus-visible) .camp-occupant{
+  filter:brightness(1.14) drop-shadow(0 0 4px #ffad68b3)
 }
 #game.hub .camp-occupant[data-idle-active]{visibility:hidden}
 #game.hub .camp-fire{
@@ -131,6 +141,7 @@
 @keyframes camp-flame{to{background-position-x:100%}}
 @media(prefers-reduced-motion:reduce){
   #game.hub .camp-fire{animation:none}
+  #game.hub .camp-occupant{transition:none}
 }
 #game.hub .hub-stats{
   grid-row:1;justify-self:end;gap:clamp(8px,1.3vw,18px);

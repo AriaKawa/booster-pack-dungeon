@@ -447,6 +447,21 @@ test('an equipped starter still opens the recruit pack and keeps existing gear',
   assert.equal(A.equipped(unarmed,id),item);
 });
 
+test('a camp starter choice for the next run preserves the active expedition', () => {
+  const p=A.newProfile();
+  assert(A.start(p,0,19));
+  const active=structuredClone(p.run),party=[...p.party];
+  assert(A.chooseStarter(p,'reed',{nextRun:true}));
+  assert(!A.chooseStarter(p,A.starterPool(p)[0],{nextRun:true}));
+  assert.equal(A.selectedStarter(p),'reed');
+  assert.deepEqual(p.run,active);
+  assert.deepEqual(p.party,party);
+  A.endRun(p);
+  assert(A.beginDraft(p,0,20));
+  assert(A.pickDraft(p,A.selectedStarter(p)));
+  assert.equal(p.draft.hero,'reed');
+});
+
 test('changing the starter resets both recruit and gear choices', () => {
   const p=A.newProfile();
   assert(A.chooseStarter(p,'reed'));

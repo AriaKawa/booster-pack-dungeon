@@ -318,10 +318,12 @@
   function hub() {
     const resumable=!!(p.run||p.draft),starter=A.selectedStarter(p);
     const item=(act,name,medal,count)=>`<button class="hub-shortcut" data-act="go" data-to="${act}">${med(medal)}<span>${name}</span>${count?`<b class="bubble">${count}</b>`:''}</button>`;
-    set(`<div class="clearing" aria-hidden="true"><div class="clearing-art">
-      <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=seat4"
-        width="500" height="500" alt="" decoding="async" draggable="false">
-      <i class="camp-fire"></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
+    set(`<div class="clearing"><div class="clearing-art">
+      <button type="button" class="camp-hero-picker" data-act="campStarter" aria-label="Choose starting character · ${attr(A.HEROES[starter].name)}">
+        <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=seat4"
+          width="500" height="500" alt="" decoding="async" draggable="false">
+      </button>
+      <i class="camp-fire" aria-hidden="true"></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
       <img class="wordmark" src="assets/open-trail/wordmark.png" alt="Booster Pack Dungeon">
       <div class="hub-actions">
         <div class="hub-run-actions">
@@ -331,7 +333,8 @@
         <div class="row">${button('options','Options','small')}${button('help','How to Play','small')}</div>
       </div>
       <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('merchant','Packs','pack',permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0))}${item('party','Party','cards')}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
-    cancelCampIdle=A.mountCampIdle(root.querySelector('img.camp-occupant'));
+    const picker=root.querySelector('.camp-hero-picker');
+    cancelCampIdle=A.mountCampIdle(picker.querySelector('img'),picker);
   }
   function campTree() {
     const points=A.campPoints(p);
@@ -478,20 +481,21 @@
     const slot=`<div class="starter-slot" data-id="${selected}">
       <span class="tavern-shadow" aria-hidden="true"></span>
       ${button('hero',sprite(selected,false,'tavern-starter-sprite'),'tavern-starter-portrait',
-        `data-id="${selected}" ${starterDetails(hero)}`)}
+        `data-id="${selected}" aria-label="Details for ${attr(hero.name)}" ${starterDetails(hero)}`)}
       <b>${html(hero.name)}</b></div>`;
     const locked=Array.from({length:3},(_,index)=>
       `<div class="starter-locked" aria-label="Slot ${index+2}, locked until the expedition">
         <span class="tavern-shadow" aria-hidden="true"></span><i class="difficulty-lock" aria-hidden="true"></i></div>`).join('');
     const portraits=Object.values(A.HEROES).map(recruit=>{
       const owned=A.canStartWith(p,recruit.id);
+      const label=owned?recruit.name:'Undiscovered '+recruit.role;
       const classes='starter-roster-hero'+(recruit.id===selected?' current':'')+(owned?'':' locked');
       return button('selectStarter',sprite(recruit.id),classes,
-        `data-id="${recruit.id}" aria-pressed="${recruit.id===selected}" ${owned?'':'aria-disabled="true"'} ${starterDetails(recruit)}`);
+        `data-id="${recruit.id}" aria-label="${attr(label)}" aria-pressed="${recruit.id===selected}" ${owned?'':'aria-disabled="true"'} ${starterDetails(recruit)}`);
     }).join('');
     set(`${button('go','‹ Back','tavern-back','data-to="hub"')}
       <div class="starter-setup">
-        <section class="tavern-party-lineup"><h1>Party</h1>
+        <section class="tavern-party-lineup"><h1>${p.run?'Next Run Starter':'Party'}</h1>
           <div class="starter-lineup" role="group" aria-label="Starting party slots">${slot+locked}</div>
         </section>
         <section class="starter-roster" aria-label="Hero collection">${portraits}</section>
@@ -1318,8 +1322,8 @@
   function loadoutTarget(payload,hit,event) {
     if(!hit||!root.contains(hit)) return null;
     const starter=hit.closest('.starter-slot');
-    if(starter&&payload.kind==='hero'&&!p.run) {
-      return state.screen==='party'&&A.canStartWith(p,payload.id)&&starter.dataset.id!==payload.id?
+    if(starter&&payload.kind==='hero'&&root.classList.contains('tavern-party')) {
+      return A.canStartWith(p,payload.id)&&starter.dataset.id!==payload.id?
         {element:starter,starter:true}:null;
     }
     const slot=hit.closest('.starter-slot,.party-slot,.hero-slot[data-i],.manage-hero,.prep-card.party,.stage-unit.party,.gear-slot[data-hero]');
@@ -1348,8 +1352,8 @@
     const {kind,id}=payload;
     let changed;
     if(target.starter) {
-      changed=A.chooseStarter(p,id);
-      if(changed) state.gearHero=id;
+      changed=A.chooseStarter(p,id,{nextRun:state.screen==='starterPicker'});
+      if(changed&&!p.run) state.gearHero=id;
     } else if(kind==='gear') {
       changed=target.remove?A.unequip(p,payload.owner,id):A.equip(p,target.hero,id);
       if(changed&&target.hero) state.gearHero=state.selected=target.hero;
@@ -1668,11 +1672,11 @@
     if(accepted) afterStarterChoice();
     else cue('deny');
   }
-  const screens={hub,difficulty,campTree,packs:shop,merchant,party,opening,starterDraft,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
+  const screens={hub,difficulty,campTree,packs:shop,merchant,party,starterPicker:starterParty,opening,starterDraft,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
   function refreshManagement() {
     const name=state.screen;
     if(name==='roster'||name==='gear') screens[name](true);
-    else if(currentTab(name)) screens[name]();
+    else if(name==='starterPicker'||currentTab(name)) screens[name]();
   }
   const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
   const commands={
@@ -1686,20 +1690,28 @@
     },
     selectStarter:el=>{
       const id=el.dataset.id,restore=el.matches(':focus-visible');
-      if(!A.chooseStarter(p,id))return;
+      if(!A.chooseStarter(p,id,{nextRun:state.screen==='starterPicker'}))return;
       const scroll=window.scrollY;
-      state.gearHero=id;save();starterParty();
+      if(!p.run) state.gearHero=id;
+      save();starterParty();
       window.scrollTo(0,scroll);
       if(restore) root.querySelector('.starter-roster-hero.current')?.focus({preventScroll:true});
     },
     addSlot:()=>{if(A.canAddHero(p)){state.addSlot=true;show('roster');}},
     learnCamp:el=>updateCampNode(el),
     focusCamp:el=>updateCampNode(el,true),
+    campStarter:el=>{
+      const keyboard=el.matches(':focus-visible');
+      show('starterPicker');
+      if(keyboard) root.querySelector('.starter-roster-hero.current')?.focus({preventScroll:true});
+    },
     go:el=>{
       const restore=el.classList.contains('manage-tab')&&el.matches(':focus-visible');
+      const returnToPortrait=state.screen==='starterPicker'&&el.dataset.to==='hub'&&el.matches(':focus-visible');
       if(el.dataset.to==='gear'&&!p.run){state.gearHero=A.selectedStarter(p);state.gearSlot='All';}
       show(el.dataset.to);
       if(restore) root.querySelector('.manage-tab[aria-current="page"]')?.focus({preventScroll:true});
+      if(returnToPortrait) root.querySelector('.camp-hero-picker')?.focus({preventScroll:true});
     },
     options, help, odds, close:()=>dialog.close(), sound:changeSound,
     settingsTab:el=>selectSettingsTab(el.dataset.id,true),

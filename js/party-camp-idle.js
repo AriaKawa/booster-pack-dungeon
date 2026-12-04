@@ -114,7 +114,29 @@
     };
   }
 
-  A.mountCampIdle = image => {
+  function bindPortraitHit(button, context, width, height) {
+    const pixels = context.getImageData(0, 0, width, height).data;
+    const hitsHero = event => {
+      const box = button.getBoundingClientRect();
+      const x = Math.floor((event.clientX - box.left) * width / box.width);
+      const y = Math.floor((event.clientY - box.top) * height / box.height);
+      const padding = event.pointerType === 'touch' ? 12 : 4;
+      for(let row = Math.max(0, y-padding); row <= Math.min(height-1, y+padding); row += 2) {
+        for(let col = Math.max(0, x-padding); col <= Math.min(width-1, x+padding); col += 2) {
+          if(pixels[(row*width+col)*4+3] >= 160) return true;
+        }
+      }
+      return false;
+    };
+    button.addEventListener('pointermove', e => button.toggleAttribute('data-hero-hover', hitsHero(e)));
+    button.addEventListener('pointerleave', () => button.removeAttribute('data-hero-hover'));
+    button.addEventListener('click', e => {
+      if(e.detail && !hitsHero(e)) e.stopPropagation();
+    });
+    button.setAttribute('data-hero-ready', '');
+  }
+
+  A.mountCampIdle = (image, picker) => {
     const pose = poses[image.dataset.campHero];
     if(!pose) return;
     const media = matchMedia('(prefers-reduced-motion: reduce)');
@@ -152,6 +174,7 @@
       const context = layer.getContext('2d', {willReadFrequently:true});
       if(!context) return;
       context.drawImage(image, 0, 0);
+      if(picker) bindPortraitHit(picker, context, layer.width, layer.height);
       updates = pose.map(area => breezePatch(context, area));
       canvas = layer;
       image.after(canvas);

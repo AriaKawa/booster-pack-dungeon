@@ -11,8 +11,8 @@
   A.starterRoster=p=>starterOrder.filter(id=>A.canStartWith(p,id));
   A.starterPool=p=>packPool.filter(id=>!A.canStartWith(p,id));
   A.selectedStarter=p=>A.canStartWith(p,p.starterHero)?p.starterHero:A.starterRoster(p)[0];
-  A.chooseStarter=(p,id)=>{
-    if(p.run||!A.canStartWith(p,id)) return false;
+  A.chooseStarter=(p,id,{nextRun=false}={})=>{
+    if((p.run&&!nextRun)||!A.canStartWith(p,id)) return false;
     p.starterHero=id;
     if(p.draft?.hero&&p.draft.hero!==id) {
       Object.assign(p.draft,{hero:null,gear:null,opened:false});
