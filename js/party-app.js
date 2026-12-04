@@ -396,31 +396,30 @@
     ${A.RARITIES.map((r,i)=>`<tr><th style="color:${r.color}">${r.name}</th>${A.ODDS.map(t=>`<td>${Math.round(t[i]*1000)/10}%</td>`).join('')}<td>${r.shards} shards</td></tr>`).join('')}</tbody></table>
     <p>Common rewards are available through crafting. Recruit pity ${p.pity.hero}/7 · Armory pity ${p.pity.gear}/7</p>`);
   }
+  const reducePackMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const packPalette=pack=>`style="--pack-light:${pack.light};--pack-color:${pack.color}"`;
-  function opening(cinematic=false) {
+  function opening(source=null) {
     const pending=p.reveal, pack=A.PACKS[pending?.pack||state.pack];
     if(!pack){show('packs');return;}
     if(pending) {
       if(currentTab(pending.returnTo)) state.packReturn=pending.returnTo;
-      revealPage(pack,pending,cinematic);
+      revealPage(pack,pending,source);
       return;
     }
     set(`${top(pack.name+' pack',p.run?'expedition':'hub')}
       <section class="seal-stage" ${packPalette(pack)}>
         <header class="seal-copy"><h1>Open pack</h1><p>${pack.caption}</p></header>
         <div class="seal-display">
-          <div class="seal-orbit" aria-hidden="true"></div>
           <button type="button" class="tear-pack" id="tear" aria-label="Tear open ${pack.name} pack" aria-describedby="tear-help">
             <canvas width="92" height="110" aria-hidden="true"></canvas>
           </button>
-          <div class="seal-card" aria-hidden="true"></div>
         </div>
         <footer class="seal-footer"><p id="tear-help">Drag across the top or click the pack to open.</p><div class="row">
           ${button('go','Back to shop','small return-packs','data-to="'+state.packReturn+'"')}${button('quickOpen','Quick reveal','small seal-quick')}
         </div></footer>
       </section>`,'opening');
     const tear=document.getElementById('tear');
-    B.attachPackTear(tear,pack,()=>openReward(pack),()=>{if(tear.isConnected) opening(true);},true);
+    B.attachPackTear(tear,pack,()=>openReward(pack),()=>{if(tear.isConnected) opening(tear);},true);
   }
   function openReward(pack) {
     if(!A.open(p,pack.id)) return false;
@@ -452,7 +451,22 @@
   }
   const packDone=pending=>pending.revealed.length===pending.pulls.length;
   const pullLabel=pull=>pull.newItem?'New unlock':'Duplicate · +'+pull.shards+' shards';
-  function revealPage(pack,pending,cinematic) {
+  function liftCard(card,wrapper) {
+    const target=card.getBoundingClientRect();
+    const scale=Math.min(.62,wrapper.width*48/92*.56/target.width);
+    const dx=wrapper.left+wrapper.width/2-target.left-target.width/2;
+    const lip=wrapper.top+wrapper.height*28/110;
+    const dy=lip+target.height*scale*.48-target.top-target.height/2;
+    const rise=Math.min(52,target.height*.13);
+    const keyframes=Array.from({length:21},(_,i)=>{
+      const t=i/20,ease=t*t*(3-2*t);
+      const x=dx*(1-ease),y=dy*(1-ease)-rise*Math.sin(Math.PI*ease);
+      const size=scale+(1-scale)*ease,turn=-6*(1-ease);
+      return {transform:`translate(${x}px,${y}px) rotate(${turn}deg) scale(${size})`};
+    });
+    return card.animate(keyframes,{duration:900,delay:55,easing:'linear',fill:'both'});
+  }
+  function revealPage(pack,pending,source) {
     const catalog=pending.kind==='hero'?A.HEROES:A.GEAR;
     const rendered=pending.pulls.map((pull,i)=>{
       const item=catalog[pull.id],flipped=pending.revealed.includes(i);
@@ -465,22 +479,55 @@
       </button>`;
     }).join('');
     const single=pending.pulls.length===1;
-    set(`${top(pack.name+' pack',p.run?'expedition':'hub')}
-      <section class="reveal-stage ${single?'single':''} ${cinematic?'dealing':''}" ${packPalette(pack)}>
-        <div class="reveal-aura" aria-hidden="true"></div>
-        ${heading(single?(pending.kind==='hero'?'Recruit':'Equipment'):'Pack rewards',pending.pity?'Pity reward · Epic or better':null)}
-        <div class="pull-row">${rendered}</div>
-        <p class="sr-only" id="reveal-status" role="status"></p>
-        <div class="row reveal-actions" id="reveal-actions"></div>
-      </section>`,'opening reveals');
-    revealControls();
-    if(cinematic && single && !packDone(pending)) {
-      const stage=root.querySelector('.reveal-stage');
-      cue('deal');
-      stage.querySelector('.pull').focus({preventScroll:true});
-      setTimeout(()=>{if(stage.isConnected && p.reveal===pending) reveal(0);},
-        matchMedia('(prefers-reduced-motion: reduce)').matches?0:390);
+    const deal=source && single && !packDone(pending);
+    const reduced=reducePackMotion.matches;
+    const previous=deal&&!reduced&&typeof source.animate==='function'?source.closest('.seal-stage'):null;
+    const scene=`<section class="reveal-stage ${single?'single':''} ${previous?'pack-arriving':''}" ${packPalette(pack)}>
+      <div class="reveal-light" aria-hidden="true"></div>
+      ${heading(single?(pending.kind==='hero'?'Recruit':'Equipment'):'Pack rewards',pending.pity?'Pity reward · Epic or better':null)}
+      <div class="pull-row">${rendered}</div>
+      <p class="sr-only" id="reveal-status" role="status"></p>
+      <div class="row reveal-actions" id="reveal-actions"></div>
+    </section>`;
+
+    let wrapper;
+    if(previous) {
+      // Preserve the torn foil while the actual reward card grows up from the pack.
+      wrapper=source.getBoundingClientRect();
+      const box=previous.getBoundingClientRect(),game=root.getBoundingClientRect();
+      hideTip();
+      previous.inert=true;
+      previous.classList.add('seal-exit');
+      Object.assign(previous.style,{top:`${box.top-game.top}px`,left:`${box.left-game.left}px`,
+        width:`${box.width}px`,height:`${box.height}px`});
+      root.classList.add('reveals');
+      previous.insertAdjacentHTML('afterend',scene);
+    } else {
+      set(top(pack.name+' pack',p.run?'expedition':'hub')+scene,'opening reveals');
     }
+    revealControls();
+    if(!deal) return;
+    const stage=root.querySelector('.reveal-stage'),card=stage.querySelector('.pull');
+    if(!previous) {
+      card.focus({preventScroll:true});
+      reveal(0,!reduced);
+      return;
+    }
+    card.disabled=true;
+    const animation=liftCard(card,wrapper);
+    setTimeout(()=>{if(stage.isConnected && p.reveal===pending) cue('deal');},165);
+    const landed=()=>{
+      previous.remove();
+      if(!stage.isConnected || p.reveal!==pending) return;
+      stage.classList.remove('pack-arriving');
+      card.disabled=false;
+      card.focus({preventScroll:true});
+      reveal(0);
+    };
+    animation.finished.then(()=>{
+      animation.cancel();
+      landed();
+    },landed);
   }
   function revealControls() {
     const block=document.getElementById('reveal-actions'),pending=p.reveal;
@@ -502,20 +549,20 @@
     el.querySelector('.pull-front').setAttribute('aria-hidden','false');
     const level=A.RARITIES[pull.rarity];
     document.getElementById('reveal-status').textContent=level.name+' '+item.name+'. '+pullLabel(pull);
-    if(animate) {
+    if(animate&&!reducePackMotion.matches) {
       cue('flip');
-      const aura=el.closest('.reveal-stage');
-      aura.style.setProperty('--reward-light',level.color);
-      aura.dataset.tier=pull.rarity;
-      aura.classList.remove('dealing');
+      const stage=el.closest('.reveal-stage');
+      stage.style.setProperty('--reward-light',level.color);
+      stage.dataset.tier=pull.rarity;
       el.classList.add('turning');
       setTimeout(()=>{
         if(!el.isConnected) return;
         cue(level.name.toLowerCase());
-        aura.classList.add('struck');
+        stage.classList.add('struck');
         const r=B.UI.rectInStage(el);
-        B.UI.burst(r.x+r.w/2,r.y+r.h*.42,[level.color,'#f9e5b4','#fff7e3'],8+pull.rarity*7,{spread:pull.rarity>=2?240:140});
-      },matchMedia('(prefers-reduced-motion: reduce)').matches?0:225);
+        B.UI.burst(r.x+r.w*.55,r.y+r.h*.52,[level.color,'#b4acc9'],5+pull.rarity*4,
+          {size:3,speed:3,spread:150});
+      },285);
     } else cue(level.name.toLowerCase());
     save();revealControls();
     if(restore) root.querySelector('[data-act="donePack"]')?.focus({preventScroll:true});

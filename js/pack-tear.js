@@ -87,8 +87,13 @@
       button.disabled = true;
       button.setAttribute('aria-label', 'Pack torn open');
       sfx.play('tear');
-      if (cinematic) sfx.play('sealBurst');
-      animate(cinematic ? 650 : 390, (t) => render(1, t), onDeal);
+      if (cinematic) {
+        sfx.play('sealBurst');
+        onDeal();
+      }
+      animate(cinematic ? 630 : 390, (t) => render(1, t), () => {
+        if(!cinematic) onDeal();
+      });
     }
     function startClick() {
       if (running) return;

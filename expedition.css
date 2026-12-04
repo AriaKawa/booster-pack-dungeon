@@ -237,45 +237,44 @@
   .dungeon-page .battle-layout {grid-template-columns:minmax(0,1fr)}
 }
 
-/* Pack tearing and the reward card share one source of light. */
-.opening {
-  min-height:100dvh;
-  background:linear-gradient(#151009ea,#18120ae6),url('assets/ui/hall.webp') center/cover;
+/* Both pack views share the same scene while the foil falls away. */
+#game.opening {
+  position:relative;min-height:100dvh;
+  background:#191924 url('assets/ui/pack-vault.webp') center/cover no-repeat;
+  color:#ede9f3;
 }
+#game.opening .top {
+  color:#e9e5f1;background:linear-gradient(#171722,#1d1c2b);
+  box-shadow:0 1px #66617c80,0 5px 14px #101018a0;
+}
+#game.opening .top .currencies span {
+  border-color:#5d5973;background:#262536;color:#d9d3e8;
+}
+#game.opening .button:not(.primary) {
+  background:linear-gradient(#343347,#242435);color:#e4def0;
+  box-shadow:inset 0 0 0 1px #67637db3,0 3px 4px #0908108c;
+}
+#game.opening .button:not(.primary):hover {background:linear-gradient(#4a4665,#35324b)}
+#game.opening .button.primary {
+  color:#1d172b;background:linear-gradient(#dacbf1,#a89ac3);
+  box-shadow:inset 0 1px #f1e7fa,0 4px 10px #13101fb0;
+}
+#game.opening .button.primary:hover {background:linear-gradient(#e4d8f6,#bdb0d6)}
 .seal-stage,.reveal-stage {
-  position:relative;
-  isolation:isolate;
-  width:min(1100px,100%);
-  min-height:calc(100dvh - 60px);
-  margin:auto;
-  padding:25px 15px 27px;
+  position:relative;isolation:isolate;width:min(1100px,100%);
+  min-height:calc(100dvh - 60px);margin:auto;padding:25px 15px 27px;
   text-align:center;
-  background:radial-gradient(ellipse at 50% 51%,color-mix(in srgb,var(--pack-color) 15%,transparent),transparent 65%);
 }
 .seal-stage {display:grid;grid-template-rows:auto minmax(265px,1fr) auto}
 .seal-copy h1 {
-  color:#f5e8c2;font:400 clamp(44px,6.4vw,72px)/.9 var(--vault-title);
-  text-shadow:0 4px #19140c;letter-spacing:.01em
+  color:#eae6f4;font:400 clamp(44px,6.4vw,72px)/.9 var(--vault-title);
+  text-shadow:0 4px #141321;letter-spacing:.01em
 }
 .seal-copy p {color:var(--pack-light);margin:8px 0 1px}
 .seal-display {
   position:relative;display:grid;place-items:center;min-width:0;min-height:0;margin:0 auto;
   width:min(100%,620px);
 }
-.seal-orbit {
-  pointer-events:none;position:absolute;left:50%;top:50%;translate:-50% -50%;
-}
-.seal-orbit {
-  width:min(88%,490px);aspect-ratio:1;border:1px solid color-mix(in srgb,var(--pack-color) 35%,transparent);
-  border-radius:50%;background:radial-gradient(ellipse,color-mix(in srgb,var(--pack-color) 24%,transparent),transparent 68%);
-  box-shadow:inset 0 0 45px color-mix(in srgb,var(--pack-color) 10%,transparent);
-  transform:scaleY(.82);
-}
-.seal-orbit::before,.seal-orbit::after {
-  content:'';position:absolute;inset:8%;border:1px dashed color-mix(in srgb,var(--pack-light) 28%,transparent);
-  border-radius:50%;
-}
-.seal-orbit::after {inset:19%;border-style:solid;opacity:.65}
 .tear-pack {
   width:clamp(218px,min(43vw,calc((100dvh - 295px) * .83636)),450px);
   aspect-ratio:92/110;
@@ -297,36 +296,29 @@
 .tear-pack.working:not(.snapped) {scale:1.045;cursor:grabbing}
 .tear-pack.snapped canvas {animation:foil-kick .5s ease-out both}
 .tear-pack:focus-visible {outline:1px solid var(--pack-light);outline-offset:-19px}
-.seal-card {
-  position:absolute;top:50%;left:50%;width:clamp(76px,11vw,125px);aspect-ratio:4/7;
-  pointer-events:none;opacity:0;
-  background:url('assets/ui/pack-card-back.webp') center/100% 100% no-repeat;
-  filter:drop-shadow(0 8px 9px #0c0811ae);
+.seal-stage.seal-exit {
+  position:absolute;z-index:3;min-height:0;margin:0;pointer-events:none;
 }
-.seal-display:has(.snapped) .seal-card {animation:card-rise .64s ease-out both}
-.seal-stage:has(.snapped) .seal-orbit {animation:foil-ring .64s ease-out both}
+.seal-exit .seal-copy,.seal-exit .seal-footer {animation:seal-copy-away .2s ease-out both}
+@keyframes seal-copy-away {to {opacity:0;translate:0 -5px}}
 .seal-footer {position:relative;z-index:2}
-.seal-footer p {margin:0 0 13px;color:#d5d0cc}
+.seal-footer p {margin:0 0 13px;color:#d8d3e6}
 .seal-footer .row {justify-content:center}
 
 .reveal-stage {display:grid;align-content:start;justify-items:center;padding-top:14px;overflow:hidden}
 .reveal-stage .page-heading {margin:13px auto 18px;z-index:1}
-.reveal-stage .page-heading h1 {font-size:clamp(36px,5vw,58px)}
-.reveal-stage .page-heading p {color:#d9bddf}
-.reveal-aura {
-  pointer-events:none;position:absolute;inset:0;z-index:-1;opacity:0;
-  background:radial-gradient(ellipse at 50% 51%,var(--reward-light,var(--pack-light)),transparent 64%);
+.reveal-stage .page-heading h1 {color:#eae6f4;font-size:clamp(36px,5vw,58px)}
+.reveal-stage .page-heading p {color:#c6bfd9}
+.pack-arriving .page-heading {animation:reward-heading .48s .30s ease-out both}
+@keyframes reward-heading {from {opacity:0;translate:0 8px} to {opacity:1;translate:0 0}}
+.reveal-light {
+  pointer-events:none;position:absolute;inset:11% 0 7%;z-index:-1;opacity:0;
+  background:linear-gradient(90deg,transparent 29%,color-mix(in srgb,var(--reward-light,var(--pack-light)) 26%,transparent) 50%,transparent 71%);
+  mask-image:linear-gradient(180deg,transparent,#000 45%,transparent);
 }
-.reveal-stage.struck .reveal-aura {animation:card-aura .9s ease-out both}
-.reveal-stage[data-tier="2"].struck .reveal-aura,.reveal-stage[data-tier="3"].struck .reveal-aura {
-  animation-name:card-aura-rare;animation-duration:1.5s;
-}
-.reveal-stage[data-tier="3"] .reveal-aura::after {
-  content:'';position:absolute;inset:8% 14%;
-  background:repeating-conic-gradient(from 30deg at 50% 50%,transparent 0 25deg,#ffe8af66 26deg,transparent 29deg 45deg);
-  -webkit-mask-image:radial-gradient(ellipse,#000000 10%,transparent 68%);
-  mask-image:radial-gradient(ellipse,#000000 10%,transparent 68%);
-}
+.reveal-stage.struck .reveal-light {animation:reward-light .9s ease-out both}
+.reveal-stage[data-tier="3"].struck .reveal-light {animation-duration:1.25s}
+@keyframes reward-light {0% {opacity:.74} 100% {opacity:.15}}
 .pull-row {display:flex;flex-wrap:wrap;gap:12px;justify-content:center;width:100%;z-index:1}
 .pull {
   position:relative;width:clamp(132px,17vw,178px);aspect-ratio:4/7;
@@ -355,15 +347,13 @@
   font:400 clamp(12px,7cqw,18px)/1 var(--vault-title);text-transform:uppercase;
   text-shadow:0 2px #231409;
 }
-.dealing .pull-back b,.pull.turning .pull-back b {visibility:hidden}
+.pack-arriving .pull-back b,.pull.turning .pull-back b {visibility:hidden}
 .pull:not(.shown):hover .pull-back {filter:drop-shadow(0 9px 12px #0c0812b5) brightness(1.13)}
 .pull.shown .pull-front {transform:rotateY(0)}
 .pull.shown .pull-back {transform:rotateY(-180deg)}
 .pull.shown {cursor:default}
-.pull.turning {animation:card-kick .72s cubic-bezier(.16,.91,.33,1) both}
-.pull.turning .pull-front {animation:card-front .56s cubic-bezier(.55,.08,.28,1) both}
-.pull.turning .pull-back {animation:card-back .56s cubic-bezier(.55,.08,.28,1) both}
-.dealing .pull-row {animation:card-arrive .39s cubic-bezier(.14,.88,.28,1.16) both}
+.pull.turning .pull-front {animation:card-front .64s cubic-bezier(.37,0,.25,1) both}
+.pull.turning .pull-back {animation:card-back .64s cubic-bezier(.37,0,.25,1) both}
 .pull-front .reveal-art {
   position:absolute;top:18%;left:11%;width:78%;height:51%;object-fit:contain;
   image-rendering:pixelated;filter:drop-shadow(0 6px 2px #090509b8);
@@ -403,19 +393,8 @@
   33% {transform:translateY(3px) scale(.98) rotate(1deg)}
   100% {transform:none}
 }
-@keyframes foil-ring {from {transform:scale(.9,.74);opacity:1} to {transform:scale(1.28,1.1);opacity:.15}}
-@keyframes card-rise {
-  0% {transform:translate(-50%,-21%) rotate(-11deg) scale(.66);opacity:0}
-  24% {opacity:1}
-  77% {transform:translate(-50%,-120%) rotate(4deg) scale(1.02);opacity:1}
-  100% {transform:translate(-50%,-132%) scale(1.15);opacity:0}
-}
-@keyframes card-arrive {from {transform:translateY(42px) scale(.66) rotate(-9deg);opacity:0} to {transform:none;opacity:1}}
-@keyframes card-kick {0% {scale:1} 44% {scale:1.055} 100% {scale:1}}
 @keyframes card-front {from {transform:rotateY(180deg)} to {transform:rotateY(0)}}
 @keyframes card-back {from {transform:rotateY(0)} to {transform:rotateY(-180deg)}}
-@keyframes card-aura {from {opacity:.24;scale:.72} to {opacity:.045;scale:1.1}}
-@keyframes card-aura-rare {0% {opacity:.48;scale:.76} 25% {opacity:.32} 100% {opacity:.09;scale:1.1}}
 
 @media(max-width:590px) and (orientation:portrait) {
   .hub {width:100%;height:100dvh;min-height:100dvh!important;top:0;transform:none}
