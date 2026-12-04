@@ -5,6 +5,23 @@
   const starters=()=>A.PACKS.pathfinders.pool;
   A.starterRoster=p=>starters().filter(id=>p.starters[id]===true);
   A.starterPool=p=>starters().filter(id=>p.starters[id]!==true);
+  A.selectedStarter=p=>p.starters[p.starterHero]===true?p.starterHero:A.starterRoster(p)[0];
+  A.chooseStarter=(p,id)=>{
+    if(p.run||p.starters[id]!==true) return false;
+    p.starterHero=id;
+    if(p.draft?.hero&&p.draft.hero!==id) {
+      Object.assign(p.draft,{hero:null,gear:null,opened:false});
+      delete p.draft.heroes;
+    }
+    return true;
+  };
+  A.startEquippedStarter=p=>{
+    if(!p.draft||p.draft.hero||p.run||p.reveal) return false;
+    const hero=A.selectedStarter(p),loadout=A.equipped(p,hero);
+    if(!loadout||!p.gear[loadout]||!A.start(p,p.draft.difficulty,p.draft.seed,{hero,item:null,loadout})) return false;
+    p.draft=null;
+    return true;
+  };
   const commonGear=Object.values(A.GEAR).filter(item=>item.rarity===0);
   const bowRoles=['Mage','Ranger','Support'];
   A.canFitGear=(hero,item)=>!!(A.HEROES[hero]&&A.GEAR[item])&&(A.GEAR[item].icon!=='bow'||bowRoles.includes(A.HEROES[hero].role));
@@ -33,7 +50,7 @@
     const draft=p.draft;
     if(!draft||p.run||p.reveal) return false;
     if(!draft.hero) {
-      if(!A.starterRoster(p).includes(id)) return false;
+      if(!A.chooseStarter(p,id)) return false;
       const rng=A.rng(draft.seed^0x8b5c512b);
       const gear=A.SLOTS.map(slot=>{
         const choices=commonGear.filter(item=>item.slot===slot&&A.canFitGear(id,item.id));
@@ -49,7 +66,9 @@
   };
 
   A.validStarter=(p,starter)=>{
-    if(!starter||A.HEROES[starter.hero]?.rarity!==0||A.GEAR[starter.item]?.rarity!==0||!A.canFitGear(starter.hero,starter.item)) return null;
+    if(!starter||A.HEROES[starter.hero]?.rarity!==0) return null;
+    const freeItem=starter.item;
+    if(freeItem!==null&&(A.GEAR[freeItem]?.rarity!==0||!A.canFitGear(starter.hero,freeItem))) return null;
     const home=[...new Set(Array.isArray(starter.home)?starter.home:[])].filter(id=>p.heroes[id]).slice(0,4);
     if(home.length!==4) return null;
     const loadout=starter.loadout===starter.item||p.gear[starter.loadout]?starter.loadout:null;
@@ -57,6 +76,6 @@
   };
   A.hasHero=(p,id)=>p.heroes[id]===true||!!id&&p.run?.starter?.hero===id;
   A.bench=(p)=>Object.keys(A.HEROES).filter(id=>A.hasHero(p,id)&&!p.party.includes(id));
-  A.canUseGear=(p,hero,id)=>p.gear[id]===true||(p.run?.starter?.hero===hero&&p.run?.starter?.item===id);
+  A.canUseGear=(p,hero,id)=>!!id&&(p.gear[id]===true||(p.run?.starter?.hero===hero&&p.run?.starter?.item===id));
   A.canAddHero=p=>!!p.run?.starter&&p.party.length<4;
 })(globalThis.ArenaParty);

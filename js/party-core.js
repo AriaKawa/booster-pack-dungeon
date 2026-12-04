@@ -38,7 +38,7 @@
   A.newProfile = (settings={}) => ({
     version:1, gold:100, xp:0, shards:0, wins:0, beaten:0, packed:0, cleared:0,
     heroes:Object.fromEntries(A.STARTERS.map(id=>[id,true])),
-    starters:Object.fromEntries(A.STARTERS.map(id=>[id,true])),
+    starters:Object.fromEntries(A.STARTERS.map(id=>[id,true])), starterHero:A.STARTERS[0],
     gear:{g0_0:true,g5_0:true,g9_0:true},
     equips:{wren:{Weapon:'g0_0'},flint:{Armor:'g5_0'},moss:{Charm:'g9_0'}},
     party:A.STARTERS.slice(0,MAX_PARTY), formation:{}, plans:{}, heroGrowth:{},
@@ -100,6 +100,8 @@
       for(const id of A.PACKS.pathfinders.pool) {
         if(p.heroes[id]&&(!raw.starters||raw.starters[id]===true)) p.starters[id]=true;
       }
+      if(p.starters[raw.starterHero]===true) p.starterHero=raw.starterHero;
+      else if(p.starters[raw.draft?.hero]===true) p.starterHero=raw.draft.hero;
       p.relics[A.STARTER_RELIC]=true;
       p.relic=Object.hasOwn(p.relics,raw.relic)?raw.relic:null;
       for(const id of Object.keys(A.HEROES)) {
@@ -481,13 +483,13 @@
     !(run.rooms[run.floor]||[]).some(other=>Math.abs(other.lane-run.lane)<=1));
   A.start = (p,difficulty,seed=Math.floor(Math.random()*2**32),kit=null) => {
     if(p.run||!A.unlocked(p,difficulty)||p.party.length!==MAX_PARTY) return false;
-    const starter=kit?A.validStarter(p,{...kit,loadout:kit.item,home:p.party}):null;
+    const starter=kit?A.validStarter(p,{...kit,loadout:kit.loadout??kit.item,home:p.party}):null;
     if(kit&&!starter) return false;
     const ids=starter?[starter.hero]:p.party,camp=[...p.camp];
     const spots=starter?[[2.5,5]]:A.formation(ids,p.formation);
     const party=ids.map((id,i)=>{
       const member=build(p,id);
-      if(starter) member.gear=[starter.loadout];
+      if(starter) member.gear=[starter.loadout].filter(Boolean);
       return {...member,spot:spots[i],hp:maxHP(member,p.relic,camp)};
     });
     p.party=[...ids];

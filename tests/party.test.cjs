@@ -353,6 +353,61 @@ test('starter selection offers unlocked heroes and the free equipment pack resum
   assert(A.beginDraft(joined,0,57));
 });
 
+test('a configured starter and owned gear survive reload and start the expedition alone', () => {
+  const p=A.newProfile(),record=new Map(),storage={getItem:k=>record.get(k),setItem:(k,v)=>record.set(k,v)};
+  const home=[...p.party],id='wren',item='g0_9';
+  assert.equal(A.selectedStarter(p),'flint');
+  assert(!A.chooseStarter(p,A.starterPool(p)[0]));
+  assert(A.chooseStarter(p,id));
+  p.gear[item]=true;
+  assert(A.equip(p,id,item));
+  assert.deepEqual(p.party,home);
+  assert(A.save(p,storage));
+  const saved=A.load(storage);
+  assert.equal(A.selectedStarter(saved),id);
+  assert.equal(A.equipped(saved,id),item);
+  assert(A.beginDraft(saved,0,8));
+  assert(A.startEquippedStarter(saved));
+  assert.equal(saved.draft,null);
+  assert.deepEqual(saved.party,[id]);
+  assert.equal(saved.run.starter.item,null);
+  assert.deepEqual(saved.run.party[0].gear,[item]);
+  assert(!A.chooseStarter(saved,'reed'));
+  assert(A.save(saved,storage));
+  const active=A.load(storage);
+  assert.equal(A.equipped(active,id),item);
+  assert(A.unequip(active,id,item));
+  assert(A.save(active,storage));
+  const unarmed=A.load(storage);
+  assert(unarmed.run);
+  assert.deepEqual(unarmed.run.party[0].gear,[]);
+  A.endRun(unarmed);
+  assert.deepEqual(unarmed.party,home);
+  assert.equal(A.selectedStarter(unarmed),id);
+  assert.equal(A.equipped(unarmed,id),item);
+});
+
+test('an unequipped starter keeps the free pack and changing heroes resets a pending gear draft', () => {
+  const p=A.newProfile();
+  assert(A.chooseStarter(p,'reed'));
+  assert(A.beginDraft(p,0,8));
+  assert(!A.equipped(p,'reed'));
+  assert(!A.startEquippedStarter(p));
+  assert(A.pickDraft(p,A.selectedStarter(p)));
+  assert(A.openDraft(p,'starterGear'));
+  assert(A.chooseStarter(p,'cinder'));
+  assert.equal(p.draft.hero,null);
+  assert.equal(p.draft.opened,false);
+  assert(A.pickDraft(p,A.selectedStarter(p)));
+  assert(A.openDraft(p,'starterGear'));
+  const gear=p.draft.gear[0];
+  assert(A.pickDraft(p,gear));
+  assert.equal(p.run.starter.item,gear);
+  assert.deepEqual(p.run.party[0].gear,[gear]);
+  assert.deepEqual(p.party,['cinder']);
+});
+
+
 test('starter recruit packs give permanent, unique Common unlocks without consuming pity', () => {
   const p=A.newProfile(),record=new Map(), storage={getItem:k=>record.get(k),setItem:(k,v)=>record.set(k,v)};
   const allowed=A.starterPool(p),id=allowed[0],second=allowed[1],pack='pathfinders';
