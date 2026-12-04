@@ -411,16 +411,16 @@
     }).join('')+'</div>';
   }
   function party() {
-    const id=p.party.includes(state.partyPick)?state.partyPick:null;
-    const slots=p.party.map((heroId,i)=>{
-      const hero=A.HEROES[heroId],selected=heroId===id;
-      return `<button type="button" class="hero-slot${selected?' current':''}" data-act="pickManagementHero" data-id="${heroId}" data-i="${i}" aria-pressed="${selected}">
-        <span class="hero-slot-stage">${sprite(heroId,false,'hero-slot-sprite')}</span><b>${html(hero.name)}</b></button>`;
+    const slots=p.party.map((id,i)=>{
+      const hero=A.HEROES[id],selected=id===state.partyPick;
+      const actions=selected?`<div class="party-actions" role="group" aria-label="Actions for ${attr(hero.name)}">
+        ${button('hero','Details','party-action',`data-id="${id}"`)}
+        ${button('skillHero','Upgrade','party-action',`data-id="${id}"`)}</div>`:'';
+      return `<div class="party-member"><button type="button" class="hero-slot${selected?' current':''}" data-act="pickManagementHero" data-id="${id}" data-i="${i}" aria-pressed="${selected}">
+        <span class="hero-slot-stage">${sprite(id,false,'hero-slot-sprite')}</span><b>${html(hero.name)}</b></button>${actions}</div>`;
     }).join('');
     const add=A.canAddHero(p)?button('addSlot','<span aria-hidden="true">+</span>','manage-icon add-hero',tipAttrs('Add hero')):'';
-    const actions=id?button('hero','Details','party-action','data-id="'+id+'"')+
-      button('skillHero','Upgrade','party-action','data-id="'+id+'"'):'';
-    manageScreen('party','<div class="party-board"><div class="hero-slots">'+slots+'</div><div class="party-actions">'+actions+add+'</div></div>');
+    manageScreen('party','<div class="party-board"><div class="hero-slots">'+slots+'</div>'+add+'</div>');
   }
   const shop=()=>manageScreen('packs','<section class="pack-shop pack-market" aria-label="Pack shop">'+packShop()+'</section>');
   function refreshShop(control) {

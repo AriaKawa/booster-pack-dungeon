@@ -1227,14 +1227,18 @@ img.loadout-drag-ghost{
   grid-row:1;margin:0;background:#231d18ee;border-color:#c8aa754a;box-shadow:none
 }
 #game.party-management .party-board{
-  min-height:100%;display:grid;align-content:center;justify-items:center;gap:clamp(20px,4dvh,40px);padding:clamp(32px,12dvh,106px) 4px 0
+  min-height:100%;display:grid;align-content:center;justify-items:center;gap:12px;padding:clamp(32px,12dvh,106px) 4px 0
 }
 .party-management .hero-slots{
   display:flex;flex-wrap:wrap;align-items:start;justify-content:center;gap:clamp(20px,4vw,62px)
 }
+.party-management .party-member{
+  --party-action-height:40px;
+  position:relative;width:clamp(124px,12vw,178px);padding-bottom:calc(var(--party-action-height) + 16px)
+}
 #game.party-management .hero-slot{
   position:relative;display:grid;justify-items:center;align-content:end;gap:8px;
-  width:clamp(124px,12vw,178px);padding:5px 2px 10px;border:0;
+  width:100%;padding:5px 2px 10px;border:0;
   cursor:pointer;background:none;box-shadow:none;transform:none
 }
 .party-management .hero-slot-stage{
@@ -1263,16 +1267,16 @@ img.loadout-drag-ghost{
   background:#efc680;border-radius:1px;box-shadow:0 1px 6px #28170c
 }
 #game.party-management .add-hero{
-  position:absolute;right:0;top:0;width:40px;height:40px;border-radius:50%;
+  width:40px;height:40px;border-radius:50%;
   border:1px solid #d0b180a3;background:#211b16a6;color:#ffe1a8;font:28px/1 'Vault Small',sans-serif
 }
 #game.party-management .add-hero:hover{background:#4a3728}
 .party-management .party-actions{
-  min-height:40px;width:min(380px,100%);position:relative;padding:0 48px;
-  display:flex;justify-content:center;gap:12px
+  position:absolute;inset:auto 0 0;height:var(--party-action-height);
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px
 }
 #game.party-management .party-action{
-  min-width:108px;min-height:40px;color:#ffedcc;background:#251d17e6;
+  min-width:0;min-height:100%;padding:3px 2px;color:#ffedcc;background:#251d17e6;
   box-shadow:inset 0 0 0 1px #cdb08485,0 2px 7px #1c120b70;
   font:400 19px/1 'Vault Small',sans-serif;letter-spacing:.035em
 }
@@ -1299,7 +1303,8 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
   #game.party-management .manage-frame{grid-template-rows:minmax(310px,1fr)}
   #game.party-management .manage-frame.upgrade{grid-template-rows:auto minmax(310px,1fr)}
   .party-management .hero-slots{gap:12px 26px}
-  #game.party-management .hero-slot{width:clamp(111px,20vw,140px)}
+  .party-management .party-member{width:clamp(111px,20vw,140px)}
+  #game.party-management .party-action{font-size:16px;letter-spacing:0}
 }
 @media(max-width:620px){
   #game.party-management .manage-header{grid-template-columns:1fr 1fr;row-gap:2px}
@@ -1308,14 +1313,16 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
 }
 @media(max-width:530px){
   #game.party-management{--party-portrait-height:clamp(106px,17dvh,140px)}
+  #game.party-management:has(.manage-frame.party){
+    background-position:center,center bottom;background-size:auto,auto 132%
+  }
   #game.party-management .manage-options{width:34px;height:34px}
   #game.party-management .manage-tabs{gap:clamp(7px,2vw,13px)}
   #game.party-management .manage-tab{font-size:clamp(14px,4.5vw,21px);letter-spacing:.025em;padding-inline:0}
-  #game.party-management .party-board{gap:24px;padding-top:2px}
+  #game.party-management .party-board{padding-top:2px}
   .party-management .hero-slots{max-width:330px}
-  #game.party-management .hero-slot{width:clamp(111px,34vw,138px)}
+  .party-management .party-member{width:clamp(111px,34vw,138px)}
   .party-management .hero-slot b{font-size:clamp(15px,4vw,18px)}
-  #game.party-management .party-action{min-width:88px}
   #game.party-management .manage-footer{grid-template-columns:1fr;padding-bottom:16px}
   #game.party-management .manage-footer :is(.manage-party,.manage-advance){grid-column:1}
   #game.party-management .manage-party{justify-self:center}
