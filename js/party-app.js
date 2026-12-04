@@ -321,21 +321,19 @@
         (learned&&focus?' aria-pressed="'+active+'"':'')+
         (why&&!canSwitch?' aria-disabled="true"':'');
       const art=node.pack?'<img src="'+A.packURL(node.pack)+'" alt="">':icon(node.icon);
-      return button(canSwitch?'focusCamp':'learnCamp',art+'<span aria-hidden="true">'+Number(learned)+'/1</span>',
-        'camp-node '+tone,attrs);
+      return button(canSwitch?'focusCamp':'learnCamp',art,'camp-node '+tone,attrs);
     };
     const tracks=A.CAMP_TRACKS.map(({name,hue,nodes})=>
       '<section class="camp-track camp-'+hue+'"><h2>'+name+'</h2><div class="camp-ranks">'+nodes.map(nodeCard).join('')+'</div></section>'
     ).join('');
+    const ranks=Math.max(...A.CAMP_TRACKS.map(track=>track.nodes.length));
     const pointHelp='Unlock each column from top to bottom. Earn a point every two rooms cleared and a bonus point for each boss win.';
     set(`${top('Camp Tree')}<section class="camp-tree" aria-label="Camp progression">
-      <div class="camp-board-scroll" tabindex="0" role="region" aria-label="Camp upgrade tree">
-        <div class="camp-board">${tracks}</div>
-      </div>
+      <div class="camp-board" style="--ranks:${ranks}">${tracks}</div>
       <footer class="camp-tree-footer">
         <span class="camp-points" tabindex="0" ${tipAttrs(plural(points,'Camp Point'),pointHelp)}>${icon('crown')}${plural(points,'Camp Point')}</span>
         ${p.run?'<p>Spend points between expeditions.</p>':''}
-        ${button('go','Pack Shop','small','data-to="packs"')}
+        ${button('go',icon('pack')+'<span>Pack Shop</span>','small camp-shop-link','data-to="packs"')}
       </footer>
     </section>`,'management-page camp-tree-page');
   }
@@ -344,9 +342,7 @@
     const changed=focus?A.setCampFocus(p,p.campFocus===node.focus?null:node.focus):A.learnCamp(p,id);
     if(!changed) return;
     const restore=el.matches(':focus-visible');
-    const scroll=root.querySelector('.camp-board-scroll').scrollLeft;
     cue('treeLearn');save();campTree();
-    root.querySelector('.camp-board-scroll').scrollLeft=scroll;
     if(restore) root.querySelector('.camp-node[data-id="'+id+'"]')?.focus({preventScroll:true});
   }
   function difficulty() {
