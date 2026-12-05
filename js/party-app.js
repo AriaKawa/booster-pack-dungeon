@@ -1130,11 +1130,23 @@
         <ul class="route-key" aria-label="Map legend">${legend}</ul>
       </div></section></div>
       <footer class="route-status">
-        <div class="route-party" aria-label="Party health">${vitals(r.party)}</div>
-        ${boons.length?`<p class="route-boons">${boons.map(html).join(' · ')}</p>`:''}
-        ${button('abandon','End expedition','danger small route-abandon')}
+        <details class="route-status-menu">
+          <summary class="button small route-status-toggle">Expedition <span aria-hidden="true">▴</span></summary>
+          <div class="route-status-panel">
+            <div class="route-party" role="group" aria-label="Party health">${vitals(r.party)}</div>
+            ${boons.length?`<p class="route-boons">${boons.map(html).join(' · ')}</p>`:''}
+            ${button('abandon','End expedition','danger small route-abandon')}
+          </div>
+        </details>
       </footer>
     </div>`,'dungeon-page route-page');
+    const status=root.querySelector('.route-status-menu');
+    status.addEventListener('toggle',()=>cue(status.open?'click':'back'));
+    status.addEventListener('keydown',event=>{
+      if(event.key!=='Escape'||!status.open) return;
+      status.open=false;
+      status.querySelector('summary').focus();
+    });
     const viewport=root.querySelector('.route-viewport');
     const next=viewport.querySelector('.route-node.reachable');
     if(next&&viewport.scrollWidth>viewport.clientWidth) {
