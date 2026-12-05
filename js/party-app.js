@@ -381,7 +381,7 @@
     showCampOverlay(trigger,'camp-starter-title');
   }
   function campTreeMarkup() {
-    const points=A.campPoints(p);
+    const points=plural(A.campPoints(p),'Point');
     const nodeCard=id=>{
       const node=A.CAMP_NODES[id],why=A.campBlock(p,id),learned=why==='learned',focus=node.focus;
       const active=learned && !!focus && p.campFocus===focus;
@@ -407,9 +407,7 @@
     const pointHelp='Unlock each column from top to bottom. Earn a point every two rooms cleared and a bonus point for each boss win.';
     return `<div class="camp-board" style="--ranks:${ranks}">${tracks}</div>
       <footer class="camp-tree-footer">
-        <span class="camp-points" tabindex="0" ${tipAttrs(plural(points,'Camp Point'),pointHelp)}>${icon('crown')}${plural(points,'Camp Point')}</span>
-        ${p.run?'<p>Spend points between expeditions.</p>':''}
-        ${button('go',icon('pack')+'<span>Pack Shop</span>','small camp-shop-link','data-to="packs"')}
+        <span class="camp-points" tabindex="0" ${tipAttrs(points,pointHelp)}>${points}</span>
       </footer>`;
   }
   function openCampUpgrades(trigger) {

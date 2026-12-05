@@ -1170,14 +1170,6 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 }
 .camp-upgrades-header{position:relative;min-height:36px}
 .camp-upgrades-header .camp-starter-close{position:absolute;right:0;top:0}
-#camp-starter-dialog.camp-upgrades .camp-tree-footer .button{
-  display:inline-flex;align-items:center;gap:8px;padding:5px 0;min-width:0;min-height:38px;
-  color:var(--camp-paper);background:none;border:0;border-radius:0;box-shadow:none;
-  font:400 clamp(17px,2vw,23px)/1 'Vault Small',sans-serif;text-shadow:0 2px 5px #0b0813
-}
-#camp-starter-dialog.camp-upgrades .camp-tree-footer .button:is(:hover,:focus-visible){
-  outline:none;color:#fff2d4;text-decoration:underline;text-underline-offset:4px
-}
 .camp-tree{flex:1;display:flex;flex-direction:column;min-width:0}
 .camp-board{
   flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
@@ -1238,13 +1230,10 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 }
 .camp-node.available::after{width:6px;height:6px;background:#bdffd3;box-shadow:0 0 9px #9fffbe}
 .camp-node.active::after{width:7px;height:7px;background:#ffe29a;box-shadow:0 0 9px #ffe29a}
-.camp-tree-footer{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.camp-tree-footer p{margin:0;font-size:12px;color:#e9e1e7;text-shadow:0 2px 5px #0b0813}
 .camp-points{
-  display:inline-flex;align-items:center;gap:8px;
+  display:inline-block;
   font:400 clamp(16px,2vw,23px)/1 'Vault Small',sans-serif;color:var(--camp-paper);text-shadow:0 2px 5px #0b0813
 }
-.camp-points img,.camp-shop-link img{width:clamp(17px,2vw,24px);height:clamp(17px,2vw,24px);margin:0}
 .camp-points:focus-visible{outline:none;text-decoration:underline;text-underline-offset:4px}
 #camp-starter-dialog.camp-upgrades #party-tooltip{
   padding:9px 14px;background:linear-gradient(#2b253c,#191626);
@@ -1259,7 +1248,6 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
   #camp-starter-dialog.camp-upgrades{--camp-icon:clamp(36px,10vw,58px);width:calc(100vw - 20px)}
   .camp-track h2{font-size:clamp(11px,3.15vw,19px);margin-bottom:12px}
   .camp-board{padding-block:16px 14px}
-  .camp-tree-footer{flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){.camp-node img{transition:none}}
 
