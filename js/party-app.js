@@ -3,6 +3,7 @@
   const p=A.load(), root=document.getElementById('game'), dialog=document.getElementById('dialog');
   const campDialog=document.getElementById('camp-starter-dialog');
   let campDialogTrigger=null;
+  const campDialogModes=['camp-upgrades','camp-packs','camp-armory'];
   const state={screen:'hub',role:'All',owned:true,slot:0,partyPick:null,addSlot:false,gearHero:p.run?p.party[0]:A.selectedStarter(p),skillHero:p.party[0],gearSlot:'All',gearOwned:true,
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
@@ -125,11 +126,13 @@
     }).join('')+'</div>';
   }
   const partyBackdrops=['chapel','forge','cistern','archive'];
-  function manageScreen(section,body) {
+  function managementBackdrop() {
     const run=p.run;
     // The final reward retains the boss floor's backdrop after the floor counter advances.
     const floor=run?Math.min(run.floor,run.rooms.length-1):null;
-    const backdrop=floor===null?'':' backdrop-'+partyBackdrops[floor%partyBackdrops.length];
+    return floor===null?'':' backdrop-'+partyBackdrops[floor%partyBackdrops.length];
+  }
+  function manageScreen(section,body) {
     const nav=[['party','Party'],['roster','Collection'],['relics','Relics'],['packs','Packs']];
     const view=currentTab(section);
     const activeTab=section==='talents'?'party':view;
@@ -154,7 +157,7 @@
       '<section class="manage-frame '+view+'" id="manage-view" role="tabpanel" aria-labelledby="manage-tab-'+tabId+'">'+
       (partyControls?'<div class="manage-status">'+pointsBadge()+'</div>':'')+
       '<div class="manage-content '+section+'-content">'+body+'</div></section></div><footer class="manage-footer">'+
-      (partyControls?partyStrip():'')+button('partyAdvance',go,'primary manage-advance')+'</footer>','management-page party-management'+backdrop);
+      (partyControls?partyStrip():'')+button('partyAdvance',go,'primary manage-advance')+'</footer>','management-page party-management'+managementBackdrop());
   }
   function collectionTools(section) {
     const pages=[['roster','cards','Heroes'],['gear','blade','Gear'],['bestiary','skirmish','Bestiary']];
@@ -332,8 +335,7 @@
   }
   function hub() {
     const resumable=!!(p.run||p.draft),starter=A.selectedStarter(p);
-    const item=(act,name,medal,count)=>`<button class="hub-shortcut" data-act="go" data-to="${act}">${med(medal)}<span>${name}</span>${count?`<b class="bubble">${count}</b>`:''}</button>`;
-    const points=A.campPoints(p);
+    const item=(act,name,medal,count)=>`<button type="button" class="hub-shortcut" data-act="${act}" aria-label="${name}" aria-haspopup="dialog" aria-controls="${campDialog.id}" aria-expanded="false">${med(medal)}<span>${name}</span>${count===undefined?'':`<b class="bubble"${count?'':' hidden'}>${count}</b>`}</button>`;
     set(`<div class="clearing"><div class="clearing-art">
       <button type="button" class="camp-hero-picker" data-act="campStarter" aria-haspopup="dialog" aria-controls="camp-starter-dialog" aria-expanded="false" aria-label="Choose starting character · ${attr(A.HEROES[starter].name)}">
         <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=seat4"
@@ -348,8 +350,8 @@
         </div>
         <div class="row">${button('options','Options','small')}${button('help','How to Play','small')}</div>
       </div>
-      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('merchant','Packs','pack',permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0))}${item('gear','Armory','shield')}
-        <button type="button" class="hub-shortcut" data-act="campUpgrades" aria-label="Upgrades" aria-haspopup="dialog" aria-controls="camp-starter-dialog" aria-expanded="false">${med('crown')}<span>Upgrades</span><b class="bubble"${points?'':' hidden'}>${points}</b></button>
+      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('campPacks','Packs','pack',permanentPackCount())}${item('campArmory','Armory','shield')}
+        ${item('campUpgrades','Upgrades','crown',A.campPoints(p))}
       </nav>`,'hub');
     const picker=root.querySelector('.camp-hero-picker');
     cancelCampIdle=A.mountCampIdle(picker.querySelector('img'),picker);
@@ -360,9 +362,13 @@
     campDialog.showModal();
     trigger.setAttribute('aria-expanded','true');
   }
-  function openCampStarter(trigger) {
+  function campOverlayMode(mode) {
     hideTip();
-    campDialog.classList.remove('camp-upgrades');
+    campDialog.classList.remove(...campDialogModes);
+    if(mode) campDialog.classList.add(mode);
+  }
+  function openCampStarter(trigger) {
+    campOverlayMode();
     const selected=A.selectedStarter(p), available=A.starterRoster(p);
     const ids=[...available,...Object.keys(A.HEROES).filter(id=>!A.canStartWith(p,id))];
     const portraits=ids.map((id,index)=>{
@@ -411,8 +417,7 @@
       </footer>`;
   }
   function openCampUpgrades(trigger) {
-    hideTip();
-    campDialog.classList.add('camp-upgrades');
+    campOverlayMode('camp-upgrades');
     campDialog.innerHTML=`<div class="camp-upgrades-surface">
       <header class="camp-upgrades-header"><h2 id="camp-upgrades-title">Upgrades</h2>
         <button type="button" class="camp-starter-close" data-act="closeCampOverlay" aria-label="Close upgrades" autofocus>×</button>
@@ -579,25 +584,46 @@
     manageScreen('party','<div class="party-board"><div class="hero-slots">'+slots+'</div>'+add+'</div>');
   }
   const shop=()=>manageScreen('packs','<section class="pack-shop pack-market" aria-label="Pack shop">'+packShop()+'</section>');
+  const permanentPackCount=()=>permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0);
   const merchantGold=()=>currency('Gold',p.gold,'gold');
   function merchantStock() {
     const pending=p.reveal&&!A.PACKS[p.reveal.pack]?.starter?
       '<p class="merchant-pending">Finish your open pack in Party before opening another.</p>':'';
     return '<div class="merchant-offers">'+permanentPacks.map(pack=>packOffer(pack,true)).join('')+'</div>'+pending;
   }
+  function campShopHeader(id,title,tools='') {
+    return `<header class="camp-shop-header"><h2 id="${id}">${title}</h2>${tools}
+      <button type="button" class="camp-starter-close" data-act="closeCampOverlay" aria-label="Close ${title.toLowerCase()}" autofocus>×</button></header>`;
+  }
+  function openCampPacks(trigger) {
+    campOverlayMode('camp-packs');
+    campDialog.innerHTML=`<div class="camp-shop-surface">
+      ${campShopHeader('camp-packs-title','Packs',`<div class="merchant-gold">${merchantGold()}</div>`)}
+      <section class="merchant-stock" aria-label="Permanent unlock packs">${merchantStock()}</section></div>`;
+    showCampOverlay(trigger,'camp-packs-title');
+  }
   function merchant() {
-    const choosing=p.draft&&!p.draft.hero;
-    const back=button('go',choosing?'‹ Starter selection':'‹ Camp','merchant-back',`data-to="${choosing?'starterDraft':'hub'}"`);
-    set(`<header class="merchant-header">${back}<div class="merchant-gold">${merchantGold()}</div></header>
-      <div class="merchant-title"><h1>Packs</h1></div>
-      <section class="merchant-stock" aria-label="Permanent unlock packs">${merchantStock()}</section>`,'merchant-page');
+    show('hub');
+    openCampPacks(root.querySelector('[data-act="campPacks"]'));
+  }
+  const inCampPacks=()=>campDialog.open&&campDialog.classList.contains('camp-packs');
+  function refreshCampWallet() {
+    root.querySelector('.hub-stats .gold b').textContent=p.gold;
+    const count=root.querySelector('[data-act="campPacks"] .bubble');
+    const stock=permanentPackCount();
+    count.textContent=stock;
+    count.hidden=!stock;
   }
   function refreshShop(control) {
-    const inTent=state.screen==='merchant',rail=root.querySelector(inTent?'.merchant-stock':'.pack-shop');
+    const inTent=inCampPacks();
+    const rail=inTent?campDialog.querySelector('.merchant-stock'):root.querySelector('.pack-shop');
     const restore=control.matches(':focus-visible');
     hideTip();
     rail.innerHTML=inTent?merchantStock():packShop();
-    if(inTent) root.querySelector('.merchant-gold').innerHTML=merchantGold();
+    if(inTent) {
+      campDialog.querySelector('.merchant-gold').innerHTML=merchantGold();
+      refreshCampWallet();
+    }
     if(restore) rail.querySelector('[data-act="buy"][data-id="'+control.dataset.id+'"]')?.focus({preventScroll:true});
   }
   function odds() {
@@ -714,9 +740,10 @@
   }
   function openPack(id,quick=false) {
     if(!A.canManage(p)) return;
-    if(state.screen==='merchant'&&!A.PACKS[p.reveal?.pack||id]?.starter) return;
-    if(packShopRoute(state.screen)) {
-      state.packReturn=state.screen;
+    const fromTent=inCampPacks();
+    if(fromTent&&!A.PACKS[p.reveal?.pack||id]?.starter) return;
+    if(fromTent||packShopRoute(state.screen)) {
+      state.packReturn=fromTent?'merchant':state.screen;
       if(p.reveal) {
         p.reveal.returnTo=state.packReturn;
         save();
@@ -953,6 +980,46 @@
 
   const statName={hp:'HP',power:'attack',range:'range',period:'attack speed',move:'move speed',guard:'Guard',heal:'healing',skill:'skill power'};
   const gearText=(item)=>Object.entries(item.stats).map(([k,value])=>(value>0?'+':'')+value+' '+statName[k]).join(' · ');
+  const gearFilters=[['All','cards'],['Weapon','blade'],['Armor','mail'],['Charm','ring']];
+  const armoryHero=()=>p.run?(p.party.includes(p.run.starter?.hero)?p.run.starter.hero:p.party[0]):A.selectedStarter(p);
+  function armoryItems(filter) {
+    const hero=armoryHero(),equipped=A.equipped(p,hero);
+    const items=Object.values(A.GEAR).filter(item=>A.canUseGear(p,hero,item.id)&&(filter==='All'||item.slot===filter));
+    return items.map(item=>{
+      const selected=item.id===equipped;
+      const fits=A.canFitGear(hero,item.id);
+      const detail=[gearText(item),item.trigger&&A.TRIGGERS[item.trigger],selected?'Equipped':!fits?'Fits Rangers, Mages and Supports':null].filter(Boolean).join(' · ');
+      return button('equipCampItem',itemArt(item.id,'gear','camp-armory-icon'),'camp-armory-item',
+        `data-id="${item.id}" aria-pressed="${selected}" ${fits&&A.canManage(p)?'':'aria-disabled="true"'} ${tipAttrs(item.name,detail)}`);
+    }).join('')||'<p class="camp-armory-empty">No equipment in this category yet.</p>';
+  }
+  function openCampArmory(trigger) {
+    campOverlayMode('camp-armory');
+    const filters=gearFilters.map(([key,glyph])=>button('filterCampArmory',icon(glyph)+(key==='Weapon'?'Weapons':key),
+      'camp-armory-filter',`data-id="${key}" aria-pressed="${key==='All'}"`)).join('');
+    campDialog.innerHTML=`<div class="camp-shop-surface${managementBackdrop()}">
+      ${campShopHeader('camp-armory-title','Armory')}
+      <div class="camp-armory-filters" role="group" aria-label="Equipment categories">${filters}</div>
+      <div class="camp-armory-grid" role="group" aria-label="Equipment">${armoryItems('All')}</div></div>`;
+    showCampOverlay(trigger,'camp-armory-title');
+  }
+  function filterCampArmory(control) {
+    hideTip();
+    control.parentElement.querySelector('[aria-pressed="true"]').setAttribute('aria-pressed','false');
+    control.setAttribute('aria-pressed','true');
+    campDialog.querySelector('.camp-armory-grid').innerHTML=armoryItems(control.dataset.id);
+  }
+  function equipCampItem(control) {
+    if(control.getAttribute('aria-pressed')==='true') return;
+    if(!A.equip(p,armoryHero(),control.dataset.id)){cue('deny');return;}
+    cue('block');save();
+    control.parentElement.querySelectorAll('.camp-armory-item').forEach(item=>{
+      item.setAttribute('aria-pressed',String(item===control));
+      item.dataset.explain=item.dataset.explain.replace(/ · Equipped$/,'');
+    });
+    control.dataset.explain+=' · Equipped';
+    if(tipTarget===control){hideTip();showTip(control);}
+  }
   function gear(keep=false) {
     const scroll=keep?root.querySelector('.inventory')?.scrollTop||0:0;
     if(!A.hasHero(p,state.gearHero)) state.gearHero=p.run?p.party[0]:A.selectedStarter(p);
@@ -964,7 +1031,7 @@
         tipAttrs(has?item.name:'Undiscovered '+item.slot.toLowerCase(),has?item.slot+' · '+gearText(item)+(owner?' · On '+A.HEROES[owner].name:''):A.RARITIES[item.rarity].name+' · Find in Armory packs or forge with shards',acquired('gear',item.id))+
         ' '+rarity(item.rarity)+' data-id="'+item.id+'"');
     }).join('');
-    const filters=[['All','cards'],['Weapon','blade'],['Armor','mail'],['Charm','ring']].map(([key,glyph])=>
+    const filters=gearFilters.map(([key,glyph])=>
       symbol('gearFilter',glyph,key,'',state.gearSlot===key?'current':'','data-id="'+key+'"')).join('');
     manageScreen('gear',`<div class="collection-board"><div class="manage-filters">${collectionTools('gear')}<span class="filter-divider"></span>${filters}<span class="collection-count">Equipping ${html(A.HEROES[state.gearHero].name)} · ${owned} / ${Object.keys(A.GEAR).length} found</span></div>
       <div class="inventory"><div class="collection-grid gear-grid">${tiles||'<p>No equipment matches this filter.</p>'}</div></div></div>`);
@@ -1818,7 +1885,7 @@
     if(name==='roster'||name==='gear') screens[name](true);
     else if(currentTab(name)) screens[name]();
   }
-  const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
+  const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another','equipCampItem']);
   const commands={
     partyDetailed:el=>{
       p.settings.partyDetailed=!p.settings.partyDetailed;
@@ -1847,6 +1914,10 @@
     focusCamp:el=>updateCampNode(el,true),
     campStarter:openCampStarter,
     campUpgrades:openCampUpgrades,
+    campPacks:openCampPacks,
+    campArmory:openCampArmory,
+    filterCampArmory,
+    equipCampItem,
     closeCampOverlay:()=>campDialog.close(),
     pickCampStarter:el=>{
       const id=el.dataset.id, keyboard=el.matches(':focus-visible');
@@ -2080,10 +2151,12 @@
   campDialog.addEventListener('cancel',()=>cue('back'));
   campDialog.addEventListener('close',()=>{
     if(campDialog.open) return;
+    const returnToRoute=campDialog.classList.contains('camp-armory')&&state.screen==='hub'&&p.run?.mode==='map';
     hideTip();
     if(tip.parentElement===campDialog) document.body.append(tip);
     campDialogTrigger?.setAttribute('aria-expanded','false');
     campDialogTrigger=null;
+    if(returnToRoute) show('map');
   });
   dialog.addEventListener('dragstart',event=>event.preventDefault());
   let treeTick=0;

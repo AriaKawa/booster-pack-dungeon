@@ -1496,10 +1496,10 @@ img.loadout-drag-ghost{
     var(--party-backdrop) center/cover no-repeat #262522;
   padding:0 clamp(12px,2vw,32px)
 }
-#game.party-management.backdrop-chapel{--party-backdrop:url('assets/ui/management-chapel.webp')}
-#game.party-management.backdrop-forge{--party-backdrop:url('assets/ui/management-forge.webp')}
-#game.party-management.backdrop-cistern{--party-backdrop:url('assets/ui/management-cistern.webp')}
-#game.party-management.backdrop-archive{--party-backdrop:url('assets/ui/management-archive.webp')}
+:is(#game.party-management,.camp-armory .camp-shop-surface).backdrop-chapel{--party-backdrop:url('assets/ui/management-chapel.webp')}
+:is(#game.party-management,.camp-armory .camp-shop-surface).backdrop-forge{--party-backdrop:url('assets/ui/management-forge.webp')}
+:is(#game.party-management,.camp-armory .camp-shop-surface).backdrop-cistern{--party-backdrop:url('assets/ui/management-cistern.webp')}
+:is(#game.party-management,.camp-armory .camp-shop-surface).backdrop-archive{--party-backdrop:url('assets/ui/management-archive.webp')}
 #game.party-management:has(.manage-frame.upgrade){--accent:#e1b878}
 #game.party-management:has(.manage-frame.collection){--accent:#d5b989}
 #game.party-management:has(.manage-frame.relics){--accent:#d5abc4}
@@ -1697,70 +1697,113 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
 }
 #game .starter-booster .pack-stock{bottom:auto;top:5px}
 /* The camp merchant sells permanent unlock packs. */
-#game.merchant-page{
+/* Camp shop popups */
+#camp-starter-dialog:is(.camp-packs,.camp-armory){
+  width:min(88vw,820px);padding:clamp(8px,1.1vw,16px);color:#f1e7cf
+}
+.camp-shop-surface{
+  padding:clamp(12px,2.1vw,26px);border-radius:9px;
+  text-shadow:0 2px 3px #151515,0 0 9px #171319
+}
+.camp-shop-header{position:relative;min-height:36px;text-align:center}
+.camp-shop-header h2{
+  margin:0 42px;color:inherit;
+  font:400 clamp(28px,4.5vw,52px)/1 'Vault Small',sans-serif;letter-spacing:.04em
+}
+.camp-shop-header .camp-starter-close{position:absolute;top:0;right:0;color:#e0d8c7}
+.camp-shop-header .camp-starter-close:is(:hover,:focus-visible){color:#fff6de}
+.camp-packs{
   --merchant-text:#f2eadd;--merchant-accent:#f2d99f;
-  display:grid;grid-template-rows:auto auto 1fr;min-height:100dvh;
-  padding:clamp(12px,2.2dvh,23px) clamp(12px,2.5vw,37px) clamp(22px,5dvh,50px);
+}
+.camp-packs .camp-shop-surface{
   background:
-    linear-gradient(180deg,#17131982,transparent 24%,transparent 71%,#1110136b),
+    linear-gradient(180deg,#17131980,transparent 29%,transparent 62%,#11101382),
     url('assets/ui/packs-tent.webp') center/cover no-repeat #19171a;
   color:var(--merchant-text)
 }
-#game.merchant-page .merchant-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
-#game.merchant-page .merchant-gold{
+.camp-packs .merchant-gold{
+  position:absolute;left:0;top:10px;
   font:400 clamp(19px,2vw,26px)/1 'Vault Small',sans-serif;
   text-shadow:0 2px 3px #141015
 }
-#game.merchant-page .merchant-gold .gold{color:var(--merchant-accent)}
-#game.merchant-page .merchant-gold .icon{width:15px;height:15px}
-#game.merchant-page .merchant-title{text-align:center;margin:clamp(17px,3.8dvh,40px) 0 0}
-#game.merchant-page h1{
-  font:400 clamp(46px,5.4vw,76px)/.95 'Vault Small',sans-serif;
-  color:var(--merchant-text);text-shadow:0 4px #171018;letter-spacing:.025em
+.camp-packs .merchant-gold .gold{color:var(--merchant-accent)}
+.camp-packs .merchant-gold .icon{width:15px;height:15px}
+.camp-packs .merchant-stock{
+  display:grid;align-content:center;justify-items:center;gap:12px;
+  padding:clamp(18px,5dvh,46px) 4px clamp(12px,3dvh,26px);margin:0 auto
 }
-#game.merchant-page .merchant-stock{
-  display:grid;align-content:center;justify-items:center;gap:12px;padding:16px 4px;
-  width:min(760px,100%);margin:0 auto
-}
-#game.merchant-page .merchant-offers{display:flex;flex-wrap:wrap;justify-content:center;gap:24px 40px;width:100%}
-#game.merchant-page .merchant-offer{
+.camp-packs .merchant-offers{display:flex;flex-wrap:wrap;justify-content:center;gap:24px 40px;width:100%}
+.camp-packs .merchant-offer{
   display:grid;justify-items:center;text-align:center;min-width:min(220px,100%);gap:7px;
   text-shadow:0 2px 3px #141015,0 0 9px #171319
 }
-#game.merchant-page .merchant-offer h2{
-  font:400 clamp(27px,3.15vw,43px)/1 'Vault Small',sans-serif;color:#f7efe2
+.camp-packs .merchant-offer h2{
+  font:400 clamp(23px,3.1vw,36px)/1 'Vault Small',sans-serif;color:#f7efe2
 }
-#game.merchant-page .merchant-offer p{color:#e4d9d1;margin:0;font:15px/1.4 'Segoe UI',sans-serif}
-#game.merchant-page .merchant-price{display:flex;min-height:38px;align-items:center;gap:10px;margin-top:4px}
-#game.merchant-page .merchant-price>span{color:#e4d9d1;font-size:13px}
-#game.merchant-page :is(.merchant-back,.merchant-buy,.merchant-seal){
+.camp-packs .merchant-offer p{color:#e4d9d1;margin:0;font:15px/1.4 'Segoe UI',sans-serif}
+.camp-packs .merchant-price{display:flex;min-height:38px;align-items:center;gap:10px;margin-top:4px}
+.camp-packs .merchant-price>span{color:#e4d9d1;font-size:13px}
+.camp-packs :is(.merchant-buy,.merchant-seal){
   border:0;background:none;box-shadow:none;clip-path:none;padding:5px 9px;
   color:var(--merchant-text);text-shadow:0 2px #171219,0 0 8px #19121a;
   font:400 clamp(19px,2vw,25px)/1.05 'Vault Small',sans-serif
 }
-#game.merchant-page :is(.merchant-back,.merchant-buy):not([aria-disabled=true]):is(:hover,:focus-visible){
+.camp-packs .merchant-buy:not([aria-disabled=true]):is(:hover,:focus-visible){
   color:var(--merchant-accent);text-decoration:underline;text-underline-offset:.18em
 }
-#game.merchant-page .merchant-buy{color:var(--merchant-accent)}
-#game.merchant-page .merchant-buy[aria-disabled=true]{color:#d2c8bb;cursor:default}
-#game.merchant-page .merchant-seal{
+.camp-packs .merchant-buy{color:var(--merchant-accent)}
+.camp-packs .merchant-buy[aria-disabled=true]{color:#d2c8bb;cursor:default}
+.camp-packs .merchant-seal{
   position:relative;display:grid;justify-items:center;align-content:center;gap:8px;
-  width:min(210px,100%);height:clamp(165px,32dvh,294px);padding:8px 10px 26px
+  width:min(210px,100%);height:clamp(148px,31dvh,243px);padding:8px 10px 26px
 }
-#game.merchant-page .merchant-seal img{
-  width:auto;max-width:100%;height:clamp(131px,25dvh,222px);
+.camp-packs .merchant-seal img{
+  width:auto;max-width:100%;height:clamp(109px,24dvh,189px);
   filter:drop-shadow(0 8px 8px #100c145e);image-rendering:pixelated;transition:filter .16s,transform .16s
 }
-#game.merchant-page button.merchant-seal:not([aria-disabled=true]):is(:hover,:focus-visible) img{
+.camp-packs button.merchant-seal:not([aria-disabled=true]):is(:hover,:focus-visible) img{
   filter:brightness(1.18) drop-shadow(0 6px 8px #100c14a3);transform:translateY(-3px)
 }
-#game.merchant-page .merchant-open-label{
+.camp-packs .merchant-open-label{
   position:absolute;bottom:3px;left:0;right:0;text-align:center;color:var(--merchant-accent)
 }
-#game.merchant-page .merchant-pending{margin:4px 0 0;text-align:center;color:#e4d9d1}
-@media(max-width:580px){
-  #game.merchant-page .merchant-stock{padding:20px 0 10px}
+.camp-packs .merchant-pending{margin:4px 0 0;text-align:center;color:#e4d9d1}
+.camp-armory .camp-shop-surface{
+  --party-backdrop:url('assets/ui/management-dungeon.webp');
+  min-height:min(370px,72dvh);
+  background:linear-gradient(180deg,#12151396,#15161238 35%,#13151224 65%,#12151380),
+    var(--party-backdrop) center/cover no-repeat #242521
 }
+.camp-armory-filters{
+  display:flex;justify-content:center;flex-wrap:wrap;gap:3px clamp(6px,2vw,23px);
+  margin:clamp(8px,2.5dvh,23px) 0 0
+}
+.camp-armory .camp-armory-filter{
+  display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:5px 6px;
+  background:transparent;border:0;box-shadow:none;clip-path:none;
+  color:#cfc9b8;font:400 clamp(16px,2.2vw,23px)/1 'Vault Small',sans-serif;text-shadow:inherit
+}
+.camp-armory-filter img{width:15px;height:15px}
+.camp-armory .camp-armory-filter:is([aria-pressed=true],:hover,:focus-visible){color:#fff0cb}
+.camp-armory .camp-armory-filter[aria-pressed=true]{text-decoration:underline;text-underline-offset:.25em}
+.camp-armory-grid{
+  display:flex;align-content:center;justify-content:center;flex-wrap:wrap;gap:clamp(9px,2vw,21px);
+  min-height:clamp(145px,27dvh,225px);padding:clamp(14px,3dvh,26px) 4px
+}
+.camp-armory .camp-armory-item{
+  display:grid;place-items:center;width:clamp(53px,8vw,83px);aspect-ratio:1;min-height:0;padding:8px;
+  background:transparent;border:1px solid transparent;box-shadow:none;clip-path:none;border-radius:10px
+}
+.camp-armory-icon{
+  display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;
+  filter:drop-shadow(0 3px 3px #080c0b)
+}
+.camp-armory .camp-armory-item:not([aria-disabled=true]):is(:hover,:focus-visible){border-color:#e5ddbbad}
+.camp-armory .camp-armory-item[aria-pressed=true]{
+  background:#54755236;border-color:#a9db9c;box-shadow:0 0 11px #77bd7a66,inset 0 0 9px #83d48238
+}
+.camp-armory .camp-armory-item[aria-disabled=true]{opacity:.52;cursor:default}
+.camp-armory-empty{align-self:center;color:#ede8d5;text-align:center}
 
 /* The pre-run tavern uses the floor itself for the party and the complete roster. */
 .party-detail-switch{
