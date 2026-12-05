@@ -202,9 +202,7 @@
     charms:{id:'charms',name:'Charms',kind:'gear',color:'#b77ace',light:'#ffccfe',shape:'ring',price:80,
       caption:'Rings, lanterns, idols and compasses',pool:bySlot('Charm'),art:'assets/packs/charms-foil.png'},
   });
-  A.STARTER_RELIC='wayfarer';
   A.RELICS={
-    wayfarer:{name:'Wayfarer’s Standard',icon:'compass',stats:{hp:16},text:'Every hero gains 16 maximum HP.'},
     hearth:{name:'Hearthstone',icon:'flame',stats:{opening:22},text:'Every hero starts each battle with 22 Shield.'},
     prism:{name:'Flintglass Prism',icon:'shard',stats:{skill:6},text:'Every hero gains 6 skill power.'},
     warden:{name:'Warden’s Seal',icon:'barrier',stats:{guard:2},text:'Every hero gains 2 Guard.'},

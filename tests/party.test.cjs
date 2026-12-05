@@ -1146,8 +1146,9 @@ test('floor management carries gear and talents into combat without healing or r
   assert(A.learn(p,'flint','b1'));
   assert(flint.talents.includes('b1'));
   assert.equal(flint.hp,Math.round(swapped*capOf()/swappedCap));
+  p.relics.moss=true;
+  assert(A.equipRelic(p,'moss'));
   assert(A.equipRelic(p,null));
-  assert(A.equipRelic(p,A.STARTER_RELIC));
   assert(Math.abs(flint.hp-Math.round(swapped*capOf()/swappedCap))<=1);
   const cap=capOf();
   flint.hp=Math.floor(cap/2);
@@ -1196,17 +1197,41 @@ test('legacy loadouts keep one equipped item and retain replaced gear in invento
   assert.equal(A.equipped(migrated,'flint'),undefined);
 });
 
+test('old Wayfarer saves keep their expedition, wounds and other relics', () => {
+  const p=A.newProfile();
+  assert(A.start(p,0,53));
+  p.relics={wayfarer:true,hearth:true};
+  p.relic=p.run.relic='wayfarer';
+  const caps=p.run.party.map(member=>A.runMaxHP(p.run,member));
+  p.run.party.forEach((member,index)=>{
+    member.hp=Math.round((caps[index]+16*A.VITALITY)*.5);
+  });
+  p.run.party[1].hp=0;
+  for(const mode of ['map','battle']) {
+    p.run.mode=mode;
+    p.run.selected=mode==='battle'?A.available(p.run)[0]:null;
+    const loaded=A.load({getItem:()=>JSON.stringify(p)});
+    assert.deepEqual(loaded.relics,{hearth:true});
+    assert.equal(loaded.relic,null);
+    assert.equal(loaded.run.relic,null);
+    assert.equal(loaded.run.mode,mode);
+    assert.deepEqual(loaded.run.party.map(member=>member.hp),caps.map((hp,index)=>index===1?0:Math.round(hp*.5)));
+  }
+});
+
 test('one relic affects every hero, survives a reload, and new ones drop after elites', () => {
   const p=A.newProfile(),eliteOdds=A.ELITE_RELIC;
-  assert(p.relics.wayfarer);
-  assert.equal(p.relic,'wayfarer');
+  assert.deepEqual(p.relics,{});
+  assert.equal(p.relic,null);
+  assert(!A.equipRelic(p,'wayfarer'));
   assert(!A.equipRelic(p,'hearth'));
   assert(!A.equipRelic(p,'constructor'));
-  assert(A.equipRelic(p,'wayfarer'));
+  p.relics.moss=true;
+  assert(A.equipRelic(p,'moss'));
   assert(A.start(p,0,7));
-  assert.equal(p.run.relic,'wayfarer');
+  assert.equal(p.run.relic,'moss');
   for(const h of p.run.party) {
-    assert.equal(h.hp,A.stats(A.HEROES[h.id],h.gear,h.talents,'wayfarer').hp);
+    assert.equal(h.hp,A.stats(A.HEROES[h.id],h.gear,h.talents,'moss').hp);
     assert(h.hp>A.stats(A.HEROES[h.id],h.gear,h.talents).hp);
   }
   p.relics.hearth=true;
@@ -1238,7 +1263,7 @@ test('one relic affects every hero, survives a reload, and new ones drop after e
   assert(A.chooseRelic(p,drop));
   assert(!A.chooseRelic(p,options[0]));
   assert(!A.relicPending(p));
-  assert(drop!=='wayfarer' && drop!=='hearth' && p.relics[drop] && !p.relics[options[0]]);
+  assert(drop!=='wayfarer' && drop!=='hearth' && drop!=='moss' && p.relics[drop] && !p.relics[options[0]]);
   assert.equal(p.run.recent.relic,drop);
   assert.deepEqual(p.run.relicDrops,[drop]);
   const loaded=A.load({getItem:()=>JSON.stringify(p)});

@@ -44,7 +44,7 @@
     party:A.STARTERS.slice(0,MAX_PARTY), formation:{}, plans:{}, heroGrowth:{},
     packs:Object.fromEntries(Object.keys(A.PACKS).map(id=>[id,0])),
     camp:[], campFocus:null, pity:{hero:0,gear:0}, acquired:emptyAcquisitions(),
-    relics:{[A.STARTER_RELIC]:true}, relic:A.STARTER_RELIC,
+    relics:{}, relic:null,
     settings:{muted:!!settings.muted,music:settings.music!==false,quick:!!(settings.quick??settings.quickReveal),
       partyDetailed:settings.partyDetailed===true,
       speed:[1,2,4].includes(settings.speed)?settings.speed:1,
@@ -116,7 +116,6 @@
       }
       if(A.canStartWith(p,raw.starterHero)) p.starterHero=raw.starterHero;
       else if(A.canStartWith(p,raw.draft?.hero)) p.starterHero=raw.draft.hero;
-      p.relics[A.STARTER_RELIC]=true;
       p.relic=Object.hasOwn(p.relics,raw.relic)?raw.relic:null;
       for(const id of Object.keys(A.HEROES)) {
         const growth=raw.heroGrowth?.[id];
@@ -155,6 +154,7 @@
         const spots=A.formation(r.party.map(h=>h.id),legacyDefault?{}:stored);
         r.camp=A.validCamp(r.camp);
         r.campRevision=r.campRevision===A.CAMP_REVISION?A.CAMP_REVISION:1;
+        const retiredStandard=r.relic==='wayfarer';
         r.relic=r.mode==='battle'?(Object.hasOwn(p.relics,r.relic)?r.relic:null):p.relic;
         r.relicDrops=Array.isArray(r.relicDrops)?[...new Set(r.relicDrops.filter(id=>Object.hasOwn(p.relics,id)))]:[];
         // Runs saved before the HP multiplier existed hold HP on the old scale; bring them up to it.
@@ -167,8 +167,12 @@
         r.party.forEach((h,i)=>{
           h.spot=spots[i];
           h.gear=A.SLOTS.map(slot=>h.gear.find(id=>A.GEAR[id]?.slot===slot && (p.gear[id]||(starter?.hero===h.id&&starter.item===id)))).filter(Boolean).slice(0,1);
-          h.hp=Math.min(safeInt(h.hp),A.runMaxHP(r,h));
           h.talents=A.validTalents(h.id,A.heroProgress(p,h.id).xp,h.talents);
+          const cap=A.runMaxHP(r,h);
+          // Preserve wounds when an old save loses the Standard's 16 base HP.
+          h.hp=retiredStandard
+            ? rescale(safeInt(h.hp),maxHP(h,null,r.camp,r.campRevision)+16*A.VITALITY,cap)
+            : Math.min(safeInt(h.hp),cap);
         });
         r.reserve=Object.fromEntries([...new Set([...Object.keys(p.heroes),starter?.hero,starter?.recruit].filter(Boolean))].filter(id=>Number.isFinite(r.reserve?.[id])).map(id=>[id,safeInt(r.reserve[id])]));
         p.run=r;
