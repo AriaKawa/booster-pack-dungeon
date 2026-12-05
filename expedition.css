@@ -697,39 +697,37 @@ html,body{background:#120c08}
 .upgrade-links path.lit{stroke:var(--t-brass)}
 
 /* The map is drawn in live ink over a single top-down tabletop illustration. */
-#game.route-page{background:#1a1b17}
-#game.route-page .top .party-jump{margin-left:auto}
-.route-screen{
-  display:grid;align-content:center;justify-items:center;gap:clamp(4px,1.25vh,12px);
-  min-height:calc(100dvh - 62px);padding:8px 0 13px
+#game.route-page{--route-edge:clamp(12px,2.2vw,34px);background:#28261f}
+#game.route-page .top{
+  position:absolute;inset:0 0 auto;z-index:2;min-height:0;
+  border:0;background:none;box-shadow:none
 }
+#game.route-page .top strong{
+  position:absolute;left:50%;translate:-50%;color:#e7d7b9;pointer-events:none;
+  font:400 clamp(17px,1.65vw,24px)/1 'Vault Small',sans-serif
+}
+#game.route-page .top .party-jump{margin-left:auto}
+#game.route-page :is(.top .button,.route-status-toggle,.route-abandon){
+  width:auto;min-width:0;padding-inline:4px;color:#f6e9d0;
+  background:none;border:0;box-shadow:none;text-shadow:0 2px 3px #17130e
+}
+#game.route-page :is(.top .button,.route-status-toggle,.route-abandon):is(:hover,:focus-visible){
+  color:#ffdc9b;text-decoration:underline;text-underline-offset:4px
+}
+#game.route-page .top .currencies span{
+  padding-inline:2px;background:none;border:0;box-shadow:none;text-shadow:0 2px 3px #17130e
+}
+.route-screen{position:relative;min-height:100dvh}
 .route-viewport{
   display:flex;width:100%;overflow:auto hidden;overscroll-behavior-inline:contain;
   scrollbar-color:#a98658 #25231d
 }
 .route-table{
-  position:relative;flex:none;margin-inline:auto;
-  width:clamp(720px,calc((100dvh - 145px)*16/9),1560px);max-width:max(720px,100%);
-  aspect-ratio:16/9;background:#28261f url('assets/ui/route-table-scroll.webp') center/100% 100% no-repeat;
+  position:relative;flex:none;width:max(720px,100%);height:100dvh;min-height:370px;
+  background:#28261f url('assets/ui/route-table-scroll.webp') center/100% 100% no-repeat;
 }
-.route-table::before{
-  content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(90deg,#1a1b17,transparent 3.4%,transparent 96.6%,#1a1b17),
-    linear-gradient(0deg,#1a1b17,transparent 8%,transparent 94%,#1a1b17)
-}
-.route-sheet{
-  position:absolute;inset:22% 12% 23%;display:grid;
-  grid-template-rows:auto minmax(0,1fr) auto;align-items:center;row-gap:5px;color:#352317
-}
-.route-heading{text-align:center}
-.route-heading h1{
-  color:inherit;font:400 clamp(30px,4vw,59px)/.9 'Vault Small',sans-serif;
-  letter-spacing:.055em;text-transform:uppercase;text-shadow:0 1px #f9dfab75
-}
-.route-heading p{
-  margin:5px 0 0;color:#64462c;font:400 clamp(16px,1.8vw,23px)/1 'Vault Small',sans-serif
-}
-.route-plot{position:relative;align-self:stretch;min-height:0}
+.route-sheet{position:absolute;inset:19% 12% 20%;color:#352317}
+.route-plot{position:absolute;inset:7% 0 12%}
 .route-paths{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .route-paths path{fill:none;stroke:#61452d;stroke-width:1.8;stroke-dasharray:2 6;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:.64}
 .route-paths path.faded{opacity:.3}
@@ -753,24 +751,22 @@ html,body{background:#120c08}
   color:#622f1b;text-shadow:0 1px #f9dfab;pointer-events:none}
 .route-node:focus-visible{outline:2px solid #b8481f;outline-offset:2px;border-radius:50%}
 .route-key{
-  list-style:none;margin:0;padding:0;display:flex;justify-content:center;
+  position:absolute;inset:auto 0 5%;list-style:none;margin:0;padding:0;display:flex;justify-content:center;
   flex-wrap:wrap;gap:5px clamp(10px,2vw,27px)
 }
 .route-key li{display:flex;align-items:center;gap:4px;font:400 clamp(14px,1.45vw,19px)/1 'Vault Small',sans-serif}
 .route-key .legend-icon{width:clamp(16px,2vw,24px);aspect-ratio:1}
 .route-status{
-  width:min(1120px,100%);padding:0 14px;display:flex;justify-content:flex-end
+  position:absolute;right:var(--route-edge);bottom:clamp(10px,2dvh,24px)
 }
 .route-status-menu{position:relative;z-index:1}
 #game.route-page .route-status-toggle{
-  display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none
+  display:flex;align-items:center;cursor:pointer;list-style:none
 }
 .route-status-toggle::-webkit-details-marker{display:none}
-.route-status-toggle span{color:#dbbf84}
-.route-status-menu[open] .route-status-toggle span{rotate:180deg}
 .route-status-toggle:focus-visible{outline:2px solid #e8c685;outline-offset:3px}
 .route-status-panel{
-  position:absolute;right:0;bottom:calc(100% + 8px);width:min(370px,calc(100vw - 28px));
+  position:absolute;right:0;bottom:calc(100% + 8px);width:min(370px,calc(100vw - 2 * var(--route-edge)));
   display:grid;gap:9px;padding:12px;max-height:min(260px,calc(100dvh - 85px));overflow:auto;
   border:1px solid #74634c;border-radius:12px;background:#24201a;color:#f2e2c7;
   box-shadow:0 8px 24px #090805a0
@@ -782,8 +778,9 @@ html,body{background:#120c08}
 .route-boons{font-size:12px;color:var(--t-muted);margin:0}
 .route-abandon{justify-self:end}
 @media(max-width:719px){
-  .route-screen{align-content:start;padding-top:0}
-  .route-heading h1{font-size:32px}
+  #game.route-page .top{flex-wrap:wrap;column-gap:7px;row-gap:1px}
+  #game.route-page .top strong{position:static;translate:none;flex:0 0 100%;order:2;text-align:center}
+  .route-table{width:max(720px,calc(100dvh * 1.35))}
 }
 
 /* ===== Card boards: relics and tactics written out on cards ===== */

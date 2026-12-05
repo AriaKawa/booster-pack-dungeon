@@ -66,13 +66,15 @@
   sfx.muted=p.settings.muted;
 
   const partyPoints=()=>p.party.reduce((n,id)=>n+A.heroProgress(p,id).points,0);
+  const soundLabel=(asText=false)=>asText?(p.settings.muted?'Sound off':'Sound on'):
+    icon(p.settings.muted?'muted':'sound','icon inline-icon');
   function top(title,back='hub',withParty=false) {
-    const level=A.level(p);
+    const level=A.level(p), map=state.screen==='map';
     return `<header class="top">
       ${back===null?'':back==='expedition'?button('delve','‹ Expedition','small'):button('go','‹ Camp','small','data-to="hub"')}${title?'<strong>'+html(title)+'</strong>':''}
       ${withParty?button('go','Party'+(partyPoints()?'<i class="skill-notice">'+partyPoints()+'</i>':''),'small party-jump','data-to="party" aria-label="Manage party"'):''}
       <div class="currencies"><span title="Player level">Lv <b>${level}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
-      ${button('sound',icon(p.settings.muted?'muted':'sound','icon inline-icon'),'small audio',`aria-label="${p.settings.muted?'Enable sound':'Mute sound'}" title="Mute (M)"`)}
+      ${button('sound',soundLabel(map),'small audio',`${map?'data-sound-text ':''}aria-label="${p.settings.muted?'Enable sound':'Mute sound'}" title="Mute (M)"`)}
     </header>`;
   }
   const acquired=(kind,id)=>!!p.acquired[kind][id];
@@ -214,7 +216,7 @@
     if(!sfx.muted){sfx.unlock();cue('toggleOn');}
     save();music();
     document.querySelectorAll('[data-act=sound]').forEach(el=>{
-      el.innerHTML=icon(p.settings.muted?'muted':'sound','icon inline-icon');
+      el.innerHTML=soundLabel(el.hasAttribute('data-sound-text'));
       el.setAttribute('aria-label',p.settings.muted?'Enable sound':'Mute sound');
     });
     const preference=dialog.querySelector('[data-pref="audio"]');
@@ -1120,9 +1122,9 @@
     const entrance=here?'':`<span class="route-entrance" style="--x:${start[0]}%;--y:${start[1]}%">${mapIcon('here','map-seal')}</span>`;
     const legend=['battle','elite','treasure','camp','event','boss'].map(type=>`<li>${mapIcon(type,'legend-icon')}<span>${A.ROOMS[type].name}</span></li>`).join('');
     const boons=[r.relic&&A.RELICS[r.relic]?.name,r.ward&&'Ward +'+r.ward+' Shield',r.trained&&'Trained +'+r.trained*A.ROOM_EFFECTS.train+' attack'].filter(Boolean);
-    set(`${top('','hub',true)}<div class="route-screen">
-      <div class="route-viewport"><section class="route-table" aria-labelledby="route-heading"><div class="route-sheet">
-        <header class="route-heading"><h1 id="route-heading">Dungeon Route</h1><p>Floor ${Math.min(r.rooms.length,r.floor+1)} of ${r.rooms.length}</p></header>
+    const floor='Floor '+Math.min(r.rooms.length,r.floor+1)+' of '+r.rooms.length;
+    set(`${top(floor,'hub',true)}<div class="route-screen">
+      <div class="route-viewport"><section class="route-table" aria-label="Dungeon Route"><div class="route-sheet">
         <div class="route-plot">
           <svg class="route-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
           ${entrance}${nodes}
@@ -1131,7 +1133,7 @@
       </div></section></div>
       <footer class="route-status">
         <details class="route-status-menu">
-          <summary class="button small route-status-toggle">Expedition <span aria-hidden="true">▴</span></summary>
+          <summary class="button small route-status-toggle">Expedition</summary>
           <div class="route-status-panel">
             <div class="route-party" role="group" aria-label="Party health">${vitals(r.party)}</div>
             ${boons.length?`<p class="route-boons">${boons.map(html).join(' · ')}</p>`:''}
