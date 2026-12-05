@@ -144,7 +144,8 @@
     const collection=view==='collection',partyControls=section==='talents';
     const tabId=activeTab==='collection'?'roster':activeTab;
     set('<header class="manage-header">'+back+'<nav class="manage-tabs" role="tablist" aria-label="Party management">'+tabs+'</nav>'+
-      button('options','<span aria-hidden="true">⚙</span>','manage-icon manage-options',tipAttrs('Options','Display, gameplay, and audio settings.'))+'</header>'+
+      '<div class="manage-header-tools">'+(section==='party'?partyDetailSwitch():'')+
+      button('options','<span aria-hidden="true">⚙</span>','manage-icon manage-options',tipAttrs('Options','Display, gameplay, and audio settings.'))+'</div></header>'+
       '<div class="manage-shell'+(collection?' with-party-column':'')+'">'+
       (collection?'<aside class="pack-shop as-party" aria-label="Party">'+partyColumn(section)+'</aside>':'')+
       '<section class="manage-frame '+view+'" id="manage-view" role="tabpanel" aria-labelledby="manage-tab-'+tabId+'">'+
@@ -177,6 +178,9 @@
     B.UI.state.screen=name;
     const version=++screenVersion;
     const render=()=>{screens[name]();window.scrollTo(0,0);music();};
+    if(name==='difficulty'||name==='map') {
+      A.media.loadAnimations().catch(()=>{ /* Entering an arena retries failed art loads. */ });
+    }
     const liveFight=name==='prepare'||name==='battle';
     const cleared=name==='reward'&&p.run?.recent?.battlefield;
     const enemies=liveFight?A.encounter(p.run).map(unit=>unit.id):[];
@@ -325,7 +329,7 @@
         <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=seat4"
           width="500" height="500" alt="" decoding="async" draggable="false">
       </button>
-      <i class="camp-fire" aria-hidden="true"></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
+      <i class="camp-fire" aria-hidden="true"><span class="camp-fire-frames"></span></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
       <img class="wordmark" src="assets/open-trail/wordmark.png" alt="Booster Pack Dungeon">
       <div class="hub-actions">
         <div class="hub-run-actions">
@@ -484,35 +488,40 @@
   }
   const abilityCost=ability=>ability.resource?
     ability.resource.cost+' '+ability.resource.type:(ability.cooldown/10).toFixed(1)+'s cooldown';
-  function starterDetails(hero) {
+  function partyDetailSwitch() {
+    return `<button type="button" class="party-detail-switch" role="switch" aria-checked="${p.settings.partyDetailed}" data-act="partyDetailed">
+      Detailed<span class="party-detail-track" aria-hidden="true"></span></button>`;
+  }
+  function partyHeroTip(hero) {
     const rarity=A.RARITIES[hero.rarity].name;
     if(!A.canStartWith(p,hero.id)) return tipAttrs('Undiscovered',hero.role+' · '+rarity);
-    const {level,talents}=A.heroProgress(p,hero.id);
-    const kit=A.kitText(hero,talents),stats=heroStats(hero.id);
-    const detail=hero.role+' · '+rarity+(level>1?' · Lv '+level:'')+'\n'+stats.hp+' HP · '+stats.power+' ATK';
-    const ability=kit.ability;
-    const foot=ability?ability.name+' · '+abilityCost(ability)+'\n'+ability.text:
-      kit.passive?kit.passive.name+' · Passive\n'+kit.passive.text:'';
-    return tipAttrs(hero.name,detail)+(foot?' data-foot="'+attr(foot)+'"':'');
+    return tipAttrs(hero.name,hero.role+' · '+rarity)+' data-party-hero="'+hero.id+'"';
+  }
+  function detailedPartyTip(id,info) {
+    const {level,talents}=A.heroProgress(p,id);
+    const stats=heroStats(id);
+    const member=p.run?.party.find(hero=>hero.id===id);
+    const health=member?member.hp+'/'+A.runMaxHP(p.run,member):stats.hp;
+    const lines=info+' · Lv '+level+'\n'+health+' HP · '+stats.power+' ATK · '+Number(stats.range.toFixed(2))+' range';
+    return '<span class="party-tip-stats">'+html(lines)+'</span>'+kitBlock(A.HEROES[id],talents,'party-tip-kit');
   }
   function starterParty() {
     const selected=A.selectedStarter(p),hero=A.HEROES[selected];
     const slot=`<div class="starter-slot" data-id="${selected}">
       <span class="tavern-shadow" aria-hidden="true"></span>
       ${button('hero',sprite(selected,false,'tavern-starter-sprite'),'tavern-starter-portrait',
-        `data-id="${selected}" aria-label="Details for ${attr(hero.name)}" ${starterDetails(hero)}`)}
+        `data-id="${selected}" ${partyHeroTip(hero)}`)}
       <b>${html(hero.name)}</b></div>`;
     const locked=Array.from({length:3},(_,index)=>
       `<div class="starter-locked" aria-label="Slot ${index+2}, locked until the expedition">
         <span class="tavern-shadow" aria-hidden="true"></span><i class="difficulty-lock" aria-hidden="true"></i></div>`).join('');
     const portraits=Object.values(A.HEROES).map(recruit=>{
       const owned=A.canStartWith(p,recruit.id);
-      const label=owned?recruit.name:'Undiscovered '+recruit.role;
       const classes='starter-roster-hero'+(recruit.id===selected?' current':'')+(owned?'':' locked');
       return button('selectStarter',sprite(recruit.id),classes,
-        `data-id="${recruit.id}" aria-label="${attr(label)}" aria-pressed="${recruit.id===selected}" ${owned?'':'aria-disabled="true"'} ${starterDetails(recruit)}`);
+        `data-id="${recruit.id}" aria-pressed="${recruit.id===selected}" ${owned?'':'aria-disabled="true"'} ${partyHeroTip(recruit)}`);
     }).join('');
-    set(`${button('go','‹ Back','tavern-back','data-to="hub"')}
+    set(`<header class="tavern-party-header">${button('go','‹ Back','tavern-back','data-to="hub"')}${partyDetailSwitch()}</header>
       <div class="starter-setup">
         <section class="tavern-party-lineup"><h1>${p.run?'Next Run Starter':'Party'}</h1>
           <div class="starter-lineup" role="group" aria-label="Starting party slots">${slot+locked}</div>
@@ -527,7 +536,7 @@
       const actions=selected?`<div class="party-actions" role="group" aria-label="Actions for ${attr(hero.name)}">
         ${button('hero','Details','party-action',`data-id="${id}"`)}
         ${button('skillHero','Upgrade','party-action',`data-id="${id}"`)}</div>`:'';
-      return `<div class="party-member"><button type="button" class="hero-slot${selected?' current':''}" data-act="pickManagementHero" data-id="${id}" data-i="${i}" aria-pressed="${selected}">
+      return `<div class="party-member"><button type="button" class="hero-slot${selected?' current':''}" data-act="pickManagementHero" data-id="${id}" data-i="${i}" aria-pressed="${selected}" ${partyHeroTip(hero)}>
         <span class="hero-slot-stage">${sprite(id,false,'hero-slot-sprite')}</span><b>${html(hero.name)}</b></button>${actions}</div>`;
     }).join('');
     const add=A.canAddHero(p)?button('addSlot','<span aria-hidden="true">+</span>','manage-icon add-hero',tipAttrs('Add hero')):'';
@@ -1011,9 +1020,12 @@
     hideTip();tipTarget=target;
     const tipHost=starterDialog.contains(target)?starterDialog:document.body;
     if(tip.parentElement!==tipHost) tipHost.append(tip);
+    const detailed=p.settings.partyDetailed&&target.dataset.partyHero;
     tip.innerHTML='<strong>'+html(target.dataset.tip)+'</strong>'+
-      (target.dataset.explain?'<span>'+html(target.dataset.explain)+'</span>':'')+
-      (target.dataset.foot?'<em>'+html(target.dataset.foot)+'</em>':'');
+      (detailed?detailedPartyTip(detailed,target.dataset.explain):
+        (target.dataset.explain?'<span>'+html(target.dataset.explain)+'</span>':'')+
+        (target.dataset.foot?'<em>'+html(target.dataset.foot)+'</em>':''));
+    tip.classList.toggle('party-tip-detailed',!!detailed);
     tip.dataset.tone=target.dataset.tone||'';
     target.setAttribute('aria-describedby','party-tooltip');tip.hidden=false;
     tip.style.left='8px';tip.style.top='8px';
@@ -1701,6 +1713,11 @@
   }
   const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
   const commands={
+    partyDetailed:el=>{
+      p.settings.partyDetailed=!p.settings.partyDetailed;
+      el.setAttribute('aria-checked',String(p.settings.partyDetailed));
+      hideTip();save();
+    },
     quickDraft:()=>{
       const pack=A.draftPack(p.draft);
       if(pack&&revealDraft(pack)){cue('packOpen');show('starterDraft');}
@@ -2042,7 +2059,6 @@
   A.app={profile:p,state,show,save,runScreen};
   A.media.load().then(()=>{
     show(p.reveal?'opening':p.draft?.hero?'starterDraft':'hub');
-    A.media.loadAnimations().catch(()=>{ /* An arena visit can retry a failed preload. */ });
   }).catch(error=>{
     console.error(error);
     root.innerHTML='<div class="asset-error"><h1>Art could not load</h1><p>Reload the game to try again.</p></div>';

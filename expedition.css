@@ -96,13 +96,18 @@
 #game.hub .clearing-art{
   position:absolute;left:var(--camp-x);top:var(--camp-y);
   width:max(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941;
-  transform:translate(calc(-1 * var(--camp-x)),calc(-1 * var(--camp-y)));
+  transform:translate(calc(-1 * var(--camp-x)),calc(-1 * var(--camp-y)))
+}
+/* Grade the static background separately so the fire and portrait do not repaint it. */
+#game.hub .clearing-art::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
   background:url('assets/open-trail/clearing-pixel-camp.webp') center/100% 100% no-repeat;
   filter:url(#camp-ember-grade)
 }
-#game.hub .clearing::before{
-  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;
-  background:radial-gradient(ellipse 21% 30% at 7% 75%,#eba24f80,#d67a353c 31%,#ad4c1310 56%,transparent 82%);
+#game.hub .clearing-art::after{
+  content:"";position:absolute;left:6.82%;top:76.1%;width:32%;aspect-ratio:1.55;
+  transform:translate(-50%,-50%);z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse,#ffc77940,#eea25526 35%,transparent 72%);
   animation:camp-firelight 3.7s ease-in-out infinite alternate
 }
 #game.hub .clearing::after{
@@ -119,10 +124,10 @@
 #game.hub .camp-hero-picker[data-hero-ready]:focus-visible{outline:none}
 #game.hub .camp-occupant{
   position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
-  image-rendering:pixelated;transition:filter .14s ease;
+  image-rendering:pixelated;filter:url(#camp-ember-grade);transition:filter .14s ease;
 }
 #game.hub .camp-hero-picker:is([data-hero-hover],:focus-visible) .camp-occupant{
-  filter:brightness(1.14) drop-shadow(0 0 4px #ffad68b3)
+  filter:url(#camp-ember-grade) brightness(1.14) drop-shadow(0 0 4px #ffad68b3)
 }
 #game.hub .camp-occupant[data-idle-active]{visibility:hidden}
 #camp-starter-dialog{
@@ -198,8 +203,15 @@ body:has(#camp-starter-dialog[open]){overflow:hidden}
 }
 #game.hub .camp-fire{
   position:absolute;left:6.82%;top:76.1%;width:7.18%;aspect-ratio:56/64;
-  transform:translate(-50%,-100%);image-rendering:pixelated;pointer-events:none;
-  background:url('assets/open-trail/camp-fire-ember.webp') 0 0 / 800% 100% no-repeat;
+  transform:translate(-50%,-100%);pointer-events:none
+}
+#game.hub .camp-fire-frames{
+  position:absolute;inset:0;overflow:hidden;contain:paint;filter:url(#camp-ember-grade)
+}
+#game.hub .camp-fire-frames::before{
+  content:"";position:absolute;inset:0 auto 0 0;width:800%;
+  background:url('assets/open-trail/camp-fire-ember.webp') center/100% 100% no-repeat;
+  image-rendering:pixelated;transform:translateX(0);
   animation:camp-flame 1.16s steps(8,jump-none) infinite
 }
 #game.hub .camp-fire::before,#game.hub .camp-fire::after{
@@ -209,7 +221,7 @@ body:has(#camp-starter-dialog[open]){overflow:hidden}
 #game.hub .camp-fire::after{
   left:56%;top:42%;width:2%;background:#f8994e;animation-delay:-1.3s
 }
-@keyframes camp-flame{to{background-position-x:100%}}
+@keyframes camp-flame{to{transform:translateX(-87.5%)}}
 @keyframes camp-firelight{from{opacity:.84}to{opacity:1}}
 @keyframes camp-ember{
   0%{opacity:0;transform:translate(0,0)}
@@ -217,9 +229,13 @@ body:has(#camp-starter-dialog[open]){overflow:hidden}
   64%,100%{opacity:0;transform:translate(580%,-1050%)}
 }
 @media(prefers-reduced-motion:reduce){
-  #game.hub .camp-fire,#game.hub .clearing::before{animation:none}
+  #game.hub .camp-fire-frames::before,#game.hub .clearing-art::after{animation:none}
   #game.hub .camp-fire::before,#game.hub .camp-fire::after{content:none}
   #game.hub .camp-occupant{transition:none}
+}
+body:has(#camp-starter-dialog[open]) #game.hub :is(.clearing-art,.camp-fire-frames,.camp-fire)::before,
+body:has(#camp-starter-dialog[open]) #game.hub :is(.clearing-art,.camp-fire)::after{
+  animation-play-state:paused
 }
 #game.hub .hub-stats{
   grid-row:1;justify-self:end;gap:clamp(8px,1.3vw,18px);
@@ -1427,9 +1443,10 @@ img.loadout-drag-ghost{
   content:"";position:absolute;left:2px;right:2px;bottom:4px;height:2px;border-radius:1px;
   background:#edbf77;box-shadow:0 1px 6px #20100b80
 }
-#game.party-management .manage-options{
-  grid-column:3;grid-row:1;justify-self:end;margin:0;width:36px;height:36px
+#game.party-management .manage-header-tools{
+  grid-column:3;grid-row:1;justify-self:end;display:flex;align-items:center;gap:10px
 }
+#game.party-management .manage-options{margin:0;width:36px;height:36px}
 #game.party-management .manage-options:hover{background:var(--menu-hover)}
 #game.party-management .manage-header .manage-back{
   grid-column:1;grid-row:1;justify-self:start;width:auto;height:auto;min-height:40px;padding:7px 14px;
@@ -1537,7 +1554,7 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
 }
 @media(max-width:620px){
   #game.party-management .manage-header{grid-template-columns:1fr 1fr;row-gap:2px}
-  #game.party-management .manage-options{grid-column:2}
+  #game.party-management .manage-header-tools{grid-column:2}
   #game.party-management .manage-tabs{grid-column:1/-1;grid-row:2}
 }
 @media(max-width:530px){
@@ -1661,6 +1678,26 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
 }
 
 /* The pre-run tavern uses the floor itself for the party and the complete roster. */
+.party-detail-switch{
+  display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:3px 5px;
+  border:0;border-radius:6px;background:transparent;color:#f3e8d5;
+  font:400 20px/1 'Vault Small',sans-serif;text-shadow:0 2px #171512;
+}
+.party-detail-track{
+  display:flex;align-items:center;width:36px;height:20px;padding:2px;
+  border:1px solid #9a8d78;border-radius:999px;background:#282623
+}
+.party-detail-track::before{
+  content:"";width:14px;aspect-ratio:1;border-radius:50%;background:#d5cabb;
+  transition:transform .14s ease,background-color .14s ease
+}
+.party-detail-switch[aria-checked="true"] .party-detail-track{background:#3e5b49;border-color:#a4c4a7}
+.party-detail-switch[aria-checked="true"] .party-detail-track::before{transform:translateX(16px);background:#ddf0ca}
+.party-detail-switch:focus-visible{outline:2px solid #e3c089;outline-offset:2px}
+#game.tavern-party .tavern-party-header{
+  position:absolute;top:18px;left:20px;right:20px;z-index:2;
+  display:flex;align-items:center;justify-content:space-between
+}
 #game.tavern-party{
   color:#f3e8d5;
   background:linear-gradient(180deg,#120d162a,transparent 28%,transparent 90%,#140e1238),
@@ -1696,7 +1733,7 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
 }
 #game.tavern-party .button:focus-visible{outline:1px dashed #f3e8d5;outline-offset:2px}
 #game.tavern-party .tavern-back{
-  position:absolute;top:18px;left:20px;z-index:2;min-width:46px;min-height:38px;
+  min-width:46px;min-height:38px;
   text-align:left;font:400 22px/1 'Vault Small',sans-serif
 }
 #game.tavern-party .tavern-starter-portrait{
@@ -1739,6 +1776,20 @@ body:has(#game.tavern-party) #party-tooltip span{color:#d9ccbf}
 body:has(#game.tavern-party) #party-tooltip em{
   color:#ead1a8;font:400 12px/1.35 system-ui,sans-serif;margin-top:4px;text-transform:none;letter-spacing:0
 }
+#party-tooltip.party-tip-detailed{
+  width:min(280px,calc(100vw - 16px));max-width:none
+}
+#party-tooltip.party-tip-detailed .party-tip-stats{white-space:pre-line}
+#party-tooltip .party-tip-kit-part{
+  padding:7px 0 0;margin:7px 0 0;border-top:1px solid #927d625c
+}
+#party-tooltip .party-tip-kit-part h3{
+  color:#f3e8d5;font:400 18px/1.05 'Vault Small',sans-serif
+}
+#party-tooltip .party-tip-kit-part small{font-size:14px;color:#dec7ab}
+#party-tooltip .party-tip-kit-part p{margin:3px 0 0;font:12px/1.4 system-ui,sans-serif;color:#e0d5c6}
+body:has(#game.party-management) #party-tooltip.party-tip-detailed .party-tip-kit-part{margin-inline:12px}
+body:has(#game.party-management) #party-tooltip.party-tip-detailed .party-tip-kit-part:last-child{margin-bottom:10px}
 .fight-stats .battle-resource{display:block;color:#efc589;font-size:11px}
 .fight-stats .battle-resource[data-type="Mana"]{color:#b0cdf4}
 @media(max-width:740px){

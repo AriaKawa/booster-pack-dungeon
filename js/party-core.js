@@ -46,6 +46,7 @@
     camp:[], campFocus:null, pity:{hero:0,gear:0}, acquired:emptyAcquisitions(),
     relics:{[A.STARTER_RELIC]:true}, relic:A.STARTER_RELIC,
     settings:{muted:!!settings.muted,music:settings.music!==false,quick:!!(settings.quick??settings.quickReveal),
+      partyDetailed:settings.partyDetailed===true,
       speed:[1,2,4].includes(settings.speed)?settings.speed:1,
       brightness:A.displayValue('brightness',settings.brightness),contrast:A.displayValue('contrast',settings.contrast),crt:settings.crt===true},
     run:null, reveal:null, draft:null,

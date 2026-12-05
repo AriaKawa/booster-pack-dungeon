@@ -140,28 +140,20 @@
     const pose = poses[image.dataset.campHero];
     if(!pose) return;
     const media = matchMedia('(prefers-reduced-motion: reduce)');
-    let canvas, raf, start, lastStep, disposed = false, updates;
-
-    function frame(now) {
-      start ??= now;
-      if(now - lastStep >= 95) {
-        lastStep = now;
-        for(const update of updates) update(now - start);
-      }
-      raf = requestAnimationFrame(frame);
-    }
+    let canvas, timer, disposed = false, updates;
     function sync() {
-      if(raf != null) cancelAnimationFrame(raf);
-      raf = null;
+      clearInterval(timer);
       if(!canvas) return;
       const active = !disposed && !media.matches && !document.hidden;
       canvas.hidden = !active;
       image.toggleAttribute('data-idle-active', active);
       if(active) {
-        start = undefined;
-        lastStep = -Infinity;
+        const start = performance.now();
         for(const update of updates) update(0);
-        raf = requestAnimationFrame(frame);
+        timer = setInterval(() => {
+          const elapsed = performance.now() - start;
+          for(const update of updates) update(elapsed);
+        }, 95);
       }
     }
     image.decode().then(() => {
