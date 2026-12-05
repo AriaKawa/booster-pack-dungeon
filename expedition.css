@@ -457,6 +457,45 @@ body:has(#camp-starter-dialog[open]) #game.hub :is(.clearing-art,.camp-fire)::af
 }
 #dialog .button.danger {background:#422630;border-color:#a16b75}
 
+#dialog.new-run-confirmation{
+  position:fixed;isolation:isolate;margin:auto;width:min(410px,calc(100vw - 32px));
+  padding:22px 26px;border:0;border-radius:0;border-image:none;background:none;box-shadow:none;
+  color:#efe7d4;text-align:center
+}
+#dialog.new-run-confirmation[open]{display:grid;justify-items:center;gap:8px}
+#dialog.new-run-confirmation::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  border:22px solid transparent;border-image:url('assets/ui/new-run-slate.webp') 44 fill stretch;
+}
+#dialog.new-run-confirmation::backdrop{background:rgb(8 12 9 / .49)}
+#dialog.new-run-confirmation .dialog-head{display:block;margin:0}
+#dialog.new-run-confirmation .dialog-head h2{
+  margin:0;color:inherit;font:400 clamp(23px,5.4vw,30px)/.96 'Vault Small',sans-serif
+}
+#dialog.new-run-confirmation p{
+  margin:0;color:#e0ddd1;font:400 14px/1.4 system-ui,sans-serif
+}
+#dialog.new-run-confirmation .new-run-actions{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,215px);gap:10px
+}
+#dialog.new-run-confirmation .button{
+  min-width:0;min-height:29px;padding:2px 4px;border:0;background:none;box-shadow:none;
+  color:inherit;font:400 20px/1 'Vault Small',sans-serif
+}
+#dialog.new-run-confirmation .button.danger{
+  color:#ffdd99;background:none;border:0;box-shadow:none;text-decoration:underline;text-underline-offset:4px
+}
+#dialog.new-run-confirmation .button:hover{background:none;text-decoration:underline;text-underline-offset:4px}
+#dialog.new-run-confirmation .button:focus-visible{outline:2px solid #e0c790;outline-offset:2px}
+#dialog.new-run-confirmation .dialog-head .close{
+  position:absolute;top:9px;right:11px;width:33px;height:33px;padding:0;font-size:24px
+}
+@media(max-width:445px){
+  #dialog.new-run-confirmation{padding:20px}
+  #dialog.new-run-confirmation::before{border-width:17px}
+  #dialog.new-run-confirmation .dialog-head .close{top:6px;right:7px}
+}
+
 @media(max-width:750px) {
   .dungeon-page .battle-layout {grid-template-columns:minmax(0,1fr) 190px;gap:10px;padding:10px 11px 16px}
 }

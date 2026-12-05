@@ -204,11 +204,12 @@
     }
     render();
   }
-  function modal(title,body) {
+  function modal(title,body,{slate=false}={}) {
     hideTip();
     dialog.classList.remove('settings-menu');
-    dialog.removeAttribute('aria-labelledby');
-    dialog.innerHTML=`<div class="dialog-head"><h2>${title}</h2>${button('close','×','small close','aria-label="Close"')}</div>${body}`;
+    dialog.classList.toggle('new-run-confirmation',slate);
+    dialog.setAttribute('aria-labelledby','game-dialog-title');
+    dialog.innerHTML=`<div class="dialog-head"><h2 id="game-dialog-title">${title}</h2>${button('close','×','small close','aria-label="Close"')}</div>${body}`;
     if(!dialog.open) dialog.showModal();
   }
   const settingsTabs={general:'General',graphics:'Graphics',gameplay:'Gameplay',audio:'Audio'};
@@ -277,6 +278,7 @@
         ${settingSwitch('music','Music',p.settings.music,'Background soundtrack.')}</div>`,
     };
     const tabs=Object.entries(settingsTabs);
+    dialog.classList.remove('new-run-confirmation');
     dialog.classList.add('settings-menu');
     dialog.setAttribute('aria-labelledby','settings-title');
     dialog.innerHTML=`<div class="settings-shell">
@@ -1841,8 +1843,8 @@
     newRun:()=>{
       if(!p.run&&!p.draft){startOver();return;}
       if(A.relicPending(p)){runScreen();return;}
-      modal('Start a new run?',`<p>The current expedition will end. Banked rewards stay in your collection.</p>
-        <div class="row">${button('close','Keep playing','small')}${button('confirmNewRun','New Run','danger')}</div>`);
+      modal('Start a new run?',`<p>The current expedition will end.<br>Banked rewards stay in your collection.</p>
+        <div class="new-run-actions">${button('close','Keep playing','small','autofocus')}${button('confirmNewRun','New Run','danger')}</div>`,{slate:true});
     },
     confirmNewRun:startOver,
     enemy:el=>detailsEnemy(Number(el.dataset.i)),

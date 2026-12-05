@@ -13,13 +13,13 @@
 }
 
 /* Paint the brass rim along the curve of the panel, including the inner lip. */
-#game.dungeon-page .result,#dialog:not(.settings-menu){
+#game.dungeon-page .result,#dialog:not(.settings-menu,.new-run-confirmation){
   border:0;border-image:none;border-radius:var(--corner-panel);clip-path:none;
   box-shadow:inset 0 0 0 1px #a98a60,inset 0 0 0 5px #422c1d,inset 0 0 0 6px #b99356aa,
     inset 0 0 0 8px #211710,0 20px 44px #0009
 }
 #game.dungeon-page .result{padding:24px clamp(20px,4vw,42px) 32px}
-#dialog:not(.settings-menu){padding:24px clamp(16px,5vw,36px) 30px}
+#dialog:not(.settings-menu,.new-run-confirmation){padding:24px clamp(16px,5vw,36px) 30px}
 
 #game :is(.hub-actions,.hub-stats,.hero-card,.hero-slot,.party-slot,.battle-member,.gear-slot,.collection-tile,
   .manage-booster,.manage-party,.card-board-head,.relic-card,.plan-card,.prep-plan,.choice,.scene,.pull),
