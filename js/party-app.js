@@ -169,7 +169,7 @@
     root.className=cls;
     root.innerHTML=htmlText;
   }
-  function show(name) {
+  function show(name,{drawRouteClear=false}={}) {
     if(dialog.open) dialog.close();
     if(starterDialog.open) starterDialog.close();
     document.getElementById('notices').replaceChildren();
@@ -179,7 +179,11 @@
     state.screen=name;
     B.UI.state.screen=name;
     const version=++screenVersion;
-    const render=()=>{screens[name]();window.scrollTo(0,0);music();};
+    const render=()=>{
+      if(drawRouteClear&&name==='map') map(true);
+      else screens[name]();
+      window.scrollTo(0,0);music();
+    };
     if(name==='difficulty'||name==='map') {
       A.media.loadAnimations().catch(()=>{ /* Entering an arena retries failed art loads. */ });
     }
@@ -1074,7 +1078,14 @@
   }
   const routeLink=(a,b,layer)=>Math.abs(a.lane-b.lane)<=1 || b.type==='boss' || !layer.some(q=>Math.abs(q.lane-a.lane)<=1);
   // Map icon cells in assets/ui/map-icons.png (4 x 2).
-  const MAP_ICONS={battle:0,elite:1,treasure:2,camp:3,event:4,boss:5,visited:6,here:7};
+  const MAP_ICONS={battle:0,elite:1,treasure:2,camp:3,event:4,boss:5,entrance:7};
+  const routeInkTime={line:1000,scribble:680,hold:380};
+  const routeScribbles=[
+    'M5 15 Q23 11 48 12 Q54 13 48 16 L8 23 Q2 25 9 26 L49 26 Q54 26 48 29 L8 37 Q4 39 9 39 L50 36 Q54 35 48 39 L17 46',
+    'M8 12 L48 17 Q52 18 47 19 L5 22 Q2 23 8 24 L49 30 Q54 31 48 32 L8 36 Q5 38 10 39 L44 43',
+    'M6 15 Q20 11 47 10 Q51 10 47 13 L10 24 Q5 26 12 25 L50 25 Q55 25 48 28 L6 37 Q4 38 10 40 L48 39 Q51 39 46 41 L23 46',
+    'M6 11 Q27 11 49 16 Q53 17 47 19 L8 22 Q3 23 8 24 L46 25 Q52 25 49 28 L7 35 Q3 36 9 37 L49 38 L31 45',
+  ];
   const mapIcon=(name,cls='map-icon')=>{
     const i=MAP_ICONS[name];
     return `<i class="${cls}" style="background-position:${(i%4)/3*100}% ${Math.floor(i/4)*100}%" aria-hidden="true"></i>`;
@@ -1086,6 +1097,27 @@
     const jitter=room.type==='boss'?0:1;
     return [15+room.floor*11.4+(random()-.5)*2.4*jitter,lane+(random()-.5)*9*jitter];
   }
+  function routeInk([x,y],[endX,endY],bend,seed) {
+    const dx=endX-x,dy=endY-y,widthScale=3,length=Math.hypot(dx*widthScale,dy);
+    const nx=-dy/(length*widthScale),ny=dx*widthScale/length;
+    const random=A.rng(seed^0x51a927f3),lean=(random()-.5)*1.8;
+    const points=[[x,y]];
+    for(let step=1;step<=5;step++) {
+      const t=(step+(random()-.5)*.48)/6;
+      const offset=(lean+(random()-.5)*2.25)*Math.sin(Math.PI*t);
+      points.push([x+dx*t+nx*offset,y+dy*t+ny*offset+2*bend*t*(1-t)]);
+    }
+    points.push([endX,endY]);
+    const pair=point=>point.map(value=>value.toFixed(2)).join(' ');
+    let path='M'+pair(points[0]);
+    for(let i=0;i<points.length-1;i++) {
+      const a=points[Math.max(0,i-1)],b=points[i],c=points[i+1],d=points[Math.min(points.length-1,i+2)];
+      const control1=b.map((value,axis)=>value+(c[axis]-a[axis])/7);
+      const control2=c.map((value,axis)=>value-(d[axis]-b[axis])/7);
+      path+=' C'+pair(control1)+' '+pair(control2)+' '+pair(c);
+    }
+    return path;
+  }
   function vitals(party,selected,editable) {
     return party.map(h=>{
       const hero=A.HEROES[h.id], cap=A.runMaxHP(p.run,h);
@@ -1096,37 +1128,47 @@
         `<div class="battle-member"${marker}>${card}</div>`;
     }).join('');
   }
-  function map() {
-    const r=p.run, reachable=A.available(r).map(n=>n.id), spots=new Map();
+  function map(drawClear=false) {
+    const r=p.run, reachable=new Set(A.available(r).map(n=>n.id)), spots=new Map();
     r.rooms.forEach(layer=>layer.forEach(room=>spots.set(room.id,roomSpot(room,layer))));
     const here=r.visits.at(-1), start=[3.8,50];
-    const curve=([x1,y1],[x2,y2],seed)=>{
-      const bend=((seed%7)-3)*1.2,mx=(x1+x2)/2,my=(y1+y2)/2+bend;
-      return `M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}`;
+    const fresh=drawClear&&!reduced.matches&&spots.has(here)?here:null;
+    const visitedFrom=new Map(r.visits.map((id,i)=>[id,r.visits[i-1]??null]));
+    const paths=[],trail=[];
+    const addLink=(from,to,seed)=>{
+      const a=from?spots.get(from.id):start,b=spots.get(to.id);
+      const bend=(((seed>>>0)%7)-3)*1.2;
+      if(visitedFrom.get(to.id)===(from?.id??null)) {
+        const d=routeInk(a,b,bend,seed), tip=to.id===fresh;
+        trail.push(`<path d="${d}" class="ink-pressure${tip?' fresh-pressure':''}"/><path d="${d}" class="walked${tip?' fresh-ink':''}"/>`);
+        return;
+      }
+      const open=(from?.id??undefined)===here&&reachable.has(to.id);
+      const state=open?'next':(from?from.floor<r.floor:!!here)?'faded':'';
+      const [x1,y1]=a,[x2,y2]=b;
+      paths.push(`<path d="M${x1} ${y1}Q${(x1+x2)/2} ${(y1+y2)/2+bend} ${x2} ${y2}" class="${state}"/>`);
     };
-    const links=[];
-    for(const room of r.rooms[0]) links.push({d:curve(start,spots.get(room.id),room.seed),state:!here&&reachable.includes(room.id)?'next':here?'faded':''});
+    for(const room of r.rooms[0]) addLink(null,room,room.seed);
     r.rooms.slice(0,-1).forEach((layer,i)=>layer.forEach(room=>r.rooms[i+1].filter(next=>routeLink(room,next,r.rooms[i+1])).forEach(next=>{
-      const walked=r.visits.includes(room.id)&&r.visits.includes(next.id);
-      const open=room.id===here&&reachable.includes(next.id);
-      links.push({d:curve(spots.get(room.id),spots.get(next.id),room.seed^next.seed),state:walked?'walked':open?'next':''});
+      addLink(room,next,room.seed^next.seed);
     })));
-    const paths=links.map(l=>`<path d="${l.d}" class="${l.state}"/>`).join('');
     const nodes=r.rooms.flat().map(room=>{
-      const item=A.ROOMS[room.type],[x,y]=spots.get(room.id),ok=reachable.includes(room.id),done=r.visits.includes(room.id);
+      const item=A.ROOMS[room.type],[x,y]=spots.get(room.id),ok=reachable.has(room.id),done=visitedFrom.has(room.id);
       const state=ok?'reachable':done?'visited':room.floor<r.floor?'skipped':'ahead';
-      return `<button class="route-node ${room.type} ${state}" data-act="room" data-id="${room.id}" style="--x:${x}%;--y:${y}%" ${ok?'':'disabled'}
-        ${tipAttrs(item.name,'Room '+(room.floor+1)+(ok?' · Reachable':done?' · Cleared':''))}>${mapIcon(room.type)}${done?mapIcon('visited','map-mark'):''}
-        ${room.id===here?mapIcon('here','map-seal'):''}${ok?`<span class="route-label">${item.name}</span>`:''}</button>`;
+      const mark=done?`<svg class="route-scribble${room.id===fresh?' fresh':''}" viewBox="0 0 56 56" aria-hidden="true">
+        <path pathLength="1" d="${routeScribbles[(room.seed>>>0)%routeScribbles.length]}"/></svg>`:'';
+      return `<button class="route-node ${room.type} ${state}" data-act="room" data-id="${room.id}" style="--x:${x}%;--y:${y}%" ${ok&&!fresh?'':'disabled'}
+        ${tipAttrs(item.name,'Room '+(room.floor+1)+(ok?' · Reachable':done?' · Cleared':''))}>${mapIcon(room.type)}${mark}
+        ${ok?`<span class="route-label">${item.name}</span>`:''}</button>`;
     }).join('');
-    const entrance=here?'':`<span class="route-entrance" style="--x:${start[0]}%;--y:${start[1]}%">${mapIcon('here','map-seal')}</span>`;
+    const entrance=`<span class="route-entrance" style="--x:${start[0]}%;--y:${start[1]}%">${mapIcon('entrance','map-seal')}</span>`;
     const legend=['battle','elite','treasure','camp','event','boss'].map(type=>`<li>${mapIcon(type,'legend-icon')}<span>${A.ROOMS[type].name}</span></li>`).join('');
     const boons=[r.relic&&A.RELICS[r.relic]?.name,r.ward&&'Ward +'+r.ward+' Shield',r.trained&&'Trained +'+r.trained*A.ROOM_EFFECTS.train+' attack'].filter(Boolean);
     const floor='Floor '+Math.min(r.rooms.length,r.floor+1)+' of '+r.rooms.length;
     set(`${top(floor,'hub',true)}<div class="route-screen">
       <div class="route-viewport"><section class="route-table" aria-label="Dungeon Route"><div class="route-sheet">
-        <div class="route-plot">
-          <svg class="route-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
+        <div class="route-plot"${fresh?` data-drawing aria-busy="true" style="--ink-draw:${routeInkTime.line}ms;--ink-mark:${routeInkTime.scribble}ms"`:''}>
+          <svg class="route-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths.join('')+trail.join('')}</svg>
           ${entrance}${nodes}
         </div>
         <ul class="route-key" aria-label="Map legend">${legend}</ul>
@@ -1150,11 +1192,20 @@
       status.querySelector('summary').focus();
     });
     const viewport=root.querySelector('.route-viewport');
-    const next=viewport.querySelector('.route-node.reachable');
+    const plot=viewport.querySelector('.route-plot');
+    const next=fresh?plot.querySelector('.route-scribble.fresh').closest('button'):plot.querySelector('.route-node.reachable');
     if(next&&viewport.scrollWidth>viewport.clientWidth) {
       const room=next.getBoundingClientRect(),frame=viewport.getBoundingClientRect();
       viewport.scrollLeft=room.left-frame.left+(room.width-frame.width)/2;
     }
+    if(fresh) setTimeout(()=>{
+      if(!plot.isConnected) return;
+      plot.removeAttribute('data-drawing');
+      plot.removeAttribute('aria-busy');
+      for(const node of plot.querySelectorAll('.route-node.reachable')) node.disabled=false;
+      for(const ink of plot.querySelectorAll('.fresh-ink,.fresh-pressure,.route-scribble.fresh'))
+        ink.classList.remove('fresh-ink','fresh-pressure','fresh');
+    },routeInkTime.line+routeInkTime.scribble+routeInkTime.hold);
   }
 
   function saveFormation(run) {
@@ -1983,7 +2034,7 @@
       const choice=el.dataset.id;
       if(A.utility(p,choice)){cue(choice==='heal'?'heal':choice==='open'?'coin':'buff');save();runScreen();}
     },
-    nextRoom:()=>{if(p.run?.mode==='reward'&&!A.relicPending(p)){p.run.mode='map';save();show('map');}},
+    nextRoom:()=>{if(p.run?.mode==='reward'&&!A.relicPending(p)){p.run.mode='map';save();show('map',{drawRouteClear:true});}},
     collect:()=>{if(p.run?.mode==='end'&&!A.relicPending(p)){A.endRun(p);resetPartySelection();save();show('hub');}},
     collectPacks:()=>{if(p.run?.mode==='end'&&!A.relicPending(p)){A.endRun(p);resetPartySelection();save();show('packs');}},
     abandon:()=>modal('End this expedition?',`<p>Your banked rewards stay in your collection. The expedition closes.</p>${button('confirmAbandon','End expedition','danger')}`),
