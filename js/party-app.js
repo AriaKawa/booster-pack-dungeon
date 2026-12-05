@@ -349,12 +349,15 @@
     const portraits=ids.map((id,index)=>{
       const hero=A.HEROES[id],locked=index>=available.length;
       return `<button type="button" class="camp-starter-unit" data-act="pickCampStarter" data-id="${id}"
-        aria-pressed="${id===selected}" ${locked?'aria-disabled="true"':''} ${tipAttrs(hero.name,locked?'Locked':hero.role)}>
+        aria-pressed="${id===selected}" ${locked?'aria-disabled="true"':'data-party-hero="'+id+'"'} ${tipAttrs(hero.name,locked?'Locked':hero.role)}>
         ${sprite(id)}
       </button>`;
     }).join('');
-    starterDialog.innerHTML=`<h2 id="camp-starter-title">Choose Starter</h2>
-      <button type="button" class="camp-starter-close" data-act="closeCampStarter" aria-label="Close character picker" autofocus>×</button>
+    starterDialog.innerHTML=`<header class="camp-starter-header">
+      <h2 id="camp-starter-title">Choose Starter</h2>
+      <div class="camp-starter-tools">${partyDetailSwitch()}
+        <button type="button" class="camp-starter-close" data-act="closeCampStarter" aria-label="Close character picker" autofocus>×</button>
+      </div></header>
       <div class="camp-starter-grid" role="group" aria-label="Starter characters">${portraits}</div>`;
     starterDialog.showModal();
     trigger.setAttribute('aria-expanded','true');
@@ -497,13 +500,14 @@
     if(!A.canStartWith(p,hero.id)) return tipAttrs('Undiscovered',hero.role+' · '+rarity);
     return tipAttrs(hero.name,hero.role+' · '+rarity)+' data-party-hero="'+hero.id+'"';
   }
-  function detailedPartyTip(id,info) {
+  function detailedPartyTip(id) {
+    const hero=A.HEROES[id];
     const {level,talents}=A.heroProgress(p,id);
     const stats=heroStats(id);
     const member=p.run?.party.find(hero=>hero.id===id);
     const health=member?member.hp+'/'+A.runMaxHP(p.run,member):stats.hp;
-    const lines=info+' · Lv '+level+'\n'+health+' HP · '+stats.power+' ATK · '+Number(stats.range.toFixed(2))+' range';
-    return '<span class="party-tip-stats">'+html(lines)+'</span>'+kitBlock(A.HEROES[id],talents,'party-tip-kit');
+    const lines=hero.role+' · '+A.RARITIES[hero.rarity].name+' · Lv '+level+'\n'+health+' HP · '+stats.power+' ATK · '+Number(stats.range.toFixed(2))+' range';
+    return '<span class="party-tip-stats">'+html(lines)+'</span>'+kitBlock(hero,talents,'party-tip-kit');
   }
   function starterParty() {
     const selected=A.selectedStarter(p),hero=A.HEROES[selected];
@@ -1022,7 +1026,7 @@
     if(tip.parentElement!==tipHost) tipHost.append(tip);
     const detailed=p.settings.partyDetailed&&target.dataset.partyHero;
     tip.innerHTML='<strong>'+html(target.dataset.tip)+'</strong>'+
-      (detailed?detailedPartyTip(detailed,target.dataset.explain):
+      (detailed?detailedPartyTip(detailed):
         (target.dataset.explain?'<span>'+html(target.dataset.explain)+'</span>':'')+
         (target.dataset.foot?'<em>'+html(target.dataset.foot)+'</em>':''));
     tip.classList.toggle('party-tip-detailed',!!detailed);
