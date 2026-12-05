@@ -1787,15 +1787,18 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
 .camp-armory .camp-armory-filter:is([aria-pressed=true],:hover,:focus-visible){color:#fff0cb}
 .camp-armory .camp-armory-filter[aria-pressed=true]{text-decoration:underline;text-underline-offset:.25em}
 .camp-armory-grid{
-  display:flex;align-content:center;justify-content:center;flex-wrap:wrap;gap:clamp(9px,2vw,21px);
-  min-height:clamp(145px,27dvh,225px);padding:clamp(14px,3dvh,26px) 4px
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));justify-items:center;
+  align-content:start;gap:clamp(4px,.7vw,10px);margin-top:clamp(9px,2dvh,18px);padding:4px;
+  max-height:min(48dvh,410px);overflow-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;
+  scrollbar-color:#787c69 transparent;overscroll-behavior:contain
 }
 .camp-armory .camp-armory-item{
-  display:grid;place-items:center;width:clamp(53px,8vw,83px);aspect-ratio:1;min-height:0;padding:8px;
+  display:grid;place-items:center;width:100%;aspect-ratio:1;min-height:0;padding:5px;
   background:transparent;border:1px solid transparent;box-shadow:none;clip-path:none;border-radius:10px
 }
 .camp-armory-icon{
-  display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;
+  display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;
+  background-image:var(--armory-art);background-size:var(--armory-scale);background-repeat:no-repeat;
   filter:drop-shadow(0 3px 3px #080c0b)
 }
 .camp-armory .camp-armory-item:not([aria-disabled=true]):is(:hover,:focus-visible){border-color:#e5ddbbad}
@@ -1803,7 +1806,9 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
   background:#54755236;border-color:#a9db9c;box-shadow:0 0 11px #77bd7a66,inset 0 0 9px #83d48238
 }
 .camp-armory .camp-armory-item[aria-disabled=true]{opacity:.52;cursor:default}
-.camp-armory-empty{align-self:center;color:#ede8d5;text-align:center}
+.camp-armory .camp-armory-item.unowned{opacity:1;cursor:help}
+.camp-armory-item.unowned .camp-armory-icon{filter:brightness(0) drop-shadow(0 1px 1px #d2d0b65c)}
+.camp-armory-item.unowned:is(:hover,:focus-visible) .camp-armory-icon{filter:brightness(0) drop-shadow(0 0 2px #f3e5bbab)}
 
 /* The pre-run tavern uses the floor itself for the party and the complete roster. */
 .party-detail-switch{

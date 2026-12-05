@@ -1015,31 +1015,43 @@
   const gearFilters=[['All','cards'],['Weapon','blade'],['Armor','mail'],['Charm','ring']];
   const armoryHero=()=>p.run?(p.party.includes(p.run.starter?.hero)?p.run.starter.hero:p.party[0]):A.selectedStarter(p);
   function armoryItems(filter) {
-    const hero=armoryHero(),equipped=A.equipped(p,hero);
-    const items=Object.values(A.GEAR).filter(item=>A.canUseGear(p,hero,item.id)&&(filter==='All'||item.slot===filter));
-    return items.map(item=>{
+    const hero=armoryHero(),equipped=A.equipped(p,hero),{columns,rows}=A.media.gearAtlas();
+    const found=[], locked=[];
+    const items=Object.values(A.GEAR).filter(item=>filter==='All'||item.slot===filter);
+    for(const item of items) {
+      const owned=A.canUseGear(p,hero,item.id);
       const selected=item.id===equipped;
       const fits=A.canFitGear(hero,item.id);
-      const detail=[gearText(item),item.trigger&&A.TRIGGERS[item.trigger],selected?'Equipped':!fits?'Fits Rangers, Mages and Supports':null].filter(Boolean).join(' · ');
-      return button('equipCampItem',itemArt(item.id,'gear','camp-armory-icon'),'camp-armory-item',
-        `data-id="${item.id}" aria-pressed="${selected}" ${fits&&A.canManage(p)?'':'aria-disabled="true"'} ${tipAttrs(item.name,detail)}`);
-    }).join('')||'<p class="camp-armory-empty">No equipment in this category yet.</p>';
+      const name=owned?item.name:`Undiscovered ${item.slot.toLowerCase()}`;
+      const detail=owned?[gearText(item),item.trigger&&A.TRIGGERS[item.trigger],selected?'Equipped':!fits?'Fits Rangers, Mages and Supports':null].filter(Boolean).join(' · '):
+        `${A.RARITIES[item.rarity].name} · Find in Armory packs or forge with shards`;
+      const [row,column]=item.id.slice(1).split('_').map(Number);
+      const art=`<span class="camp-armory-icon" aria-hidden="true" style="background-position:${column*100/(columns-1)}% ${row*100/(rows-1)}%"></span>`;
+      const available=owned&&fits&&A.canManage(p);
+      (owned?found:locked).push(button('equipCampItem',art,`camp-armory-item${owned?'':' unowned'}`,
+        `data-id="${item.id}" aria-pressed="${selected}" ${available?'':'aria-disabled="true"'} ${tipAttrs(name,detail)}`));
+    }
+    return found.join('')+locked.join('');
   }
   function openCampArmory(trigger) {
     campOverlayMode('camp-armory');
     const filters=gearFilters.map(([key,glyph])=>button('filterCampArmory',icon(glyph)+(key==='Weapon'?'Weapons':key),
       'camp-armory-filter',`data-id="${key}" aria-pressed="${key==='All'}"`)).join('');
+    const {src,columns,rows}=A.media.gearAtlas();
     campDialog.innerHTML=`<div class="camp-shop-surface${managementBackdrop()}">
       ${campShopHeader('camp-armory-title','Armory')}
       <div class="camp-armory-filters" role="group" aria-label="Equipment categories">${filters}</div>
-      <div class="camp-armory-grid" role="group" aria-label="Equipment">${armoryItems('All')}</div></div>`;
+      <div class="camp-armory-grid" role="group" aria-label="Equipment"
+        style="--armory-art:url('${attr(src)}');--armory-scale:${columns*100}% ${rows*100}%">${armoryItems('All')}</div></div>`;
     showCampOverlay(trigger,'camp-armory-title',[campArmoryURL()]);
   }
   function filterCampArmory(control) {
     hideTip();
     control.parentElement.querySelector('[aria-pressed="true"]').setAttribute('aria-pressed','false');
     control.setAttribute('aria-pressed','true');
-    campDialog.querySelector('.camp-armory-grid').innerHTML=armoryItems(control.dataset.id);
+    const grid=campDialog.querySelector('.camp-armory-grid');
+    grid.innerHTML=armoryItems(control.dataset.id);
+    grid.scrollTop=0;
   }
   function equipCampItem(control) {
     if(control.getAttribute('aria-pressed')==='true') return;

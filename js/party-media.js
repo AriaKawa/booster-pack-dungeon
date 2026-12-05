@@ -220,6 +220,10 @@
       const [base,affix]=id.slice(1).split('_').map(Number);
       return this.url('gear',base*10+affix);
     },
+    gearAtlas() {
+      const [columns,,height]=sheets.gear;
+      return {src:images.gear.src,columns,rows:images.gear.naturalHeight/height};
+    },
     packURL(id) { return (A.PACKS[id]||A.STARTER_PACKS[id])?.art||this.url('packs',packs.indexOf(id)); },
   };
 })(globalThis.ArenaParty);
