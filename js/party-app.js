@@ -1,6 +1,7 @@
 // Screens and input for Booster Pack Dungeon's party campaign.
 (function (A, B) {
   const p=A.load(), root=document.getElementById('game'), dialog=document.getElementById('dialog');
+  const starterDialog=document.getElementById('camp-starter-dialog');
   const state={screen:'hub',role:'All',owned:true,slot:0,partyPick:null,addSlot:false,gearHero:p.run?p.party[0]:A.selectedStarter(p),skillHero:p.party[0],gearSlot:'All',gearOwned:true,
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
@@ -167,6 +168,7 @@
   }
   function show(name) {
     if(dialog.open) dialog.close();
+    if(starterDialog.open) starterDialog.close();
     document.getElementById('notices').replaceChildren();
     state.battle=null;
     if(name!=='roster') state.addSlot=false;
@@ -319,7 +321,7 @@
     const resumable=!!(p.run||p.draft),starter=A.selectedStarter(p);
     const item=(act,name,medal,count)=>`<button class="hub-shortcut" data-act="go" data-to="${act}">${med(medal)}<span>${name}</span>${count?`<b class="bubble">${count}</b>`:''}</button>`;
     set(`<div class="clearing"><div class="clearing-art">
-      <button type="button" class="camp-hero-picker" data-act="campStarter" aria-label="Choose starting character · ${attr(A.HEROES[starter].name)}">
+      <button type="button" class="camp-hero-picker" data-act="campStarter" aria-haspopup="dialog" aria-controls="camp-starter-dialog" aria-expanded="false" aria-label="Choose starting character · ${attr(A.HEROES[starter].name)}">
         <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=seat4"
           width="500" height="500" alt="" decoding="async" draggable="false">
       </button>
@@ -335,6 +337,23 @@
       <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('merchant','Packs','pack',permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0))}${item('party','Party','cards')}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
     const picker=root.querySelector('.camp-hero-picker');
     cancelCampIdle=A.mountCampIdle(picker.querySelector('img'),picker);
+  }
+  function openCampStarter(trigger) {
+    hideTip();
+    const selected=A.selectedStarter(p), available=A.starterRoster(p);
+    const ids=[...available,...Object.keys(A.HEROES).filter(id=>!A.canStartWith(p,id))];
+    const portraits=ids.map((id,index)=>{
+      const hero=A.HEROES[id],locked=index>=available.length;
+      return `<button type="button" class="camp-starter-unit" data-act="pickCampStarter" data-id="${id}"
+        aria-pressed="${id===selected}" ${locked?'aria-disabled="true"':''} ${tipAttrs(hero.name,locked?'Locked':hero.role)}>
+        ${sprite(id)}
+      </button>`;
+    }).join('');
+    starterDialog.innerHTML=`<h2 id="camp-starter-title">Choose Starter</h2>
+      <button type="button" class="camp-starter-close" data-act="closeCampStarter" aria-label="Close character picker" autofocus>×</button>
+      <div class="camp-starter-grid" role="group" aria-label="Starter characters">${portraits}</div>`;
+    starterDialog.showModal();
+    trigger.setAttribute('aria-expanded','true');
   }
   function campTree() {
     const points=A.campPoints(p);
@@ -990,6 +1009,8 @@
   function showTip(target) {
     if(!target||tipTarget===target||document.body.classList.contains('loadout-dragging')) return;
     hideTip();tipTarget=target;
+    const tipHost=starterDialog.contains(target)?starterDialog:document.body;
+    if(tip.parentElement!==tipHost) tipHost.append(tip);
     tip.innerHTML='<strong>'+html(target.dataset.tip)+'</strong>'+
       (target.dataset.explain?'<span>'+html(target.dataset.explain)+'</span>':'')+
       (target.dataset.foot?'<em>'+html(target.dataset.foot)+'</em>':'');
@@ -1352,7 +1373,7 @@
     const {kind,id}=payload;
     let changed;
     if(target.starter) {
-      changed=A.chooseStarter(p,id,{nextRun:state.screen==='starterPicker'});
+      changed=A.chooseStarter(p,id);
       if(changed&&!p.run) state.gearHero=id;
     } else if(kind==='gear') {
       changed=target.remove?A.unequip(p,payload.owner,id):A.equip(p,target.hero,id);
@@ -1672,11 +1693,11 @@
     if(accepted) afterStarterChoice();
     else cue('deny');
   }
-  const screens={hub,difficulty,campTree,packs:shop,merchant,party,starterPicker:starterParty,opening,starterDraft,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
+  const screens={hub,difficulty,campTree,packs:shop,merchant,party,opening,starterDraft,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
   function refreshManagement() {
     const name=state.screen;
     if(name==='roster'||name==='gear') screens[name](true);
-    else if(name==='starterPicker'||currentTab(name)) screens[name]();
+    else if(currentTab(name)) screens[name]();
   }
   const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another']);
   const commands={
@@ -1690,7 +1711,7 @@
     },
     selectStarter:el=>{
       const id=el.dataset.id,restore=el.matches(':focus-visible');
-      if(!A.chooseStarter(p,id,{nextRun:state.screen==='starterPicker'}))return;
+      if(!A.chooseStarter(p,id))return;
       const scroll=window.scrollY;
       if(!p.run) state.gearHero=id;
       save();starterParty();
@@ -1700,18 +1721,22 @@
     addSlot:()=>{if(A.canAddHero(p)){state.addSlot=true;show('roster');}},
     learnCamp:el=>updateCampNode(el),
     focusCamp:el=>updateCampNode(el,true),
-    campStarter:el=>{
-      const keyboard=el.matches(':focus-visible');
-      show('starterPicker');
-      if(keyboard) root.querySelector('.starter-roster-hero.current')?.focus({preventScroll:true});
+    campStarter:openCampStarter,
+    closeCampStarter:()=>starterDialog.close(),
+    pickCampStarter:el=>{
+      const id=el.dataset.id, keyboard=el.matches(':focus-visible');
+      if(!A.chooseStarter(p,id,{nextRun:true})) return;
+      if(!p.run) state.gearHero=id;
+      save();
+      starterDialog.close();
+      hub();
+      if(keyboard) root.querySelector('.camp-hero-picker')?.focus({preventScroll:true});
     },
     go:el=>{
       const restore=el.classList.contains('manage-tab')&&el.matches(':focus-visible');
-      const returnToPortrait=state.screen==='starterPicker'&&el.dataset.to==='hub'&&el.matches(':focus-visible');
       if(el.dataset.to==='gear'&&!p.run){state.gearHero=A.selectedStarter(p);state.gearSlot='All';}
       show(el.dataset.to);
       if(restore) root.querySelector('.manage-tab[aria-current="page"]')?.focus({preventScroll:true});
-      if(returnToPortrait) root.querySelector('.camp-hero-picker')?.focus({preventScroll:true});
     },
     options, help, odds, close:()=>dialog.close(), sound:changeSound,
     settingsTab:el=>selectSettingsTab(el.dataset.id,true),
@@ -1922,24 +1947,35 @@
     const el=event.target.closest('[data-act]');
     const act=el?.dataset.act;
     if(!act || !Object.hasOwn(commands,act) || el.disabled || el.getAttribute('aria-disabled')==='true') return;
-    if(!customSound.has(act)) cue(act==='go'||act==='close'?'back':'click');
+    if(!customSound.has(act)) cue(act==='go'||act==='close'||act==='closeCampStarter'?'back':'click');
     commands[act](el);
   }
   root.addEventListener('click',dispatch);dialog.addEventListener('click',dispatch);
+  starterDialog.addEventListener('click',dispatch);
+  starterDialog.addEventListener('cancel',()=>cue('back'));
+  starterDialog.addEventListener('close',()=>{
+    if(starterDialog.open) return;
+    hideTip();
+    if(tip.parentElement===starterDialog) document.body.append(tip);
+    root.querySelector('.camp-hero-picker')?.setAttribute('aria-expanded','false');
+  });
   dialog.addEventListener('dragstart',event=>event.preventDefault());
   let treeTick=0;
-  root.addEventListener('pointerover',event=>{
+  function pointerTip(event) {
     const target=event.target.closest('[data-tip]');
     if(target && target!==tipTarget && target.classList.contains('talent-node') && performance.now()-treeTick>70) {
       treeTick=performance.now();cue('treeHover');
     }
     showTip(target);
-  });
-  root.addEventListener('focusin',event=>showTip(event.target.closest('[data-tip]')));
-  root.addEventListener('pointerout',event=>{
-    if(tipTarget&&!tipTarget.contains(event.relatedTarget)&&!tipTarget.matches(':focus-visible')) hideTip();
-  });
-  root.addEventListener('focusout',event=>{if(event.target===tipTarget) hideTip();});
+  }
+  for(const host of [root,starterDialog]) {
+    host.addEventListener('pointerover',pointerTip);
+    host.addEventListener('focusin',event=>showTip(event.target.closest('[data-tip]')));
+    host.addEventListener('pointerout',event=>{
+      if(tipTarget&&!tipTarget.contains(event.relatedTarget)&&!tipTarget.matches(':focus-visible')) hideTip();
+    });
+    host.addEventListener('focusout',event=>{if(event.target===tipTarget) hideTip();});
+  }
   addEventListener('resize',hideTip);
   addEventListener('scroll',hideTip,{capture:true,passive:true});
   document.addEventListener('keydown',event=>{if(event.key==='Escape') hideTip();});

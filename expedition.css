@@ -132,6 +132,77 @@
   filter:brightness(1.14) drop-shadow(0 0 4px #ffad68b3)
 }
 #game.hub .camp-occupant[data-idle-active]{visibility:hidden}
+#camp-starter-dialog{
+  width:min(60vw,1000px);max-width:calc(100% - 20px);max-height:calc(100dvh - 24px);
+  padding:clamp(15px,2.05vw,34px) clamp(15px,2.5vw,42px) clamp(14px,1.65vw,27px);
+  margin:auto;border:0;border-radius:14px;background:none;color:#f1e2bd;isolation:isolate;
+  overflow:auto;scrollbar-color:#73716c #262626;
+}
+#camp-starter-dialog::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  border:clamp(18px,2vw,30px) solid transparent;
+  border-image:url('assets/open-trail/camp-starter-frame.webp') 32 fill stretch;
+  filter:grayscale(1) brightness(1.2);
+}
+#camp-starter-dialog::backdrop{
+  background:rgb(0 0 0 / 45%);backdrop-filter:saturate(.34) brightness(.73);
+}
+body:has(#camp-starter-dialog[open]){overflow:hidden}
+#camp-starter-title{
+  margin:0 0 clamp(7px,1.12vw,18px);padding-inline:30px;text-align:center;color:inherit;
+  font:400 clamp(24px,3.2vw,52px)/1 'Vault Small',sans-serif;letter-spacing:.045em;
+  text-shadow:0 2px #151515,0 3px #151515;
+}
+.camp-starter-close{
+  position:absolute;top:clamp(9px,1.2vw,18px);right:clamp(10px,1.35vw,21px);
+  width:36px;height:36px;padding:0;border:0;border-radius:6px;background:none;
+  color:#aba59a;font:400 30px/1 'Vault Small',sans-serif;
+}
+.camp-starter-close:hover{color:#f1e2bd}
+.camp-starter-grid{
+  display:grid;grid-template-columns:repeat(14,minmax(0,1fr));
+  gap:clamp(2px,.25vw,4px);
+}
+.camp-starter-unit{
+  position:relative;display:grid;place-items:end center;min-width:0;aspect-ratio:.94;
+  padding:0;border:0;border-radius:4px;background:none;
+}
+.camp-starter-unit .sprite{
+  z-index:1;width:100%;height:100%;object-fit:contain;pointer-events:none;image-rendering:pixelated;
+  transition:filter .12s ease,transform .12s ease;
+}
+.camp-starter-unit[aria-disabled="true"]{cursor:default}
+.camp-starter-unit[aria-disabled="true"] .sprite{filter:brightness(0);opacity:.93}
+.camp-starter-unit[aria-pressed="true"]{
+  background:radial-gradient(ellipse at 50% 68%,#c4a16250 4%,transparent 76%);
+}
+.camp-starter-unit[aria-pressed="true"]::after{
+  content:"";position:absolute;bottom:0;left:31%;width:38%;height:2px;border-radius:1px;background:#d5ac67;
+}
+.camp-starter-unit:not([aria-disabled="true"]):is(:hover,:focus-visible) .sprite{
+  transform:translateY(-2px);filter:brightness(1.17) drop-shadow(0 1px 2px #f3ce7c7c);
+}
+#camp-starter-dialog #party-tooltip{
+  padding:7px 10px;border:1px solid #68645d;border-radius:7px;
+  background:#272625;color:#f1e2bd;box-shadow:0 4px 12px #000a;
+}
+#camp-starter-dialog #party-tooltip :is(strong,span){
+  margin:0;padding:0;border:0;background:none;box-shadow:none;text-transform:none;letter-spacing:0;
+}
+#camp-starter-dialog #party-tooltip strong{font:400 20px/1 'Vault Small',sans-serif}
+#camp-starter-dialog #party-tooltip span{margin-top:3px;color:#c8c1b5}
+@media(max-width:1000px){
+  #camp-starter-dialog{width:min(76vw,630px)}
+}
+@media(max-width:600px){
+  #camp-starter-dialog{width:min(94vw,420px)}
+  .camp-starter-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .camp-starter-unit{height:clamp(36px,12.5vw,44px);aspect-ratio:auto}
+  .camp-starter-unit .sprite{max-width:44px}
+}
+@media(prefers-reduced-motion:reduce){
+  .camp-starter-unit .sprite{transition:none}
+}
 #game.hub .camp-fire{
   position:absolute;left:6.82%;top:76.1%;width:7.18%;aspect-ratio:40/44;
   transform:translate(-50%,-100%);image-rendering:pixelated;
