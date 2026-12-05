@@ -7,10 +7,10 @@
   <title>Booster Pack Dungeon</title>
   <link rel="icon" type="image/png" href="assets/arena/favicon.png">
   <link rel="stylesheet" href="party.css?v=fullscreen-home1">
-  <link rel="stylesheet" href="expedition.css?v=armory-catalog1">
+  <link rel="stylesheet" href="expedition.css?v=camp-smooth1">
   <link rel="stylesheet" href="settings.css?v=bronze1">
   <link rel="stylesheet" href="corners.css?v=new-run-slate1">
-  <link rel="preload" href="assets/open-trail/clearing-pixel-camp.webp" as="image">
+  <link rel="preload" href="assets/open-trail/clearing-pixel-camp.webp?v=camp-smooth1" as="image">
   <link rel="preload" href="assets/open-trail/camp-starter-frame.webp" as="image" fetchpriority="low">
   <link rel="preload" href="assets/ui/packs-tent.webp" as="image" fetchpriority="low">
   <link rel="prefetch" href="assets/ui/pack-vault.webp" as="image">
@@ -18,16 +18,6 @@
   <link rel="prefetch" href="assets/ui/pack-card-back.webp" as="image">
 </head>
 <body>
-  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
-    <filter id="camp-ember-grade" color-interpolation-filters="sRGB">
-      <feColorMatrix type="saturate" values="1.38"/>
-      <feComponentTransfer>
-        <feFuncR type="table" tableValues="0.018 .137 .315 .550 .765 .940 1"/>
-        <feFuncG type="table" tableValues="0.024 .156 .333 .550 .755 .935 1"/>
-        <feFuncB type="table" tableValues="0.028 .156 .306 .493 .693 .880 1"/>
-      </feComponentTransfer>
-    </filter>
-  </svg>
   <main id="game"><div class="asset-error"><p>Loading the dungeonâ€¦</p></div></main>
   <dialog id="dialog" aria-label="Game details"></dialog>
   <dialog id="camp-starter-dialog" aria-labelledby="camp-starter-title" closedby="any"></dialog>
@@ -54,7 +44,7 @@
   <script src="js/party-vfx.js?v=enemy-motion2"></script>
   <script src="js/party-art.js?v=tavern-mana1"></script>
   <script src="js/party-drag.js?v=interaction1"></script>
-  <script src="js/party-camp-idle.js?v=camp-art-ready1"></script>
-  <script src="js/party-app.js?v=armory-catalog1"></script>
+  <script src="js/party-camp-idle.js?v=camp-smooth1"></script>
+  <script src="js/party-app.js?v=camp-smooth1"></script>
 </body>
 </html>

@@ -13,6 +13,9 @@
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
   let screenVersion=0,arenaObserver=null,cancelLoadoutDrag=null,cancelCampIdle=null;
+  const syncCampVisibility=()=>root.toggleAttribute('data-camp-hidden',document.hidden);
+  document.addEventListener('visibilitychange',syncCampVisibility);
+  syncCampVisibility();
   const tip=document.createElement('div');
   tip.id='party-tooltip';tip.setAttribute('role','tooltip');tip.hidden=true;
   document.body.append(tip);
@@ -360,7 +363,7 @@
     const item=(act,name,medal,count)=>`<button type="button" class="hub-shortcut" data-act="${act}" aria-label="${name}" aria-haspopup="dialog" aria-controls="${campDialog.id}" aria-expanded="false">${med(medal)}<span>${name}</span>${count===undefined?'':`<b class="bubble"${count?'':' hidden'}>${count}</b>`}</button>`;
     set(`<div class="clearing"><div class="clearing-art">
       <button type="button" class="camp-hero-picker" data-act="campStarter" aria-haspopup="dialog" aria-controls="camp-starter-dialog" aria-expanded="false" aria-label="Choose starting character · ${attr(A.HEROES[starter].name)}">
-        <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=seat-mattes1"
+        <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=camp-smooth1"
           width="500" height="500" alt="" decoding="async" draggable="false">
       </button>
       <i class="camp-fire" aria-hidden="true"><span class="camp-fire-frames"></span></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
@@ -376,7 +379,7 @@
         ${item('campUpgrades','Upgrades','crown',A.campPoints(p))}
       </nav>`,'hub');
     const picker=root.querySelector('.camp-hero-picker');
-    cancelCampIdle=A.mountCampIdle(picker.querySelector('img'),picker,campDialog);
+    cancelCampIdle=A.mountCampIdle(picker.querySelector('img'),picker,[campDialog,dialog]);
     warmCampOverlays();
   }
   async function showCampOverlay(trigger,title,backdrops=[]) {

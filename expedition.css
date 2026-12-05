@@ -98,11 +98,9 @@
   width:max(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941;
   transform:translate(calc(-1 * var(--camp-x)),calc(-1 * var(--camp-y)))
 }
-/* Grade the static background separately so the fire and portrait do not repaint it. */
 #game.hub .clearing-art::before{
   content:"";position:absolute;inset:0;pointer-events:none;
-  background:url('assets/open-trail/clearing-pixel-camp.webp') center/100% 100% no-repeat;
-  filter:url(#camp-ember-grade)
+  background:url('assets/open-trail/clearing-pixel-camp.webp?v=camp-smooth1') center/100% 100% no-repeat
 }
 #game.hub .clearing-art::after{
   content:"";position:absolute;left:6.82%;top:76.1%;width:32%;aspect-ratio:1.55;
@@ -124,10 +122,10 @@
 #game.hub .camp-hero-picker[data-hero-ready]:focus-visible{outline:none}
 #game.hub .camp-occupant{
   position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
-  image-rendering:pixelated;filter:url(#camp-ember-grade);transition:filter .14s ease;
+  image-rendering:pixelated;transition:filter .14s ease;
 }
 #game.hub .camp-hero-picker:is([data-hero-hover],:focus-visible) .camp-occupant{
-  filter:url(#camp-ember-grade) brightness(1.14) drop-shadow(0 0 4px #ffad68b3)
+  filter:brightness(1.14)
 }
 #game.hub .camp-occupant[data-idle-active]{visibility:hidden}
 #camp-starter-dialog{
@@ -143,7 +141,7 @@
   filter:grayscale(1) brightness(1.2);
 }
 #camp-starter-dialog::backdrop{
-  background:rgb(0 0 0 / 45%);backdrop-filter:saturate(.34) brightness(.73);
+  background:rgb(9 12 11 / 62%);
 }
 body:has(#camp-starter-dialog[open]){overflow:hidden}
 .camp-starter-header{
@@ -217,11 +215,11 @@ body:has(#camp-starter-dialog[open]){overflow:hidden}
   transform:translate(-50%,-100%);pointer-events:none
 }
 #game.hub .camp-fire-frames{
-  position:absolute;inset:0;overflow:hidden;contain:paint;filter:url(#camp-ember-grade)
+  position:absolute;inset:0;overflow:hidden;contain:paint
 }
 #game.hub .camp-fire-frames::before{
   content:"";position:absolute;inset:0 auto 0 0;width:800%;
-  background:url('assets/open-trail/camp-fire-ember.webp') center/100% 100% no-repeat;
+  background:url('assets/open-trail/camp-fire-ember.webp?v=camp-smooth1') center/100% 100% no-repeat;
   image-rendering:pixelated;transform:translateX(0);
   animation:camp-flame 1.16s steps(8,jump-none) infinite
 }
@@ -244,8 +242,8 @@ body:has(#camp-starter-dialog[open]){overflow:hidden}
   #game.hub .camp-fire::before,#game.hub .camp-fire::after{content:none}
   #game.hub .camp-occupant{transition:none}
 }
-body:has(#camp-starter-dialog[open]) #game.hub :is(.clearing-art,.camp-fire-frames,.camp-fire)::before,
-body:has(#camp-starter-dialog[open]) #game.hub :is(.clearing-art,.camp-fire)::after{
+:is(body:has(dialog[open]) #game.hub,#game.hub[data-camp-hidden]) :is(.camp-fire-frames,.camp-fire)::before,
+:is(body:has(dialog[open]) #game.hub,#game.hub[data-camp-hidden]) :is(.clearing-art,.camp-fire)::after{
   animation-play-state:paused
 }
 #game.hub .hub-stats{

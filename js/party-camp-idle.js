@@ -77,19 +77,21 @@
     goblinking: [[83,323,30,27,4,-4,5100,.43]], // Long fur-lined end of the cape
   };
 
-  function breezePatch(context, area) {
+  function breezePatch(context, portrait, area) {
     const [cx, cy, rx, ry, dx, dy, period, phase] = area;
     const left = cx - rx, top = cy - ry;
-    const image = context.getImageData(left, top, 2 * rx + 1, 2 * ry + 1);
-    const source = image.data.slice();
+    const image = context.createImageData(2 * rx + 1, 2 * ry + 1);
     const { width, height } = image;
     const weights = new Float32Array(width * height);
     for(let y = 0; y < height; y++) {
+      const start = ((top + y) * portrait.width + left) * 4;
+      image.data.set(portrait.data.subarray(start, start + width * 4), y * width * 4);
       for(let x = 0; x < width; x++) {
         const edge = Math.max(0, 1 - ((x-rx)/rx)**2 - ((y-ry)/ry)**2);
         weights[y * width + x] = edge * edge;
       }
     }
+    const source = image.data.slice();
     let lastX, lastY;
     return elapsed => {
       const wave = (Math.sin(elapsed / period * 2 * Math.PI + phase) -
@@ -114,8 +116,7 @@
     };
   }
 
-  function bindPortraitHit(button, context, width, height) {
-    const pixels = context.getImageData(0, 0, width, height).data;
+  function bindPortraitHit(button, {data:pixels,width,height}) {
     const hitsHero = event => {
       const box = button.getBoundingClientRect();
       const x = Math.floor((event.clientX - box.left) * width / box.width);
@@ -136,7 +137,7 @@
     button.setAttribute('data-hero-ready', '');
   }
 
-  A.mountCampIdle = (image, picker, overlay) => {
+  A.mountCampIdle = (image, picker, overlays) => {
     const pose = poses[image.dataset.campHero];
     if(!pose) return;
     const media = matchMedia('(prefers-reduced-motion: reduce)');
@@ -144,7 +145,7 @@
     function sync() {
       clearInterval(timer);
       if(!canvas) return;
-      const active = !disposed && !media.matches && !document.hidden && !overlay?.open;
+      const active = !disposed && !media.matches && !document.hidden && !overlays.some(overlay=>overlay.open);
       canvas.hidden = !active;
       image.toggleAttribute('data-idle-active', active);
       if(active) {
@@ -153,7 +154,7 @@
         timer = setInterval(() => {
           const elapsed = performance.now() - start;
           for(const update of updates) update(elapsed);
-        }, 95);
+        }, 125);
       }
     }
     image.decode().then(() => {
@@ -163,26 +164,27 @@
       layer.width = image.naturalWidth;
       layer.height = image.naturalHeight;
       layer.hidden = true;
-      const context = layer.getContext('2d', {willReadFrequently:true});
+      const context = layer.getContext('2d');
       if(!context) return;
       context.drawImage(image, 0, 0);
-      if(picker) bindPortraitHit(picker, context, layer.width, layer.height);
-      updates = pose.map(area => breezePatch(context, area));
+      const portrait = context.getImageData(0, 0, layer.width, layer.height);
+      bindPortraitHit(picker, portrait);
+      updates = pose.map(area => breezePatch(context, portrait, area));
       canvas = layer;
       image.after(canvas);
       sync();
     }, () => {});
     media.addEventListener('change', sync);
     document.addEventListener('visibilitychange', sync);
-    const overlayState=overlay&&new MutationObserver(sync);
-    overlayState?.observe(overlay,{attributes:true,attributeFilter:['open']});
+    const overlayState=new MutationObserver(sync);
+    for(const overlay of overlays) overlayState.observe(overlay,{attributes:true,attributeFilter:['open']});
     return () => {
       disposed = true;
       sync();
       canvas?.remove();
       media.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
-      overlayState?.disconnect();
+      overlayState.disconnect();
     };
   };
 })(globalThis.ArenaParty ||= {});
