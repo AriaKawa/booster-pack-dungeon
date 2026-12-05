@@ -97,20 +97,13 @@
   position:absolute;left:var(--camp-x);top:var(--camp-y);
   width:max(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941;
   transform:translate(calc(-1 * var(--camp-x)),calc(-1 * var(--camp-y)));
-  background:url('assets/open-trail/clearing-stump.webp') center/100% 100% no-repeat;
+  background:url('assets/open-trail/clearing-pixel-camp.webp') center/100% 100% no-repeat;
   filter:url(#camp-ember-grade)
-}
-#game.hub .clearing-art::before{
-  /* The edited art region matches the original 1672 × 941 backdrop coordinates. */
-  content:"";position:absolute;left:73.9234%;top:64.6121%;width:15.3110%;height:26.9926%;
-  background:url('assets/open-trail/camp-small-pack.webp') 0 0/100% 100% no-repeat;
-  mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent),
-    linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);
-  mask-composite:intersect
 }
 #game.hub .clearing::before{
   content:"";position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;
-  background:radial-gradient(ellipse 27% 44% at 7% 74%,#e38136a3 0%,#c668294f 28%,#9c431315 53%,transparent 76%)
+  background:radial-gradient(ellipse 21% 30% at 7% 75%,#eba24f80,#d67a353c 31%,#ad4c1310 56%,transparent 82%);
+  animation:camp-firelight 3.7s ease-in-out infinite alternate
 }
 #game.hub .clearing::after{
   content:"";position:absolute;inset:0;
@@ -204,14 +197,28 @@ body:has(#camp-starter-dialog[open]){overflow:hidden}
   .camp-starter-unit .sprite{transition:none}
 }
 #game.hub .camp-fire{
-  position:absolute;left:6.82%;top:76.1%;width:7.18%;aspect-ratio:40/44;
-  transform:translate(-50%,-100%);image-rendering:pixelated;
-  background:url('assets/open-trail/camp-flame.png') 0 0 / 800% 100% no-repeat;
-  animation:camp-flame 1.08s steps(8,jump-none) infinite
+  position:absolute;left:6.82%;top:76.1%;width:7.18%;aspect-ratio:56/64;
+  transform:translate(-50%,-100%);image-rendering:pixelated;pointer-events:none;
+  background:url('assets/open-trail/camp-fire-ember.webp') 0 0 / 800% 100% no-repeat;
+  animation:camp-flame 1.16s steps(8,jump-none) infinite
+}
+#game.hub .camp-fire::before,#game.hub .camp-fire::after{
+  content:"";position:absolute;left:43%;top:34%;width:3%;aspect-ratio:1;
+  background:#ffc86b;animation:camp-ember 2.6s steps(12,end) infinite
+}
+#game.hub .camp-fire::after{
+  left:56%;top:42%;width:2%;background:#f8994e;animation-delay:-1.3s
 }
 @keyframes camp-flame{to{background-position-x:100%}}
+@keyframes camp-firelight{from{opacity:.84}to{opacity:1}}
+@keyframes camp-ember{
+  0%{opacity:0;transform:translate(0,0)}
+  12%{opacity:.92}
+  64%,100%{opacity:0;transform:translate(580%,-1050%)}
+}
 @media(prefers-reduced-motion:reduce){
-  #game.hub .camp-fire{animation:none}
+  #game.hub .camp-fire,#game.hub .clearing::before{animation:none}
+  #game.hub .camp-fire::before,#game.hub .camp-fire::after{content:none}
   #game.hub .camp-occupant{transition:none}
 }
 #game.hub .hub-stats{
