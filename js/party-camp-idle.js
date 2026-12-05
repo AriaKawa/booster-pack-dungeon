@@ -136,7 +136,7 @@
     button.setAttribute('data-hero-ready', '');
   }
 
-  A.mountCampIdle = (image, picker) => {
+  A.mountCampIdle = (image, picker, overlay) => {
     const pose = poses[image.dataset.campHero];
     if(!pose) return;
     const media = matchMedia('(prefers-reduced-motion: reduce)');
@@ -144,7 +144,7 @@
     function sync() {
       clearInterval(timer);
       if(!canvas) return;
-      const active = !disposed && !media.matches && !document.hidden;
+      const active = !disposed && !media.matches && !document.hidden && !overlay?.open;
       canvas.hidden = !active;
       image.toggleAttribute('data-idle-active', active);
       if(active) {
@@ -174,12 +174,15 @@
     }, () => {});
     media.addEventListener('change', sync);
     document.addEventListener('visibilitychange', sync);
+    const overlayState=overlay&&new MutationObserver(sync);
+    overlayState?.observe(overlay,{attributes:true,attributeFilter:['open']});
     return () => {
       disposed = true;
       sync();
       canvas?.remove();
       media.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
+      overlayState?.disconnect();
     };
   };
 })(globalThis.ArenaParty ||= {});

@@ -3,7 +3,12 @@
   const p=A.load(), root=document.getElementById('game'), dialog=document.getElementById('dialog');
   const campDialog=document.getElementById('camp-starter-dialog');
   let campDialogTrigger=null;
+  let campOverlayRequest=0;
   const campDialogModes=['camp-upgrades','camp-packs','camp-armory'];
+  const campOverlayImages=new Map();
+  const campFrameURL='assets/open-trail/camp-starter-frame.webp';
+  const campPacksURL='assets/ui/packs-tent.webp';
+  const campUpgradesURL='assets/ui/camp-tree-dusk.webp';
   const state={screen:'hub',role:'All',owned:true,slot:0,partyPick:null,addSlot:false,gearHero:p.run?p.party[0]:A.selectedStarter(p),skillHero:p.party[0],gearSlot:'All',gearOwned:true,
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
@@ -126,12 +131,14 @@
     }).join('')+'</div>';
   }
   const partyBackdrops=['chapel','forge','cistern','archive'];
-  function managementBackdrop() {
+  function managementScene() {
     const run=p.run;
     // The final reward retains the boss floor's backdrop after the floor counter advances.
     const floor=run?Math.min(run.floor,run.rooms.length-1):null;
-    return floor===null?'':' backdrop-'+partyBackdrops[floor%partyBackdrops.length];
+    return floor===null?'dungeon':partyBackdrops[floor%partyBackdrops.length];
   }
+  const managementBackdrop=()=>` backdrop-${managementScene()}`;
+  const campArmoryURL=()=>`assets/ui/management-${managementScene()}.webp`;
   function manageScreen(section,body) {
     const nav=[['party','Party'],['roster','Collection'],['relics','Relics'],['packs','Packs']];
     const view=currentTab(section);
@@ -174,6 +181,7 @@
     root.innerHTML=htmlText;
   }
   function show(name,{drawRouteClear=false}={}) {
+    ++campOverlayRequest;
     if(dialog.open) dialog.close();
     if(campDialog.open) campDialog.close();
     document.getElementById('notices').replaceChildren();
@@ -333,12 +341,26 @@
       <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
     </div>`);
   }
+  function prepareCampArt(url) {
+    if(!campOverlayImages.has(url)) {
+      const image=new Image(), asset={image,ready:false};
+      image.src=url;
+      asset.loaded=image.decode().then(()=>{asset.ready=true;},()=>{campOverlayImages.delete(url);});
+      campOverlayImages.set(url,asset);
+    }
+    return campOverlayImages.get(url);
+  }
+  function warmCampOverlays() {
+    for(const url of [campFrameURL,campPacksURL,campArmoryURL(),campUpgradesURL,...permanentPacks.map(pack=>A.packURL(pack.id))]) {
+      prepareCampArt(url);
+    }
+  }
   function hub() {
     const resumable=!!(p.run||p.draft),starter=A.selectedStarter(p);
     const item=(act,name,medal,count)=>`<button type="button" class="hub-shortcut" data-act="${act}" aria-label="${name}" aria-haspopup="dialog" aria-controls="${campDialog.id}" aria-expanded="false">${med(medal)}<span>${name}</span>${count===undefined?'':`<b class="bubble"${count?'':' hidden'}>${count}</b>`}</button>`;
     set(`<div class="clearing"><div class="clearing-art">
       <button type="button" class="camp-hero-picker" data-act="campStarter" aria-haspopup="dialog" aria-controls="camp-starter-dialog" aria-expanded="false" aria-label="Choose starting character · ${attr(A.HEROES[starter].name)}">
-        <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=seat4"
+        <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=seat-mattes1"
           width="500" height="500" alt="" decoding="async" draggable="false">
       </button>
       <i class="camp-fire" aria-hidden="true"><span class="camp-fire-frames"></span></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
@@ -354,9 +376,18 @@
         ${item('campUpgrades','Upgrades','crown',A.campPoints(p))}
       </nav>`,'hub');
     const picker=root.querySelector('.camp-hero-picker');
-    cancelCampIdle=A.mountCampIdle(picker.querySelector('img'),picker);
+    cancelCampIdle=A.mountCampIdle(picker.querySelector('img'),picker,campDialog);
+    warmCampOverlays();
   }
-  function showCampOverlay(trigger,title) {
+  async function showCampOverlay(trigger,title,backdrops=[]) {
+    const request=++campOverlayRequest;
+    const pending=[campFrameURL,...backdrops].map(prepareCampArt).filter(asset=>!asset.ready);
+    if(pending.length) {
+      trigger.setAttribute('aria-busy','true');
+      await Promise.all(pending.map(asset=>asset.loaded));
+      trigger.removeAttribute('aria-busy');
+    }
+    if(request!==campOverlayRequest||!trigger.isConnected||dialog.open) return;
     campDialogTrigger=trigger;
     campDialog.setAttribute('aria-labelledby',title);
     campDialog.showModal();
@@ -423,7 +454,7 @@
         <button type="button" class="camp-starter-close" data-act="closeCampOverlay" aria-label="Close upgrades" autofocus>×</button>
       </header>
       <section class="camp-tree" aria-label="Camp progression">${campTreeMarkup()}</section></div>`;
-    showCampOverlay(trigger,'camp-upgrades-title');
+    showCampOverlay(trigger,'camp-upgrades-title',[campUpgradesURL]);
   }
   function updateCampNode(el,focus=false) {
     const id=el.dataset.id,node=A.CAMP_NODES[id];
@@ -600,7 +631,8 @@
     campDialog.innerHTML=`<div class="camp-shop-surface">
       ${campShopHeader('camp-packs-title','Packs',`<div class="merchant-gold">${merchantGold()}</div>`)}
       <section class="merchant-stock" aria-label="Permanent unlock packs">${merchantStock()}</section></div>`;
-    showCampOverlay(trigger,'camp-packs-title');
+    showCampOverlay(trigger,'camp-packs-title',[campPacksURL,...permanentPacks.map(pack=>A.packURL(pack.id))]);
+    prepareCampArt('assets/ui/pack-vault.webp');
   }
   function merchant() {
     show('hub');
@@ -1001,7 +1033,7 @@
       ${campShopHeader('camp-armory-title','Armory')}
       <div class="camp-armory-filters" role="group" aria-label="Equipment categories">${filters}</div>
       <div class="camp-armory-grid" role="group" aria-label="Equipment">${armoryItems('All')}</div></div>`;
-    showCampOverlay(trigger,'camp-armory-title');
+    showCampOverlay(trigger,'camp-armory-title',[campArmoryURL()]);
   }
   function filterCampArmory(control) {
     hideTip();
