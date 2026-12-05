@@ -314,7 +314,7 @@
   applyDisplay();
   function help() {
     modal('How to play',`<div class="guide">
-      <p><b>Recruit.</b> Choose an unlocked Common starter in Party. Equip them in the Armory, or choose a Common item from the free Starter Equipment Pack. The Starter Recruit Pack in the shop unlocks more starting heroes. You can add recruited allies at deployment. The Camp Tree unlocks more recruit packs and separate packs for Weapons, Armor and Charms. Standard recruit and equipment packs contain one Rare-or-better reward each. Common recruits and equipment can be crafted with shards.</p>
+      <p><b>Recruit.</b> Click the seated hero at camp to choose an unlocked starter. Equip them in the Armory, or choose a Common item from the free Starter Equipment Pack. The Starter Recruit Pack in the shop unlocks more starting heroes. You can add recruited allies at deployment. The Camp Tree unlocks more recruit packs and separate packs for Weapons, Armor and Charms. Standard recruit and equipment packs contain one Rare-or-better reward each. Common recruits and equipment can be crafted with shards.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
       <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Every two cleared rooms and each boss win earn a Camp Point. Spend them between expeditions. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicate recruits grant XP to that hero. Duplicates also award shards you can spend to craft a hero or item or to study.</p>
@@ -338,7 +338,7 @@
         </div>
         <div class="row">${button('options','Options','small')}${button('help','How to Play','small')}</div>
       </div>
-      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('merchant','Packs','pack',permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0))}${item('party','Party','cards')}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
+      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('merchant','Packs','pack',permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0))}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
     const picker=root.querySelector('.camp-hero-picker');
     cancelCampIdle=A.mountCampIdle(picker.querySelector('img'),picker);
   }
@@ -1077,13 +1077,12 @@
     const i=MAP_ICONS[name];
     return `<i class="${cls}" style="background-position:${(i%4)/3*100}% ${Math.floor(i/4)*100}%" aria-hidden="true"></i>`;
   };
-  // Rooms sit on a parchment sheet from the entrance (bottom) to the boss (top), nudged by their seed
-  // so every route looks hand-drawn. Coordinates are percentages of the sheet.
+  // Coordinates are percentages of the writing area, left to right across the scroll.
   function roomSpot(room,layer) {
     const random=A.rng(room.seed^0x2f6b);
-    const across=layer.length===1?50:room.lane===0?27:room.lane===2?73:50;
+    const lane=layer.length===1?50:20+room.lane*30;
     const jitter=room.type==='boss'?0:1;
-    return [across+(random()-.5)*10*jitter,82-room.floor*(67/7)+(random()-.5)*4*jitter];
+    return [15+room.floor*11.4+(random()-.5)*2.4*jitter,lane+(random()-.5)*9*jitter];
   }
   function vitals(party,selected,editable) {
     return party.map(h=>{
@@ -1098,9 +1097,9 @@
   function map() {
     const r=p.run, reachable=A.available(r).map(n=>n.id), spots=new Map();
     r.rooms.forEach(layer=>layer.forEach(room=>spots.set(room.id,roomSpot(room,layer))));
-    const here=r.visits.at(-1), start=[50,91];
+    const here=r.visits.at(-1), start=[3.8,50];
     const curve=([x1,y1],[x2,y2],seed)=>{
-      const bend=((seed%7)-3)*.9,mx=(x1+x2)/2+bend,my=(y1+y2)/2;
+      const bend=((seed%7)-3)*1.2,mx=(x1+x2)/2,my=(y1+y2)/2+bend;
       return `M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}`;
     };
     const links=[];
@@ -1121,15 +1120,27 @@
     const entrance=here?'':`<span class="route-entrance" style="--x:${start[0]}%;--y:${start[1]}%">${mapIcon('here','map-seal')}</span>`;
     const legend=['battle','elite','treasure','camp','event','boss'].map(type=>`<li>${mapIcon(type,'legend-icon')}<span>${A.ROOMS[type].name}</span></li>`).join('');
     const boons=[r.relic&&A.RELICS[r.relic]?.name,r.ward&&'Ward +'+r.ward+' Shield',r.trained&&'Trained +'+r.trained*A.ROOM_EFFECTS.train+' attack'].filter(Boolean);
-    set(`${top('Dungeon route','hub',true)}<div class="route-screen">
-      <aside class="route-party" aria-label="Party">${vitals(r.party)}
+    set(`${top('','hub',true)}<div class="route-screen">
+      <div class="route-viewport"><section class="route-table" aria-labelledby="route-heading"><div class="route-sheet">
+        <header class="route-heading"><h1 id="route-heading">Dungeon Route</h1><p>Floor ${Math.min(r.rooms.length,r.floor+1)} of ${r.rooms.length}</p></header>
+        <div class="route-plot">
+          <svg class="route-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
+          ${entrance}${nodes}
+        </div>
+        <ul class="route-key" aria-label="Map legend">${legend}</ul>
+      </div></section></div>
+      <footer class="route-status">
+        <div class="route-party" aria-label="Party health">${vitals(r.party)}</div>
         ${boons.length?`<p class="route-boons">${boons.map(html).join(' · ')}</p>`:''}
-        ${button('abandon','End expedition','danger small route-abandon')}</aside>
-      <div class="route-map"><div class="route-sheet">
-        <svg class="route-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
-        ${entrance}${nodes}</div></div>
-      <aside class="route-legend" aria-label="Map legend"><h2>Floor ${Math.min(8,r.floor+1)} of 8</h2><p>Choose a glowing room.</p><ul>${legend}</ul></aside>
+        ${button('abandon','End expedition','danger small route-abandon')}
+      </footer>
     </div>`,'dungeon-page route-page');
+    const viewport=root.querySelector('.route-viewport');
+    const next=viewport.querySelector('.route-node.reachable');
+    if(next&&viewport.scrollWidth>viewport.clientWidth) {
+      const room=next.getBoundingClientRect(),frame=viewport.getBoundingClientRect();
+      viewport.scrollLeft=room.left-frame.left+(room.width-frame.width)/2;
+    }
   }
 
   function saveFormation(run) {

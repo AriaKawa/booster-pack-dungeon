@@ -281,8 +281,8 @@ body:has(#camp-starter-dialog[open]) #game.hub :is(.clearing-art,.camp-fire)::af
 #game.hub .hub-run-actions .secondary{color:#e9ead9}
 #game.hub .hub-actions .small{min-height:35px;font-size:clamp(18px,1.9vw,25px)}
 #game.hub .hub-shortcuts{
-  grid-row:4;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
-  width:min(580px,100%);gap:clamp(4px,1.5vw,20px)
+  grid-row:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  width:min(435px,100%);gap:clamp(4px,1.5vw,20px)
 }
 #game.hub .hub-shortcut{
   display:grid;place-items:center;align-content:center;gap:5px;position:relative;
@@ -696,55 +696,82 @@ html,body{background:#120c08}
 .upgrade-links path{stroke:#6b5236}
 .upgrade-links path.lit{stroke:var(--t-brass)}
 
-/* ===== Route map: a parchment sheet, entrance at the bottom and the boss at the top ===== */
-.route-page{background:#120c08 linear-gradient(rgba(16,10,6,.55),rgba(16,10,6,.85)),url('assets/ui/hall.webp') center/cover fixed}
-.route-screen{display:grid;grid-template-columns:minmax(220px,270px) minmax(0,1fr) minmax(170px,220px);gap:22px;align-items:center;
-  max-width:1240px;height:calc(100dvh - 62px);margin:0 auto;padding:10px 20px 12px}
-.route-party{display:grid;gap:8px;align-content:center}
-.route-party .battle-member{padding:7px 9px}
-.route-boons{font-size:12px;color:var(--t-muted);margin:2px 2px 6px}
-.route-abandon{justify-self:start;margin-top:6px}
-.route-map{height:100%;min-height:0;display:flex;justify-content:center;align-items:center}
-.route-sheet{position:relative;height:100%;max-height:820px;aspect-ratio:2/3;max-width:100%;
-  background:url('assets/ui/map-parchment.webp') center/100% 100% no-repeat;filter:drop-shadow(0 14px 26px rgba(0,0,0,.55))}
+/* The map is drawn in live ink over a single top-down tabletop illustration. */
+#game.route-page{background:#1a1b17}
+#game.route-page .top .party-jump{margin-left:auto}
+.route-screen{
+  display:grid;align-content:center;justify-items:center;gap:clamp(4px,1.25vh,12px);
+  min-height:calc(100dvh - 62px);padding:8px 0 13px
+}
+.route-viewport{
+  display:flex;width:100%;overflow:auto hidden;overscroll-behavior-inline:contain;
+  scrollbar-color:#a98658 #25231d
+}
+.route-table{
+  position:relative;flex:none;margin-inline:auto;
+  width:clamp(720px,calc((100dvh - 145px)*16/9),1560px);max-width:max(720px,100%);
+  aspect-ratio:16/9;background:#28261f url('assets/ui/route-table-scroll.webp') center/100% 100% no-repeat;
+}
+.route-table::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,#1a1b17,transparent 3.4%,transparent 96.6%,#1a1b17),
+    linear-gradient(0deg,#1a1b17,transparent 8%,transparent 94%,#1a1b17)
+}
+.route-sheet{
+  position:absolute;inset:22% 12% 23%;display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;align-items:center;row-gap:5px;color:#352317
+}
+.route-heading{text-align:center}
+.route-heading h1{
+  color:inherit;font:400 clamp(30px,4vw,59px)/.9 'Vault Small',sans-serif;
+  letter-spacing:.055em;text-transform:uppercase;text-shadow:0 1px #f9dfab75
+}
+.route-heading p{
+  margin:5px 0 0;color:#64462c;font:400 clamp(16px,1.8vw,23px)/1 'Vault Small',sans-serif
+}
+.route-plot{position:relative;align-self:stretch;min-height:0}
 .route-paths{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.route-paths path{fill:none;stroke:#7a5a3a;stroke-width:2.2;stroke-dasharray:2 7;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:.7}
+.route-paths path{fill:none;stroke:#61452d;stroke-width:1.8;stroke-dasharray:2 6;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:.64}
 .route-paths path.faded{opacity:.3}
-.route-paths path.walked{stroke:#4a2f1a;stroke-dasharray:none;stroke-width:2.6;opacity:.95}
-.route-paths path.next{stroke:#b8481f;stroke-width:3;opacity:1;animation:route-march 1.2s linear infinite}
-@keyframes route-march{to{stroke-dashoffset:-18}}
+.route-paths path.walked{stroke:#452b1f;stroke-dasharray:none;stroke-width:2.2;opacity:.95}
+.route-paths path.next{stroke:#9a3d24;stroke-width:2.5;opacity:1}
 .map-icon,.map-mark,.map-seal,.legend-icon{display:block;background:url('assets/ui/map-icons.png') 0 0/400% 200% no-repeat;image-rendering:pixelated}
 .route-node{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;aspect-ratio:1;padding:0;
-  border:0;background:none;cursor:default;display:grid;place-items:center;width:12%}
-.route-node .map-icon{width:100%;height:100%;opacity:.78;filter:sepia(.2)}
-.route-node.boss{width:21%}
+  border:0;background:none;cursor:default;display:grid;place-items:center;width:clamp(32px,5.1%,57px)}
+.route-node .map-icon{width:100%;height:100%;opacity:.78}
+.route-node.boss{width:clamp(38px,6.4%,67px)}
 .route-node.boss .map-icon{opacity:.9}
 .route-node.visited .map-icon,.route-node.skipped .map-icon{opacity:.42}
 .route-node.reachable{cursor:pointer}
-.route-node.reachable .map-icon{opacity:1;filter:drop-shadow(0 0 4px rgba(255,190,90,.95)) drop-shadow(0 0 10px rgba(232,139,60,.7));animation:route-pulse 1.4s ease-in-out infinite}
-.route-node.reachable:hover .map-icon,.route-node.reachable:focus-visible .map-icon{animation:none;scale:1.18}
-@keyframes route-pulse{50%{scale:1.12}}
+.route-node.reachable .map-icon{opacity:1;filter:drop-shadow(0 0 3px #ffefbe) drop-shadow(0 0 8px #ffce6c)}
+.route-node.reachable:hover .map-icon,.route-node.reachable:focus-visible .map-icon{scale:1.13}
 .route-node .map-mark{position:absolute;inset:8%;opacity:.85}
-.route-node .map-seal,.route-entrance .map-seal{position:absolute;width:62%;height:62%;right:-26%;bottom:-18%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
-.route-entrance{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:42px;height:42px}
+.route-node .map-seal,.route-entrance .map-seal{position:absolute;width:58%;height:58%;right:-15%;bottom:-12%;filter:drop-shadow(0 2px 2px #22150868)}
+.route-entrance{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:clamp(25px,5%,44px);aspect-ratio:1}
 .route-entrance .map-seal{position:static;width:100%;height:100%}
-.route-label{position:absolute;top:100%;left:50%;translate:-50% 2px;white-space:nowrap;font:15px/1 'Vault Small',sans-serif;
-  color:#3a2312;text-shadow:0 1px 0 rgba(255,240,205,.7);pointer-events:none}
+.route-label{position:absolute;top:100%;left:50%;translate:-50% 3px;white-space:nowrap;font:clamp(13px,1.4vw,18px)/1 'Vault Small',sans-serif;
+  color:#622f1b;text-shadow:0 1px #f9dfab;pointer-events:none}
 .route-node:focus-visible{outline:2px solid #b8481f;outline-offset:2px;border-radius:50%}
-.route-legend{align-self:center;padding:14px 16px;border-radius:14px;background:var(--t-surface);box-shadow:var(--t-edge),0 12px 30px rgba(0,0,0,.45)}
-.route-legend h2{font:400 26px/1 'Vault Small',sans-serif;color:var(--t-parchment);margin:0 0 4px}
-.route-legend p{font-size:12px;color:var(--t-muted);margin:0 0 10px}
-.route-legend ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.route-legend li{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--t-text)}
-.route-legend .legend-icon{width:30px;height:30px;border-radius:50%;background-color:#e6d1a5;box-shadow:inset 0 0 0 1px rgba(90,60,30,.4)}
-@media(max-width:900px){
-  .route-screen{grid-template-columns:minmax(0,1fr);height:auto;gap:12px}
-  .route-map{order:-1;height:auto}
-  .route-sheet{width:min(100%,520px);height:auto}
-  .route-party{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .route-legend{display:none}
+.route-key{
+  list-style:none;margin:0;padding:0;display:flex;justify-content:center;
+  flex-wrap:wrap;gap:5px clamp(10px,2vw,27px)
 }
-@media(max-width:900px){.route-label{font-size:12px}}
+.route-key li{display:flex;align-items:center;gap:4px;font:400 clamp(14px,1.45vw,19px)/1 'Vault Small',sans-serif}
+.route-key .legend-icon{width:clamp(16px,2vw,24px);aspect-ratio:1}
+.route-status{
+  width:min(1120px,100%);padding:0 14px;display:flex;flex-wrap:wrap;
+  justify-content:center;align-items:center;gap:8px 16px
+}
+.route-party{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 13px}
+#game.route-page .route-party .battle-member{
+  width:clamp(127px,13.4vw,169px);padding:3px 5px;border:0;background:none;box-shadow:none
+}
+.route-boons{font-size:12px;color:var(--t-muted);margin:0}
+.route-abandon{flex:none}
+@media(max-width:719px){
+  .route-screen{align-content:start;padding-top:0}
+  .route-heading h1{font-size:32px}
+}
 
 /* ===== Card boards: relics and tactics written out on cards ===== */
 .card-board{position:absolute;inset:44px 18px 12px;display:grid;align-content:start;gap:14px;overflow:auto}
@@ -791,13 +818,12 @@ html,body{background:#120c08}
 .scene{width:min(460px,100%);aspect-ratio:16/9;margin:-6px auto 2px;background:url('assets/ui/scenes.webp') 0 0/300% 200% no-repeat;image-rendering:pixelated}
 #game.dungeon-page .result.detailed .scene{width:min(300px,70%);margin:-10px auto -4px}
 
-/* Carved wood and brass frame (9-slice) on result panels, dialogs and the map legend. */
-#game.dungeon-page .result,#dialog,#game .route-legend{
+/* Carved wood and brass frame (9-slice) on result panels and dialogs. */
+#game.dungeon-page .result,#dialog{
   border:24px solid transparent;border-image:url('assets/ui/frame.png') 42 / 24px stretch;background-clip:padding-box;border-radius:4px;
   box-shadow:0 20px 44px rgba(0,0,0,.55)}
 #game.dungeon-page .result{padding:6px 18px 16px}
 #dialog{padding:4px 12px 12px}
-#game .route-legend{padding:4px 8px 6px}
 #game.dungeon-page .result.choosing .scene{display:none}
 #game.dungeon-page .result.detailed .scene{width:min(240px,60%)}
 
