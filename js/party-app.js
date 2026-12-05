@@ -1,7 +1,8 @@
 // Screens and input for Booster Pack Dungeon's party campaign.
 (function (A, B) {
   const p=A.load(), root=document.getElementById('game'), dialog=document.getElementById('dialog');
-  const starterDialog=document.getElementById('camp-starter-dialog');
+  const campDialog=document.getElementById('camp-starter-dialog');
+  let campDialogTrigger=null;
   const state={screen:'hub',role:'All',owned:true,slot:0,partyPick:null,addSlot:false,gearHero:p.run?p.party[0]:A.selectedStarter(p),skillHero:p.party[0],gearSlot:'All',gearOwned:true,
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
@@ -32,7 +33,7 @@
   };
   function music() {
     if(!sfx.ctx()) return;
-    const tracks={hub:'title',difficulty:'title',campTree:'hub',packs:'hub',merchant:'hub',party:'hub',opening:'hub',starterDraft:'hub',roster:'hub',gear:'hub',talents:'hub',relics:'hub',
+    const tracks={hub:'title',difficulty:'title',packs:'hub',merchant:'hub',party:'hub',opening:'hub',starterDraft:'hub',roster:'hub',gear:'hub',talents:'hub',relics:'hub',
       map:'dungeon',prepare:'dungeon',event:'dungeon',reward:'dungeon',battle:p.run?.selected?.type==='boss'?'boss':'battle',end:p.run?.won?'hub':null};
     B.music.play(p.settings.music && !p.settings.muted ? tracks[state.screen]||null : null);
   }
@@ -171,7 +172,7 @@
   }
   function show(name,{drawRouteClear=false}={}) {
     if(dialog.open) dialog.close();
-    if(starterDialog.open) starterDialog.close();
+    if(campDialog.open) campDialog.close();
     document.getElementById('notices').replaceChildren();
     state.battle=null;
     if(name!=='roster') state.addSlot=false;
@@ -322,7 +323,7 @@
   applyDisplay();
   function help() {
     modal('How to play',`<div class="guide">
-      <p><b>Recruit.</b> Click the seated hero at camp to choose an unlocked starter. Equip them in the Armory, or choose a Common item from the free Starter Equipment Pack. The Starter Recruit Pack in the shop unlocks more starting heroes. You can add recruited allies at deployment. The Camp Tree unlocks more recruit packs and separate packs for Weapons, Armor and Charms. Standard recruit and equipment packs contain one Rare-or-better reward each. Common recruits and equipment can be crafted with shards.</p>
+      <p><b>Recruit.</b> Click the seated hero at camp to choose an unlocked starter. Equip them in the Armory, or choose a Common item from the free Starter Equipment Pack. The Starter Recruit Pack in the shop unlocks more starting heroes. You can add recruited allies at deployment. Use Upgrades to unlock more recruit packs and separate packs for Weapons, Armor and Charms. Standard recruit and equipment packs contain one Rare-or-better reward each. Common recruits and equipment can be crafted with shards.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
       <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Every two cleared rooms and each boss win earn a Camp Point. Spend them between expeditions. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicate recruits grant XP to that hero. Duplicates also award shards you can spend to craft a hero or item or to study.</p>
@@ -332,6 +333,7 @@
   function hub() {
     const resumable=!!(p.run||p.draft),starter=A.selectedStarter(p);
     const item=(act,name,medal,count)=>`<button class="hub-shortcut" data-act="go" data-to="${act}">${med(medal)}<span>${name}</span>${count?`<b class="bubble">${count}</b>`:''}</button>`;
+    const points=A.campPoints(p);
     set(`<div class="clearing"><div class="clearing-art">
       <button type="button" class="camp-hero-picker" data-act="campStarter" aria-haspopup="dialog" aria-controls="camp-starter-dialog" aria-expanded="false" aria-label="Choose starting character · ${attr(A.HEROES[starter].name)}">
         <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=seat4"
@@ -346,12 +348,21 @@
         </div>
         <div class="row">${button('options','Options','small')}${button('help','How to Play','small')}</div>
       </div>
-      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('merchant','Packs','pack',permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0))}${item('gear','Armory','shield')}${item('campTree','Camp Tree','crown',A.campPoints(p))}</nav>`,'hub');
+      <nav class="hub-shortcuts" aria-label="Camp shortcuts">${item('merchant','Packs','pack',permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0))}${item('gear','Armory','shield')}
+        <button type="button" class="hub-shortcut" data-act="campUpgrades" aria-label="Upgrades" aria-haspopup="dialog" aria-controls="camp-starter-dialog" aria-expanded="false">${med('crown')}<span>Upgrades</span><b class="bubble"${points?'':' hidden'}>${points}</b></button>
+      </nav>`,'hub');
     const picker=root.querySelector('.camp-hero-picker');
     cancelCampIdle=A.mountCampIdle(picker.querySelector('img'),picker);
   }
+  function showCampOverlay(trigger,title) {
+    campDialogTrigger=trigger;
+    campDialog.setAttribute('aria-labelledby',title);
+    campDialog.showModal();
+    trigger.setAttribute('aria-expanded','true');
+  }
   function openCampStarter(trigger) {
     hideTip();
+    campDialog.classList.remove('camp-upgrades');
     const selected=A.selectedStarter(p), available=A.starterRoster(p);
     const ids=[...available,...Object.keys(A.HEROES).filter(id=>!A.canStartWith(p,id))];
     const portraits=ids.map((id,index)=>{
@@ -361,16 +372,15 @@
         ${sprite(id)}
       </button>`;
     }).join('');
-    starterDialog.innerHTML=`<header class="camp-starter-header">
+    campDialog.innerHTML=`<header class="camp-starter-header">
       <h2 id="camp-starter-title">Choose Starter</h2>
       <div class="camp-starter-tools">${partyDetailSwitch()}
-        <button type="button" class="camp-starter-close" data-act="closeCampStarter" aria-label="Close character picker" autofocus>×</button>
+        <button type="button" class="camp-starter-close" data-act="closeCampOverlay" aria-label="Close character picker" autofocus>×</button>
       </div></header>
       <div class="camp-starter-grid" role="group" aria-label="Starter characters">${portraits}</div>`;
-    starterDialog.showModal();
-    trigger.setAttribute('aria-expanded','true');
+    showCampOverlay(trigger,'camp-starter-title');
   }
-  function campTree() {
+  function campTreeMarkup() {
     const points=A.campPoints(p);
     const nodeCard=id=>{
       const node=A.CAMP_NODES[id],why=A.campBlock(p,id),learned=why==='learned',focus=node.focus;
@@ -395,22 +405,38 @@
     ).join('');
     const ranks=Math.max(...A.CAMP_TRACKS.map(track=>track.nodes.length));
     const pointHelp='Unlock each column from top to bottom. Earn a point every two rooms cleared and a bonus point for each boss win.';
-    set(`${top('Camp Tree')}<section class="camp-tree" aria-label="Camp progression">
-      <div class="camp-board" style="--ranks:${ranks}">${tracks}</div>
+    return `<div class="camp-board" style="--ranks:${ranks}">${tracks}</div>
       <footer class="camp-tree-footer">
         <span class="camp-points" tabindex="0" ${tipAttrs(plural(points,'Camp Point'),pointHelp)}>${icon('crown')}${plural(points,'Camp Point')}</span>
         ${p.run?'<p>Spend points between expeditions.</p>':''}
         ${button('go',icon('pack')+'<span>Pack Shop</span>','small camp-shop-link','data-to="packs"')}
-      </footer>
-    </section>`,'management-page camp-tree-page');
+      </footer>`;
+  }
+  function openCampUpgrades(trigger) {
+    hideTip();
+    campDialog.classList.add('camp-upgrades');
+    campDialog.innerHTML=`<div class="camp-upgrades-surface">
+      <header class="camp-upgrades-header"><h2 id="camp-upgrades-title">Upgrades</h2>
+        <button type="button" class="camp-starter-close" data-act="closeCampOverlay" aria-label="Close upgrades" autofocus>×</button>
+      </header>
+      <section class="camp-tree" aria-label="Camp progression">${campTreeMarkup()}</section></div>`;
+    showCampOverlay(trigger,'camp-upgrades-title');
   }
   function updateCampNode(el,focus=false) {
     const id=el.dataset.id,node=A.CAMP_NODES[id];
     const changed=focus?A.setCampFocus(p,p.campFocus===node.focus?null:node.focus):A.learnCamp(p,id);
     if(!changed) return;
     const restore=el.matches(':focus-visible');
-    cue('treeLearn');save();campTree();
-    if(restore) root.querySelector('.camp-node[data-id="'+id+'"]')?.focus({preventScroll:true});
+    const tree=el.closest('.camp-tree');
+    cue('treeLearn');save();hideTip();
+    tree.innerHTML=campTreeMarkup();
+    const count=root.querySelector('[data-act="campUpgrades"].hub-shortcut .bubble');
+    if(count) {
+      const points=A.campPoints(p);
+      count.textContent=points;
+      count.hidden=!points;
+    }
+    if(restore) tree.querySelector('.camp-node[data-id="'+id+'"]')?.focus({preventScroll:true});
   }
   function difficulty() {
     const opponents=['guardian','knight','stag'];
@@ -470,7 +496,7 @@
       symbol('odds','idol','Pack odds','Recruit pity '+p.pity.hero+'/7 · Equipment pity '+p.pity.gear+'/7.')+'</div>'+
       '<div class="shop-wallet">'+wallet()+'</div>'+
       '<div class="manage-booster-grid">'+packs+'</div>'+
-      button('go','Camp Tree','small shop-camp-tree','data-to="campTree"')+
+      button('campUpgrades','Upgrades','small shop-camp-tree','aria-haspopup="dialog" aria-controls="camp-starter-dialog" aria-expanded="false"')+
       (p.reveal?'<div class="manage-pack-tools">'+symbol('resumePack','cards','Continue pack reveal')+'</div>':'');
   }
   const plural=(n,word)=>n+' '+word+(n===1?'':'s');
@@ -1030,7 +1056,7 @@
   function showTip(target) {
     if(!target||tipTarget===target||document.body.classList.contains('loadout-dragging')) return;
     hideTip();tipTarget=target;
-    const tipHost=starterDialog.contains(target)?starterDialog:document.body;
+    const tipHost=campDialog.contains(target)?campDialog:document.body;
     if(tip.parentElement!==tipHost) tipHost.append(tip);
     const detailed=p.settings.partyDetailed&&target.dataset.partyHero;
     tip.innerHTML='<strong>'+html(target.dataset.tip)+'</strong>'+
@@ -1050,7 +1076,8 @@
       y=clampY(b.top+3);
     }
     if(target.matches('.talent-node,.tree-equipment,.points-badge,.camp-node,.node-tile')){
-      const neighbors=[...root.querySelectorAll('.talent-node,.tree-equipment,.points-badge,.camp-node,.node-tile')]
+      const scope=tipHost===campDialog?campDialog:root;
+      const neighbors=[...scope.querySelectorAll('.talent-node,.tree-equipment,.points-badge,.camp-node,.node-tile')]
         .map(el=>el.getBoundingClientRect());
       const space=12,right=b.right+space,left=b.left-w-space,above=b.top-h-space,below=b.bottom+space;
       const options=[[right,above],[left,above],[right,b.top],[left,b.top],[right,below],[left,below],[x,above],[x,below]];
@@ -1787,7 +1814,7 @@
     if(accepted) afterStarterChoice();
     else cue('deny');
   }
-  const screens={hub,difficulty,campTree,packs:shop,merchant,party,opening,starterDraft,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
+  const screens={hub,difficulty,packs:shop,merchant,party,opening,starterDraft,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
   function refreshManagement() {
     const name=state.screen;
     if(name==='roster'||name==='gear') screens[name](true);
@@ -1821,13 +1848,14 @@
     learnCamp:el=>updateCampNode(el),
     focusCamp:el=>updateCampNode(el,true),
     campStarter:openCampStarter,
-    closeCampStarter:()=>starterDialog.close(),
+    campUpgrades:openCampUpgrades,
+    closeCampOverlay:()=>campDialog.close(),
     pickCampStarter:el=>{
       const id=el.dataset.id, keyboard=el.matches(':focus-visible');
       if(!A.chooseStarter(p,id,{nextRun:true})) return;
       if(!p.run) state.gearHero=id;
       save();
-      starterDialog.close();
+      campDialog.close();
       hub();
       if(keyboard) root.querySelector('.camp-hero-picker')?.focus({preventScroll:true});
     },
@@ -2046,17 +2074,18 @@
     const el=event.target.closest('[data-act]');
     const act=el?.dataset.act;
     if(!act || !Object.hasOwn(commands,act) || el.disabled || el.getAttribute('aria-disabled')==='true') return;
-    if(!customSound.has(act)) cue(act==='go'||act==='close'||act==='closeCampStarter'?'back':'click');
+    if(!customSound.has(act)) cue(act==='go'||act==='close'||act==='closeCampOverlay'?'back':'click');
     commands[act](el);
   }
   root.addEventListener('click',dispatch);dialog.addEventListener('click',dispatch);
-  starterDialog.addEventListener('click',dispatch);
-  starterDialog.addEventListener('cancel',()=>cue('back'));
-  starterDialog.addEventListener('close',()=>{
-    if(starterDialog.open) return;
+  campDialog.addEventListener('click',dispatch);
+  campDialog.addEventListener('cancel',()=>cue('back'));
+  campDialog.addEventListener('close',()=>{
+    if(campDialog.open) return;
     hideTip();
-    if(tip.parentElement===starterDialog) document.body.append(tip);
-    root.querySelector('.camp-hero-picker')?.setAttribute('aria-expanded','false');
+    if(tip.parentElement===campDialog) document.body.append(tip);
+    campDialogTrigger?.setAttribute('aria-expanded','false');
+    campDialogTrigger=null;
   });
   dialog.addEventListener('dragstart',event=>event.preventDefault());
   let treeTick=0;
@@ -2067,7 +2096,7 @@
     }
     showTip(target);
   }
-  for(const host of [root,starterDialog]) {
+  for(const host of [root,campDialog]) {
     host.addEventListener('pointerover',pointerTip);
     host.addEventListener('focusin',event=>showTip(event.target.closest('[data-tip]')));
     host.addEventListener('pointerout',event=>{

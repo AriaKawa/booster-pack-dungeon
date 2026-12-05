@@ -8,7 +8,7 @@ Recruit a four-hero party, equip it at camp, and send it into an eight-room dung
 
 ## Controls
 
-- At camp, open **Packs**, pick a hero's party slot, inspect gear in the **Armory**, or spend points in the **Camp Tree**.
+- At camp, open **Packs**, click the seated hero to choose your starter, inspect gear in the **Armory**, or spend points in **Upgrades**.
 - Click a lit room on the route. On the deployment screen, click an enemy portrait to see its stats and skill. Select a party member and click a spot in the deployment zone or use the arrow keys. Then choose **Start battle**.
 - Click **Pause** or press **Space** during a fight. Use **1×**, **2×**, **4×**, or **Skip replay**.
 - Press **M** to mute all audio. **Options** controls music, quick reveals, and battle speed.
