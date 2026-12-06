@@ -2224,12 +2224,10 @@
   campDialog.addEventListener('cancel',()=>cue('back'));
   campDialog.addEventListener('close',()=>{
     if(campDialog.open) return;
-    const returnToRoute=campDialog.classList.contains('camp-armory')&&state.screen==='hub'&&p.run?.mode==='map';
     hideTip();
     if(tip.parentElement===campDialog) document.body.append(tip);
     campDialogTrigger?.setAttribute('aria-expanded','false');
     campDialogTrigger=null;
-    if(returnToRoute) show('map');
   });
   dialog.addEventListener('dragstart',event=>event.preventDefault());
   let treeTick=0;
