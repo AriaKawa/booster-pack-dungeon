@@ -43,13 +43,18 @@
   });
 
   A.media={
-    load() {
+    load(progress) {
       const requests=Object.keys(sheets).map(name=>{
         const revision=motionSheets.includes(name)||name==='gear'?'?v='+actorRevision:'';
         return [name,name.toLowerCase()+'.png'+revision];
       });
       requests.push(['monsterPortraits','enemy-motion/portraits.webp?v=painted3']);
-      return Promise.all(requests.map(loadSheet));
+      let loaded=0;
+      progress?.(loaded,requests.length);
+      return Promise.all(requests.map(request=>loadSheet(request).then(()=>{
+        loaded++;
+        progress?.(loaded,requests.length);
+      })));
     },
     animationsReady:()=>animationsReady,
     enemyArtReady(ids) {

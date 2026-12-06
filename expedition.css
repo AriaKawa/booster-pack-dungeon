@@ -81,6 +81,17 @@
 }
 :is(.camp-page,.dungeon-page) .tag.gold {color:#e9cb8d;border-color:#746548}
 
+.startup-screen{
+  display:grid;place-items:center;min-height:100vh;min-height:100dvh;background:#242422;
+}
+#startup-progress{
+  appearance:none;display:block;width:min(240px,64vw);height:8px;
+  border:0;border-radius:4px;background:#41413c;color:#d7c092;overflow:hidden;
+}
+#startup-progress::-webkit-progress-bar{background:#41413c}
+#startup-progress::-webkit-progress-value{background:#d7c092}
+#startup-progress::-moz-progress-bar{background:#d7c092}
+
 /* Full-viewport camp menu */
 #game.hub{
   width:100%;min-height:100vh;min-height:100dvh;isolation:isolate;

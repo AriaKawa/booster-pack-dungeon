@@ -7,7 +7,7 @@
   <title>Booster Pack Dungeon</title>
   <link rel="icon" type="image/png" href="assets/arena/favicon.png">
   <link rel="stylesheet" href="party.css?v=fullscreen-home1">
-  <link rel="stylesheet" href="expedition.css?v=camp-popups-fast1">
+  <link rel="stylesheet" href="expedition.css?v=startup-progress1">
   <link rel="stylesheet" href="settings.css?v=bronze1">
   <link rel="stylesheet" href="corners.css?v=new-run-slate1">
   <link rel="preload" href="assets/open-trail/clearing-pixel-camp.webp?v=camp-smooth1" as="image">
@@ -18,7 +18,7 @@
   <link rel="prefetch" href="assets/ui/pack-card-back.webp" as="image">
 </head>
 <body>
-  <main id="game"><div class="asset-error"><p>Loading the dungeonâ€¦</p></div></main>
+  <main id="game"><div class="startup-screen"><progress id="startup-progress" aria-label="Loading game" value="0" max="1"></progress></div></main>
   <dialog id="dialog" aria-label="Game details"></dialog>
   <dialog id="camp-starter-dialog" aria-labelledby="camp-starter-title" closedby="any"></dialog>
   <div id="scanlines" aria-hidden="true"></div>
@@ -40,11 +40,11 @@
   <script src="js/party-battle.js?v=tavern-mana1"></script>
   <script src="js/party-choreo.js?v=crossbow2"></script>
   <script src="js/party-enemy-motion.js?v=gen1"></script>
-  <script src="js/party-media.js?v=camp-popups-fast1"></script>
+  <script src="js/party-media.js?v=startup-progress1"></script>
   <script src="js/party-vfx.js?v=enemy-motion2"></script>
   <script src="js/party-art.js?v=tavern-mana1"></script>
   <script src="js/party-drag.js?v=interaction1"></script>
   <script src="js/party-camp-idle.js?v=camp-popups-fast1"></script>
-  <script src="js/party-app.js?v=camp-popups-fast1"></script>
+  <script src="js/party-app.js?v=startup-progress1"></script>
 </body>
 </html>
