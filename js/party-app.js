@@ -181,7 +181,7 @@
     cancelCampIdle?.();cancelCampIdle=null;
     cancelLoadoutDrag?.();
     arenaObserver?.disconnect();arenaObserver=null;
-    state.prepDrag=null;
+    state.prepDrag?.dispose();state.prepDrag=null;
     hideTip();
     root.className=cls;
     root.innerHTML=htmlText;
@@ -1404,7 +1404,13 @@
       node.hook||node.trigger||node.pedit||node.pfreq||node.pn?'lantern':'mail';
   }
   // Positions over the canvas, in percent of the arena, for a tile coordinate plus a world-pixel offset.
-  const stageAt=(x,y,dy=0,dx=0)=>'left:'+(((x+.5)*26+dx)/(A.W*26)*100)+'%;top:'+(((y+.5)*26+dy)/(A.H*26)*100)+'%';
+  const stageAt=(x,y,dy=0,dx=0)=>'left:'+(((A.projectArenaX(x,y)+.5)*26+dx)/(A.W*26)*100)+'%;top:'+(((y+.5)*26+dy)/(A.H*26)*100)+'%';
+  const deployOutline=side=>{
+    const {left,right,top,bottom}=A.deploymentZone(side);
+    const corners=[[left,top],[right,top],[right,bottom],[left,bottom]];
+    const points=corners.map(([x,y])=>`${A.projectArenaX(x,y)+.5},${y+.5+8/A.ARENA_SIZE.unit}`).join(' ');
+    return `<polygon class="${side}" points="${points}" vector-effect="non-scaling-stroke"/>`;
+  };
   // Invisible hit areas over the units drawn on the canvas: drag your heroes, click enemies for details.
   function stageOverlay(units) {
     let enemyIndex=0;
@@ -1530,8 +1536,7 @@
     if(!r.party.some(member=>member.id===state.selected)) state.selected=r.party[0].id;
     if(state.prepTab!=='relic'&&!PREP_TABS.some(([t])=>t===state.prepTab)) state.prepTab='upgrades';
     const keepScroll=root.querySelector('.prep-strip')?.scrollLeft||0;
-    const units=A.preview(r),zone=A.deploymentZone('party');
-    const zoneStyle=`left:${zone.left/A.W*100}%;top:${zone.top/A.H*100}%;width:${(zone.right-zone.left+1)/A.W*100}%;height:${(zone.bottom-zone.top+1)/A.H*100}%`;
+    const units=A.preview(r);
     set(`${top(board.name+' · '+A.ROOMS[room.type].name,null)}
       <div class="prep-board">
         <aside class="prep-side party" aria-label="Your party">
@@ -1541,7 +1546,7 @@
         <section class="prep-stage" aria-label="${attr(board.name)} arena">
           <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena. Drag heroes or use arrow keys to move the selected hero."
             width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
-          <div class="prep-zone" style="${zoneStyle}" aria-hidden="true"></div>
+          <svg class="prep-zone" viewBox="0 0 ${A.W} ${A.H}" preserveAspectRatio="none" aria-hidden="true">${deployOutline('party')}${deployOutline('enemy')}</svg>
           <div class="prep-overlay">${stageOverlay(units)}</div>
         </section>
         <aside class="prep-side enemy" aria-label="Enemies">
@@ -1561,7 +1566,8 @@
     const canvas=document.getElementById('arena'),stage=root.querySelector('.prep-stage'),overlay=root.querySelector('.prep-overlay');
     const draw=(hidden=null)=>{
       const now=A.preview(r).filter(unit=>unit.side!=='party'||unit.id!==hidden);
-      A.drawArena(canvas,board,{units:now},null,0,[],{selected:state.selected,freshHeroes:p.acquired.hero});
+      const selected=root.classList.contains('launching')?null:state.selected;
+      A.drawArena(canvas,board,{units:now},null,0,[],{selected,freshHeroes:p.acquired.hero});
       overlay.innerHTML=stageOverlay(now);
     };
     draw();
@@ -1570,19 +1576,21 @@
     arenaObserver.observe(canvas);
     const toTile=e=>{
       const box=canvas.getBoundingClientRect();
-      return [(e.clientX-box.left-canvas.clientLeft)/canvas.clientWidth*A.W-.5,(e.clientY-box.top-canvas.clientTop)/canvas.clientHeight*A.H-.5];
+      const x=(e.clientX-box.left)/box.width*A.W-.5,y=(e.clientY-box.top)/box.height*A.H-.5;
+      return [A.unprojectArenaX(x,y),y];
     };
+    const deployEvents=new AbortController(),options={signal:deployEvents.signal};
     canvas.addEventListener('click',e=>{
       if(A.runDeploy(r,state.selected,...toTile(e))) {cue('aim');saveFormation(r);draw();}
-    });
-    state.prepDrag={stage,draw,toTile};
+    },options);
+    state.prepDrag={stage,draw,toTile,dispose:()=>deployEvents.abort()};
     canvas.addEventListener('keydown',e=>{
       const step={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
       if(!step) return;
       e.preventDefault();
       const hero=r.party.find(h=>h.id===state.selected);
-      if(A.runDeploy(r,state.selected,hero.spot[0]+step[0]*.25,hero.spot[1]+step[1]*.25)){cue('aim');saveFormation(r);draw();}
-    });
+      if(hero&&A.runDeploy(r,state.selected,hero.spot[0]+step[0]*.25,hero.spot[1]+step[1]*.25)){cue('aim');saveFormation(r);draw();}
+    },options);
     state.previewDraw=()=>{draw();refreshPrep();};
   }
   // Re-render the party cards and the tray only, so the arena keeps its canvas and focus.
@@ -1693,12 +1701,62 @@
       if(!changed) state.prepDrag.draw();
     });
   const lookup=(u)=>(u?.side==='enemy'?A.ENEMIES:A.HEROES)[u?.id];
+  const countdownStep=700;
+  function fightCountdown(count,ready) {
+    if(reduced.matches){ready();return;}
+    const start=performance.now();
+    let last=0;
+    function frame(now) {
+      if(!count.isConnected) return;
+      const next=3-Math.floor((now-start)/countdownStep);
+      if(next<=0){ready();return;}
+      if(next!==last) {
+        last=next;
+        count.textContent=next;count.classList.remove('show');
+        void count.offsetWidth;
+        count.classList.add('show');cue('aim');
+      }
+      requestAnimationFrame(frame);
+    }
+    frame(start);
+  }
+  function launchFight() {
+    const stage=root.querySelector('.prep-stage'),run=p.run;
+    if(root.classList.contains('launching')) return;
+    if(!stage){if(A.begin(p)){save();runScreen();}return;}
+    const canvas=stage.querySelector('canvas');
+    const begin=()=>{
+      if(!stage.isConnected||p.run!==run||!A.begin(p)) return;
+      state.launchCanvas=canvas;
+      save();runScreen();
+    };
+    if(reduced.matches){begin();return;}
+    stage.scrollIntoView({block:'center',inline:'nearest'});
+    const probe=document.createElement('div');
+    probe.className='fight-stage launch-probe';
+    probe.innerHTML='<div class="fight-arena"></div>';
+    document.body.append(probe);
+    const from=stage.getBoundingClientRect(),to=probe.firstElementChild.getBoundingClientRect();
+    probe.remove();
+    root.classList.add('launching');
+    canvas.blur();
+    state.prepDrag?.draw();
+    const count=document.createElement('div');
+    count.className='fight-count';count.setAttribute('aria-live','polite');
+    stage.append(count);
+    stage.style.transformOrigin='0 0';
+    const zoom=stage.animate([{transform:'none'},
+      {transform:`translate(${to.left-from.left}px,${to.top-from.top}px) scale(${to.width/from.width})`}
+    ],{duration:countdownStep*3,easing:'cubic-bezier(.42,0,.34,1)',fill:'forwards'});
+    fightCountdown(count,()=>{zoom.finish();begin();});
+  }
   const fightStage=controls=>`<div class="fight-stage"><div class="fight-arena" id="fight-arena">
     <canvas class="arena" id="arena" aria-label="Top-down dungeon arena" width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
     ${controls}</div></div>`;
   function fightView() {
     const r=p.run, room=r.selected, record=A.simulate(r), frames=record.frames;
-    const replay={record,position:0,tick:0,last:0,painted:null,paused:false,hold:true,finished:false,effects:[],audio:[],log:[]};
+    const launchCanvas=state.launchCanvas;state.launchCanvas=null;
+    const replay={record,position:0,tick:0,last:0,painted:null,paused:false,hold:!launchCanvas,finished:false,effects:[],audio:[],log:[]};
     state.battle=replay;
     // Nothing but the arena during the fight; stats and replay controls sit behind the button in its corner.
     set(fightStage(`<div class="fight-count" id="fight-count" aria-live="polite"></div>
@@ -1709,7 +1767,15 @@
           ${button('pause','Pause','small','id="pause"')}${[1,2,4].map(s=>button('speed',s+'×',s===p.settings.speed?'small active':'small',`data-i="${s}" aria-pressed="${s===p.settings.speed}"`)).join('')}
           ${button('skip','Skip','small skip')}</footer>
       </aside>`),'dungeon-page battle-page fight-page');
-    const canvas=document.getElementById('arena'), board=A.board(room.layout);
+    let canvas=document.getElementById('arena');
+    if(launchCanvas) {
+      launchCanvas.className=canvas.className;
+      launchCanvas.setAttribute('aria-label',canvas.getAttribute('aria-label'));
+      launchCanvas.removeAttribute('tabindex');
+      canvas.replaceWith(launchCanvas);
+      canvas=launchCanvas;
+    }
+    const board=A.board(room.layout);
     const lastTick=frames.length-1, tailTicks=12;
     const clock=document.getElementById('battle-clock'),statsPanel=document.getElementById('fight-stats'),statsRows=document.getElementById('fight-stats-rows');
     // Live totals per hero, refreshed a few times a second while the stats panel is open.
@@ -1817,27 +1883,13 @@
     arenaObserver=new ResizeObserver(()=>{replay.painted=null;});
     arenaObserver.observe(canvas);
     hud(frames[0]);
-    // 3-2-1: the arena grows from where the pre-battle stage was to its full size, then the fight runs.
-    const arena=document.getElementById('fight-arena'),count=document.getElementById('fight-count');
-    const from=state.launchRect;state.launchRect=null;
-    if(from && !reduced.matches) {
-      const to=arena.getBoundingClientRect();
-      arena.style.transformOrigin='0 0';
-      arena.style.transform=`translate(${from.left-to.left}px,${from.top-to.top}px) scale(${from.width/to.width})`;
-      arena.getBoundingClientRect();
-      arena.classList.add('growing');
-      arena.style.transform='';
-    }
-    const steps=reduced.matches?[]:['3','2','1'];
+    const count=document.getElementById('fight-count');
     const go=()=>{
       count.textContent='';count.className='fight-count';replay.hold=false;replay.last=0;
       cue(room.type==='boss'?'bossIntro':room.type==='elite'?'eliteIntro':'battleStart');
     };
-    steps.forEach((n,k)=>setTimeout(()=>{
-      if(state.battle!==replay) return;
-      count.textContent=n;count.className='fight-count';void count.offsetWidth;count.className='fight-count show';cue('aim');
-    },k*700));
-    setTimeout(()=>{if(state.battle===replay) go();},steps.length*700);
+    if(launchCanvas) go();
+    else fightCountdown(count,go);
     requestAnimationFrame(replay.draw);
   }
 
@@ -2195,13 +2247,7 @@
       const id=p.relic===el.dataset.id?null:el.dataset.id;
       if(A.equipRelic(p,id)){cue('buff');save();prepare();}else cue('deny');
     },
-    fight:()=>{
-      const page=root.querySelector('.prep-page'),stage=root.querySelector('.prep-stage');
-      if(!page||page.classList.contains('launching')) {if(A.begin(p)){save();runScreen();}return;}
-      state.launchRect=stage.getBoundingClientRect();
-      page.classList.add('launching');cue('click');
-      setTimeout(()=>{if(A.begin(p)){save();runScreen();}},reduced.matches?0:260);
-    },
+    fight:launchFight,
     battleStats:()=>{
       const panel=document.getElementById('fight-stats'),toggle=root.querySelector('.fight-stats-toggle');
       if(!panel) return;
@@ -2235,7 +2281,7 @@
   function dispatch(event) {
     const el=event.target.closest('[data-act]');
     const act=el?.dataset.act;
-    if(!act || !Object.hasOwn(commands,act) || el.disabled || el.getAttribute('aria-disabled')==='true') return;
+    if(!act || !Object.hasOwn(commands,act) || el.disabled || el.getAttribute('aria-disabled')==='true'||root.classList.contains('launching')) return;
     if(!customSound.has(act)) cue(act==='go'||act==='close'||act==='closeCampOverlay'?'back':'click');
     commands[act](el);
   }

@@ -31,7 +31,9 @@
   const actionPhase=(age,release)=>age<0||age>=release+2.45?null:
     age>=release+1.12?3:age>=release?2:age>=release*.43?1:0;
   const launchDelay=(from,skill)=>bowRow(from)==null?0:skill?4.35:3.9;
-  const bowPhase=(age,release)=>age<0||age>=release+1.6?null:age>=release?3:age<.75?0:age<1.85?1:2;
+  const reedBow=unit=>bowRow(unit)===0;
+  const bowPhase=(age,release,reed)=>age<0||age>=release+1.6?null:
+    age>=release?reed&&age>=release+.85?4:3:age<.75?0:age<1.85?1:2;
   function reachTime(from,skill) {
     const type=skill?'skill':'attack';
     const enemyAction=A.enemyMotion.sequence(from,type);
@@ -60,7 +62,7 @@
       let windup=0,impact=0,delayedHit=false;
       if(release) {
         windup=Math.max(0,(actionReady.get(event.from)??start)-start);
-        actionReady.set(event.from,start+windup+release+1.3);
+        actionReady.set(event.from,start+windup+release+(reedBow(from)?1.6:1.3));
         volleys.set(event.from,windup+reachTime(from,skill));
       } else if(['hit','death','heal','block'].includes(event.type)) {
         const arrival=volleyImpact(event,volleys);
@@ -241,14 +243,14 @@
     const unit=A.ARENA_SIZE?.unit||26;
     const at=n=>(n+.5)*unit;
     const fixed=!self&&!near&&e.origin&&e.aim;
-    let ax=fixed?at(e.origin[0]):from.cx,ay=(fixed?at(e.origin[1]):from.cy)-7;
+    let ax=fixed?at(A.projectArenaX(e.origin[0],e.origin[1])):from.cx,ay=(fixed?at(e.origin[1]):from.cy)-7;
     if(release && !self) {
       const muzzle=launchFrom||from;
       const heading=(e.facing??from.heading??0)*Math.PI/4;
       ax=launchFrom?muzzle.cx:muzzle.cx+Math.cos(heading)*10;
       ay=launchFrom?muzzle.cy:muzzle.cy-8+Math.sin(heading)*5;
     }
-    const bx=self?ax:fixed&&!release?at(e.aim[0]):to.cx,by=self?ay:(fixed&&!release?at(e.aim[1]):to.cy)-7;
+    const bx=self?ax:fixed&&!release?at(A.projectArenaX(e.aim[0],e.aim[1])):to.cx,by=self?ay:(fixed&&!release?at(e.aim[1]):to.cy)-7;
     const a=Math.atan2(by-ay,bx-ax)+(near?p.angle:0);
     const launch=release||.4;
     const travel=limit((age-launch)/(reach-launch));
@@ -372,7 +374,7 @@
       const clip=actionClip(from,e.type);
       if(clip) return clip.release+2.5;
       const release=launchDelay(from,e.type==='skill');
-      return release?release+1.45:e.type==='skill'?3.4:2.65;
+      return release?release+(reedBow(from)?1.6:1.45):e.type==='skill'?3.4:2.65;
     },
     pose(unit,fx,reduced,animate=false) {
       const result={x:0,y:0,red:0,cel:null,bow:null,action:null,monster:null,freeze:false,lean:0,hurtX:0,hurtY:0,hurtPriority:-Infinity};
@@ -394,7 +396,7 @@
           if(phase!=null) result.action={clip:item.clip,phase};
         }
         if(acting && item.to!==unit && item.launch) {
-          const phase=bowPhase(a,item.launch);
+          const phase=bowPhase(a,item.launch,reedBow(unit));
           if(phase!=null) result.bow=phase;
         }
         if(acting && item.to!==unit && !item.release && a<3.4) {
@@ -412,7 +414,7 @@
         result.monster=phaseColumn;
         result.cel=null;
         result.freeze=true;
-      } else if(releasing) {
+      } else if(releasing||(reedBow(unit)&&result.bow>=3)) {
         result.cel=null;
         result.freeze=false;
       }

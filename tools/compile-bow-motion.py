@@ -1,5 +1,7 @@
 """Build hand-drawn bow cels over the roster's existing pixel walk and run frames."""
+import argparse
 from pathlib import Path
+import runpy
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -9,6 +11,7 @@ from reed_rear_pose import pose as reed_rear_pose
 CELL = 64
 COLUMNS = 17
 PHASES = 4
+REED_PHASES = 5
 INK = "#17151e"
 STRING = "#e1dcc3"
 
@@ -146,6 +149,9 @@ def back_bow(frame, view, actor, palette, offset, phase):
 
 def pose(frame, view, shape, palette, offset, phase, bone):
     # Coordinates below are reflected for weapons carried on the other side of the figure.
+    reed = shape in REED
+    settling = phase == 4
+    phase = min(phase, 3)
     reflected = bone and view in (1, 2)
     if reflected:
         frame = frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
@@ -165,15 +171,18 @@ def pose(frame, view, shape, palette, offset, phase, bone):
 
     x = max(43, middle+6)+dx+(0, 2, 3, 3)[phase]
     y = grip_y+dy
+    if reed:
+        x += -4 if settling else -2 if phase == 0 else 0
+        y += 6 if settling else 3 if phase == 0 else 0
     foreshortened = view == 2
     brace = (5, 7, 9, 5)[phase] if not foreshortened else (4, 6, 7, 4)[phase]
-    height = 15 if bone else 13
+    height = 15 if bone else 11 if reed else 13
     top = (x-brace+1, y-height)
     bottom = (x-brace-2, y+height+1)
     # The low side of the grip is on the same side of the stave as the body.
     rear = (x-(7, 13, 17, 15)[phase], y+(2, 0, 0, 1)[phase])
     if foreshortened:
-        rear = (rear[0]+2, rear[1]-3)
+        rear = (rear[0]+(5 if reed else 2), rear[1]-3)
     grip = (x-2, y)
     # Two independently posed arms. The string hand stays attached to the nock while pulling.
     draw_arm(brush, (31+dx, y+5), (rear[0]-5, y+4), rear, sleeve, lit, leather, hand)
@@ -207,13 +216,20 @@ def pose(frame, view, shape, palette, offset, phase, bone):
     return frame, arrow_tip
 
 
-def build(assets):
+def build(assets, reed_only=False):
     rangers = Image.open(assets/"ranger-motion.webp").convert("RGBA")
     bonebow = Image.open(assets/"enemies-motion.webp").convert("RGBA")
     rows = len(ARCHERS)*5
     anchors = rows*CELL
-    output = Image.new("RGBA", (PHASES*COLUMNS*CELL, anchors+rows))
+    output = Image.new("RGBA", (REED_PHASES*COLUMNS*CELL, anchors+rows))
+    atlas_path = assets/"bow-motion.webp"
+    if reed_only:
+        output.paste(Image.open(atlas_path).convert('RGBA'), (0, 0))
+        soften = runpy.run_path(str(Path(__file__).with_name('apply-arena-outlines.py')))['soften']
+        output.paste((0, 0, 0, 0), (0, 0, output.width, 5*CELL))
     for actor, (index, shapes, palette) in enumerate(ARCHERS):
+        if reed_only and actor != 0:
+            break
         bone = actor == len(ARCHERS)-1
         sheet = bonebow if bone else rangers
         for view in range(5):
@@ -224,19 +240,26 @@ def build(assets):
                 x = column*CELL
                 current = sheet.crop((x, y, x+CELL, y+CELL))
                 offset = register(base, np.array(current))
-                for phase in range(PHASES):
+                for phase in range(REED_PHASES if actor == 0 else PHASES):
                     if actor == 0 and view >= 3:
                         cel, tip = reed_rear_pose(current, view, offset, phase)
                     elif view >= 3:
                         cel, tip = back_bow(current.copy(), view, actor, palette, offset, phase)
                     else:
                         cel, tip = pose(current.copy(), view, shapes[view], palette, offset, phase, bone)
+                    if reed_only:
+                        pixels = np.array(cel)
+                        painted = np.any(pixels != np.array(current), axis=2)
+                        pixels[painted] = soften(pixels)[painted]
+                        cel = Image.fromarray(pixels)
                     output.paste(cel, ((phase*COLUMNS+column)*CELL, row))
                     if phase == 2:
                         # A compact table below the atlas records the drawn arrowhead for each gait.
                         output.putpixel((column, anchors+row//CELL), (*tip, 0, 255))
-    output.save(assets/"bow-motion.webp", lossless=True, method=5)
+    output.save(atlas_path, lossless=True, method=5)
 
 
 if __name__ == "__main__":
-    build(Path(__file__).resolve().parents[1]/"assets"/"arena")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--reed-only', action='store_true', help="Update Reed while preserving the other shipped cels.")
+    build(Path(__file__).resolve().parents[1]/"assets"/"arena", parser.parse_args().reed_only)

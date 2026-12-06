@@ -21,6 +21,10 @@
   A.packURL=(id)=>A.media.packURL(id);
 
   const centre=n=>(n+.5)*TILE;
+  const horizontalScale=y=>.82+.18*Math.max(0,Math.min(1,(y+.5)/A.H));
+  const mid=(A.W-1)/2;
+  A.projectArenaX=(x,y)=>mid+(x-mid)*horizontalScale(y);
+  A.unprojectArenaX=(x,y)=>mid+(x-mid)/horizontalScale(y);
   function shape(d,color,x,y,width,height,radius) {
     d.fillStyle=color;
     d.beginPath();d.roundRect(x,y,width,height,radius);d.fill();
@@ -152,8 +156,8 @@
   const hop=(p,q)=>!p||!q||Math.hypot(p.x-q.x,p.y-q.y)>.6;
   function position(u,dest,before,after,fraction) {
     if(dest===u||hop(before,u)||hop(u,dest)||hop(dest,after)) before=after=null;
-    return {cx:centre(glide(u.x,dest.x,before?.x,after?.x,fraction)),
-      cy:centre(glide(u.y,dest.y,before?.y,after?.y,fraction))};
+    const x=glide(u.x,dest.x,before?.x,after?.x,fraction),y=glide(u.y,dest.y,before?.y,after?.y,fraction);
+    return {cx:centre(A.projectArenaX(x,y)),cy:centre(y)};
   }
   A.drawArena=(canvas,board,now,next,fraction,effects,{
     selected=null,freshHeroes=null,prevFrame=null,afterFrame=null,ownedHeroes=null,idleTick=null,frameAt=null,
@@ -211,7 +215,7 @@
     const drawCoverThrough=y=>{
       while(coverIndex<board.cover.length && centre(board.cover[coverIndex][1])<=y){
         const [x,depth,art]=board.cover[coverIndex++];
-        A.media.cover(d,art,centre(x),centre(depth));
+        A.media.cover(d,art,centre(A.projectArenaX(x,depth)),centre(depth));
       }
     };
     const vitals=[];

@@ -102,6 +102,8 @@ def string_fingers(brush, anchor, released):
 
 
 def pose(source, view, offset, phase):
+    settling = phase == 4
+    phase = min(phase, 3)
     dx, dy = offset
     u, v = ((0, -.55), (.94, 0)) if view == 3 else ((.76, -.40), (.62, .34))
 
@@ -132,8 +134,8 @@ def pose(source, view, offset, phase):
     frame = Image.new("RGBA", source.size)
     # Only retain the walk cycle below the hip. The hood, torso, cape and
     # quiver below are drawn in the archer's stance rather than copied from idle.
-    feet = source.crop((19, 42, 41 if view == 3 else 42, CELL))
-    frame.paste(feet, (19, 42), feet)
+    frame.paste(source.crop((18, 42, 44, 46)), (18, 42))
+    frame.paste(source.crop((13, 46, 52, CELL)), (13, 46))
     d = ImageDraw.Draw(frame)
     shoulder, elbow, grip, nock, draw_elbow = KEYFRAMES[phase]
     if view == 3:
@@ -151,6 +153,11 @@ def pose(source, view, offset, phase):
         draw_shoulder = (-5, 4, 13) if phase>=2 else (-3, 3, 12)
     else:
         shoulder, elbow, grip, draw_shoulder, draw_elbow, nock = UP_RIGHT[phase]
+    if settling:
+        elbow = (elbow[0]-3, elbow[1], elbow[2]-3)
+        grip = (grip[0]-6, grip[1], grip[2]-5)
+        draw_elbow = (draw_elbow[0]+3, draw_elbow[1], draw_elbow[2]-4)
+        nock = (nock[0]+3, nock[1], nock[2]-6)
     gx, gs, gz = grip
     nx, ns, nz = nock
 
