@@ -22,6 +22,7 @@
   let tipTarget=null;
   const html=(value)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=(shape,cls='icon')=>`<img class="${cls}" src="${A.iconURL(shape)}" alt="">`;
+  const atlasThumb=({src,columns,rows,column,row},cls)=>`<span class="${cls}" aria-hidden="true" style="background-image:url('${html(src)}');background-size:${columns*100}% ${rows*100}%;background-position:${column*100/Math.max(1,columns-1)}% ${row*100/Math.max(1,rows-1)}%"></span>`;
   const roleIcon=(role)=>icon(A.ROLES[role].mark);
   const sprite=(id,enemy=false,cls='sprite')=>`<img class="${cls}" src="${A.heroURL(id,enemy)}" alt="">`;
   const attr=(value)=>html(value);
@@ -358,12 +359,30 @@
       prepareCampArt(url);
     }
   }
+  const campPortraitURL=id=>`assets/open-trail/camp-starters/${id}.webp?v=camp-smooth1`;
+  function mountCampPortrait(picker,image) {
+    cancelCampIdle?.();
+    cancelCampIdle=A.mountCampIdle(image,picker,[campDialog,dialog]);
+  }
+  function updateCampPortrait(id) {
+    const picker=root.querySelector('.camp-hero-picker');
+    if(!picker||picker.querySelector('img').dataset.campHero===id) return;
+    const portrait=new Image(500,500);
+    portrait.className='camp-occupant';portrait.alt='';portrait.draggable=false;
+    portrait.decoding='async';portrait.dataset.campHero=id;portrait.src=campPortraitURL(id);
+    portrait.decode().then(()=>{
+      if(!picker.isConnected||A.selectedStarter(p)!==id) return;
+      picker.setAttribute('aria-label',`Choose starting character · ${A.HEROES[id].name}`);
+      picker.replaceChildren(portrait);
+      mountCampPortrait(picker,portrait);
+    },()=>{});
+  }
   function hub() {
     const resumable=!!(p.run||p.draft),starter=A.selectedStarter(p);
     const item=(act,name,medal,count)=>`<button type="button" class="hub-shortcut" data-act="${act}" aria-label="${name}" aria-haspopup="dialog" aria-controls="${campDialog.id}" aria-expanded="false">${med(medal)}<span>${name}</span>${count===undefined?'':`<b class="bubble"${count?'':' hidden'}>${count}</b>`}</button>`;
     set(`<div class="clearing"><div class="clearing-art">
       <button type="button" class="camp-hero-picker" data-act="campStarter" aria-haspopup="dialog" aria-controls="camp-starter-dialog" aria-expanded="false" aria-label="Choose starting character · ${attr(A.HEROES[starter].name)}">
-        <img class="camp-occupant" data-camp-hero="${starter}" src="assets/open-trail/camp-starters/${starter}.webp?v=camp-smooth1"
+        <img class="camp-occupant" data-camp-hero="${starter}" src="${campPortraitURL(starter)}"
           width="500" height="500" alt="" decoding="async" draggable="false">
       </button>
       <i class="camp-fire" aria-hidden="true"><span class="camp-fire-frames"></span></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
@@ -379,13 +398,14 @@
         ${item('campUpgrades','Upgrades','crown',A.campPoints(p))}
       </nav>`,'hub');
     const picker=root.querySelector('.camp-hero-picker');
-    cancelCampIdle=A.mountCampIdle(picker.querySelector('img'),picker,[campDialog,dialog]);
+    mountCampPortrait(picker,picker.querySelector('img'));
     warmCampOverlays();
   }
-  async function showCampOverlay(trigger,title,backdrops=[]) {
+  async function showCampOverlay(trigger,title,backdrops=[],instant=false) {
     const request=++campOverlayRequest;
-    const pending=[campFrameURL,...backdrops].map(prepareCampArt).filter(asset=>!asset.ready);
-    if(pending.length) {
+    const frame=prepareCampArt(campFrameURL);
+    const pending=[frame,...backdrops.map(prepareCampArt)].filter(asset=>!asset.ready);
+    if(!instant&&pending.length) {
       trigger.setAttribute('aria-busy','true');
       await Promise.all(pending.map(asset=>asset.loaded));
       trigger.removeAttribute('aria-busy');
@@ -393,8 +413,12 @@
     if(request!==campOverlayRequest||!trigger.isConnected||dialog.open) return;
     campDialogTrigger=trigger;
     campDialog.setAttribute('aria-labelledby',title);
+    campDialog.toggleAttribute('data-frame-ready',frame.ready);
     campDialog.showModal();
     trigger.setAttribute('aria-expanded','true');
+    if(!frame.ready) frame.loaded.then(()=>{
+      if(request===campOverlayRequest&&campDialog.open) campDialog.toggleAttribute('data-frame-ready',frame.ready);
+    });
   }
   function campOverlayMode(mode) {
     hideTip();
@@ -409,7 +433,7 @@
       const hero=A.HEROES[id],locked=index>=available.length;
       return `<button type="button" class="camp-starter-unit" data-act="pickCampStarter" data-id="${id}"
         aria-pressed="${id===selected}" ${locked?'aria-disabled="true"':'data-party-hero="'+id+'"'} ${tipAttrs(hero.name,locked?'Locked':hero.role)}>
-        ${sprite(id)}
+        ${atlasThumb(A.media.heroCell(id),'sprite camp-atlas-thumb')}
       </button>`;
     }).join('');
     campDialog.innerHTML=`<header class="camp-starter-header">
@@ -418,7 +442,7 @@
         <button type="button" class="camp-starter-close" data-act="closeCampOverlay" aria-label="Close character picker" autofocus>×</button>
       </div></header>
       <div class="camp-starter-grid" role="group" aria-label="Starter characters">${portraits}</div>`;
-    showCampOverlay(trigger,'camp-starter-title');
+    showCampOverlay(trigger,'camp-starter-title',[],true);
   }
   function campTreeMarkup() {
     const points=plural(A.campPoints(p),'Point');
@@ -1038,7 +1062,7 @@
   }
   function openCampArmory(trigger) {
     campOverlayMode('camp-armory');
-    const filters=gearFilters.map(([key,glyph])=>button('filterCampArmory',icon(glyph)+(key==='Weapon'?'Weapons':key),
+    const filters=gearFilters.map(([key,glyph])=>button('filterCampArmory',atlasThumb(A.media.iconCell(glyph),'camp-atlas-thumb')+(key==='Weapon'?'Weapons':key),
       'camp-armory-filter',`data-id="${key}" aria-pressed="${key==='All'}"`)).join('');
     const {src,columns,rows}=A.media.gearAtlas();
     campDialog.innerHTML=`<div class="camp-shop-surface${managementBackdrop()}">
@@ -1046,7 +1070,7 @@
       <div class="camp-armory-filters" role="group" aria-label="Equipment categories">${filters}</div>
       <div class="camp-armory-grid" role="group" aria-label="Equipment"
         style="--armory-art:url('${attr(src)}');--armory-scale:${columns*100}% ${rows*100}%">${armoryItems('All')}</div></div>`;
-    showCampOverlay(trigger,'camp-armory-title',[campArmoryURL()]);
+    showCampOverlay(trigger,'camp-armory-title',[campArmoryURL()],true);
   }
   function filterCampArmory(control) {
     hideTip();
@@ -1060,10 +1084,12 @@
     if(control.getAttribute('aria-pressed')==='true') return;
     if(!A.equip(p,armoryHero(),control.dataset.id)){cue('deny');return;}
     cue('block');save();
-    control.parentElement.querySelectorAll('.camp-armory-item').forEach(item=>{
-      item.setAttribute('aria-pressed',String(item===control));
-      item.dataset.explain=item.dataset.explain.replace(/ · Equipped$/,'');
-    });
+    const previous=control.parentElement.querySelector('[aria-pressed="true"]');
+    if(previous) {
+      previous.setAttribute('aria-pressed','false');
+      previous.dataset.explain=previous.dataset.explain.replace(/ · Equipped$/,'');
+    }
+    control.setAttribute('aria-pressed','true');
     control.dataset.explain+=' · Equipped';
     if(tipTarget===control){hideTip();showTip(control);}
   }
@@ -1967,13 +1993,12 @@
     equipCampItem,
     closeCampOverlay:()=>campDialog.close(),
     pickCampStarter:el=>{
-      const id=el.dataset.id, keyboard=el.matches(':focus-visible');
+      const id=el.dataset.id;
       if(!A.chooseStarter(p,id,{nextRun:true})) return;
       if(!p.run) state.gearHero=id;
       save();
       campDialog.close();
-      hub();
-      if(keyboard) root.querySelector('.camp-hero-picker')?.focus({preventScroll:true});
+      updateCampPortrait(id);
     },
     go:el=>{
       const restore=el.classList.contains('manage-tab')&&el.matches(':focus-visible');

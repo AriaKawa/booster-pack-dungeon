@@ -136,6 +136,11 @@
 }
 #camp-starter-dialog::before{
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  border-radius:14px;background:#272625;
+  box-shadow:inset 0 0 0 2px #929185,inset 0 0 0 6px #353535;
+}
+#camp-starter-dialog[data-frame-ready]::before{
+  background:none;box-shadow:none;
   border:clamp(18px,2vw,30px) solid transparent;
   border-image:url('assets/open-trail/camp-starter-frame.webp') 32 fill stretch;
   filter:grayscale(1) brightness(1.2);
@@ -170,9 +175,10 @@ body:has(#camp-starter-dialog[open]){overflow:hidden}
   padding:0;border:0;border-radius:4px;background:none;
 }
 .camp-starter-unit .sprite{
-  z-index:1;width:100%;height:100%;object-fit:contain;pointer-events:none;image-rendering:pixelated;
+  z-index:1;width:100%;height:auto;aspect-ratio:56/58;pointer-events:none;image-rendering:pixelated;
   transition:filter .12s ease,transform .12s ease;
 }
+.camp-atlas-thumb{display:block;background-repeat:no-repeat;image-rendering:pixelated}
 .camp-starter-unit[aria-disabled="true"]{cursor:default}
 .camp-starter-unit[aria-disabled="true"] .sprite{filter:brightness(0);opacity:.93}
 .camp-starter-unit[aria-pressed="true"]{
@@ -205,7 +211,7 @@ body:has(#camp-starter-dialog[open]){overflow:hidden}
   #camp-starter-dialog{width:min(94vw,420px)}
   .camp-starter-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
   .camp-starter-unit{height:clamp(36px,12.5vw,44px);aspect-ratio:auto}
-  .camp-starter-unit .sprite{max-width:44px}
+  .camp-starter-unit .sprite{height:100%;width:auto;max-width:44px}
 }
 @media(prefers-reduced-motion:reduce){
   .camp-starter-unit .sprite{transition:none}
@@ -1766,11 +1772,17 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
   position:absolute;bottom:3px;left:0;right:0;text-align:center;color:var(--merchant-accent)
 }
 .camp-packs .merchant-pending{margin:4px 0 0;text-align:center;color:#e4d9d1}
+/* Small, inline previews keep the Armory scenery visible on a cold connection. */
+.camp-armory .camp-shop-surface{--armory-preview:url("data:image/webp;base64,UklGRswCAABXRUJQVlA4IMACAABwEgCdASqAAEgAPqFGnkymIyKiJBZrqMAUCWljFPQ4ezF4ciHYUTgBeW75SoULMOT2JV3R1lFOfL135xEsid0Mv58wwRIVJQuz0njN2xKnuhlPbHzIX6/t4w5OL1zixImd1lKc+dXgg7rVRwFJdq2KJ/kYi+VGmYlNCgyGGLj1TrzAiCeMDIdkD9oeFPpjGVvLW7Tgxtps0A2XdAAA/vX2KtRO8JB2S0MEoltIMcQ37/xdovjiany/ytbqb+bJjS7BN1gUV/zzzY3LnQB7tR2D2HTYFTm9fm9TOK3Hq7Zl0xLsnLXBq/rHjkTb8Es6LMiShstUTgsISr54kFn+PF3Z/isiip9By+B0+t1l9UTsOyjvzHT3zAgGq6TJs4FnZuLqzNzSWOVZ+yZPhA0ZirWQ4LnWpTDWd07M+McQJklH1Ql+dk6ua56+3y4XN56tA5LAK1u0AiuW3kKs3v8rje1KNZdlGpJZ2tI2xHU11Fd/zeJQAAnmG48FYwBNLLkNMFgBAVOUlMc45IX+44K2SRw/vY6XxPXwvjDxYRYVkxeIBA2CV8bDU7GnVr3u+TVi6/SsjBbCsHyWEOMuATNnwzjlCS5DKRn50IPB/6sIRNLq843bLsMlsKQ15JJaV5ZD6faioa8byVfqD9+MB22g68/W/qQnbDAl1Wq568lg5zmdw1if36GQpEX8cMjrGjdaB8A5Fe/kmKBfO0YkTeRLhnzRcyTmyLbb9kJ1K3tlsqDUP+OrgAhMt0quMFoIMXg08rc5lXblWGVQuFmAvSS4Gy2S/CO/wejw7pr/7wdg9Oy1w0GTa1WKK4rJHNyn0V65ElqB2898xx3HUG6MAhLdjPzkRcWmOjKvJWiGJvoRKZ7fUfX8dk9hVCJXxt7C3mKnAMVkkFpfom8hXJg1bqJhZAVUPqJRXmyJWp2vnWyQwrAAAA==")}
+.camp-armory .camp-shop-surface.backdrop-chapel{--armory-preview:url("data:image/webp;base64,UklGRrYDAABXRUJQVlA4IKoDAAAwFgCdASqAAEgAPqFGn0qmI6KhqbQLIMAUCWdok1wPdwslcbwDMEr18BT9JUTfIHkn+e1itQUDaYJgWT4Bfal4ep5so5VkmxtlFtXsbmyeKmTgozjvtC1sB89Ga/oRml+oBLmUQ9WRGrMD4qqwl0jQkfqOAG+o7YpW/OzzMxLQV0Ss4wC79ZbR9DzoDJqjyF+IiQoz+WF+QzftTEtYOhRj4Vn+0cMTZcnVYJXikaWaumRmRT3WRlxqgAAA/u+fckP6yZz10P0j6L7XtxxZTEmTgd56NZnuxnid0AjKzZ4aNs8gexU7pRMVQFkQOHhLcWJ1JZeb2Q8xRjqhwtTaWW/pJLpqpi+VSHnc8g0l0BcF9o1pMpZu0U2dA41L3B1VS7EkR0M3PFzZNtH5+Z/vcJSCQkA4ASgEfM+RZdO2P8xz54Rz/3IqdxvLX5XU7cmMmuQX4NYhIHc+TXQdYsz2Uy+3Qa7VHJhFGNGDR0y6+yxHiAJyRQS3UM5fRkHdFctBAj5t6uPo7DZfadgiD2/yOXBDv4/7wQPAzcmZzgse3J6G4odeKJLg/FFfbbAcoy5nX/fQH/ck5LYJfptNTst919Op0Iy4YpHSsUqOBCsmnNpeD/LCRGWZRCPtZjhg8Dj8jYg9jcbrKeOgZRJ6PPGfQcSP8qoGXX9xBhJ5n5LLQxpSNoGgYojafT7HME7EFXF7DPJslqriYJQUuOpncn6/hVghg3eHK6sdqBlUVoZyoa8DKCdnuVJLw2ADfe5wFPiNQCquaXZNh/ie7uD29Y3/nI3/5gP44NvdXBcpnvUbprTuQ8urKWU8KX+gsUQ66E0yp5C1mGBqYmdn+YjyufQReJ/AMWZE6NDtdpmrWr7Hg6BcQfDvJhcxOWnmwNWnGAZDbv/OwV8IcWi0oPukvmoxM334BSprb4Z5WL4Yxw/wI+VFdsxl4hddVzMhjAj8q1tjeJRmHjyFxsgY8C2ntcqRdDa8UiBmoDG5/fxRBEgvQh+IlqpEQVXlAif/WV2DAIgCbm6CwSyloVzkKB3YZqNglpM/wwkIiFj1sQXdE8nH3HmlDF8aPKcdc7fgj7PRe5YoTw9P/W65T8mrOsqfUnqUZs9BvKRi6p/YkgZUk143vYF0rCkoCtOEuLq5He5EDTu0yGPw8fWtut3QSrYuPchzk9BQaJ0g6xZoJ3JQe+ffiLEhMSOz+Zn19iGEi66OmfDvALfa9oztWuwoSGHtsCmcNouAf1aGSnJeHQAAAA==")}
+.camp-armory .camp-shop-surface.backdrop-forge{--armory-preview:url("data:image/webp;base64,UklGRnoCAABXRUJQVlA4IG4CAACwDgCdASqAAEgAPqFKnUwmJCKiJzVaUMAUCWdoAbH4u5AbrvAvDzmB19Au+vlO8jyt3sBt5cRUf+zk/xzCI3iJul9DayYP5zgr/8tVra7fqRI82bu+8RG96jqgm2WXJGoz+2hTeOHSxvQxozh4g8BExFkhtc+A90COQa98rAAA/vpiyAhhiXB90AkYy8FodzI9nBRq0PfdmXTUVNXxJDuD67SOkx/LeddBQEOIrYLNQFVFFId/9/308UG6Uwaswq2f4gdOknxAm3zNRnQ7g3JCoPZXAvGJ+OEPwZoV0LfKr6TIfhXDc9nuhxKgOrd/KRwpG2KfdOsnqlVp+Kxfdf67LzNuoJg69rWZtzVj0WNa4MZ4ldQmfeLhD8tY3Zhg/wovnNUfeAGgLkueY2vl4/U5AR3Izd4Yt7kp/5Vy4OOzkmUKqfI5DDR/XFEnWeWZ7Kr+T+gUep6Fk2tihJ+uymIOopGZaMCJFcxuqB6qVH8xZIXDi8wN2IUswu1OxxauZLK7qFkOM4mNttc+/jh698SGT27PADUUpeWrcG3J2tXoZc/YYVQNpJ3ADNDD6JY2KpVOiCrhuyJMd6Xjhe6tKlKMdGeb/SZTHS6zjj9dCmhwubI6pz0OtRvFe6xk7coYakfmDU5twKFJaq6AQ2h8U+1ds/qU07cEISo7SRN99cG2jeqsXFsyJETSVzRkrnfcszapZszMgnqzpHDvjFlHYQb038WYERH+rfPet9nIICEODBkTYuBHVhpaE43l4LLcnfCMqcRpaY2LXltZPsq04D+YIc2SSIRgimVb44AZAk3NEo+V/Xes9cIDg0ckAAAA")}
+.camp-armory .camp-shop-surface.backdrop-cistern{--armory-preview:url("data:image/webp;base64,UklGRpQCAABXRUJQVlA4IIgCAACQFQCdASqAAEgAPqFInEsmJCKhqzSZ2MAUCWlq0XckJH9rwc45oG6kf0dyWRFneAW73d5HyN3ZFPqqeYqhxvoJNTIdqou821dY2KNY/G0CPdW/LA07vegHh2hccPsC+sABdi4arlHm8mP8/HDkcYnm7mS23/ctx20J0DBXyQQya5dLDipnv5z+ZGK6HbUPpBXt/cbyJqKuaxVQ/2PYaaSE8vi9brqxD34B/xkkg1si2Eo+UYrQAP76XBkqTeMCncI24Sb3NoGHwaZBdjcGOmD4+FMbpgG6nLDNVCtg/76/v/4sNKGv+acVKUtnZC1zb+dOzXDZ6w1JqrP2oYmJR4I7IQg9AoBqqn5jsDbCHhfU5RYzpS7zfet9kzDRq1Vk7aO3JcFya9G340T0/QyHBxCQQOD7MJk8ag8Q5WKWhQ/992Xeaej4Pu+iH6ejFsw+Bo/xsLtWDKSpIklFNGdE4mXRfHSCzPDzR+6P7QyXzBOTYKImCkS/hWhU6BecFqhsEn0qPs7n+Z/FlTieLCBxE6WvE7EcwsvYR8hpuxJr4Kg3SXsGS9ppusDb3n7kL4qRQh4qGVDsMDmE1rJJERLyqG4WrX4YKsuoax1Mb2AVRL0mQodHM2BZ4wpbwobHoBE20PTeQHjpTf6CX0DmfxVQ0cwK8uonYpA40tFAVTyJ4UQolSH+GmPEMwjG8YLVT/x3U9aH81qlwYD+ebFE3J/v2Di9SF8rDpNROs3Iu9zAFboDLDGqwuxZUmwaMQCxc6TUD5kYtOIn3uD+SO5A/LewaMqptKQ3mJmCBXpBNyivDVK+dtnZDbzhJbiU/+2IzwXw3EvpcjoC0hhp2I5/QopJGW8kMRyVZogAAAA=")}
+.camp-armory .camp-shop-surface.backdrop-archive{--armory-preview:url("data:image/webp;base64,UklGRiACAABXRUJQVlA4IBQCAACwDgCdASqAAEgAPqFGnkwmIyKlJngKAMAUCWdsIrAOEYB0zaTG+JnZfywmdqOZ6W4K9q03rLNAwcR+94Nv+zI/qLL6QF01nN2D9IP1NRloE97mHMyygI+hNBWDl8btKVbA4vYZJh9tGuE4O8fPFEQWFE/CjmtBIfbQ+/KWeAAA/vSSDZHulhycsC0J7+yZLma+7Vw+PcwG9pyKRsAZBcYulprL/QQc2rsxb7auVHLJlhP6+vjRdqCfOAz5HzXST+GlBObCtPLQso0FwAQDb+UjcNt6SZBo8ZT1Nv9bWQxsq/pjgKsJ7V//Q0AlnnfzRZqXq9sdoX2LagFKTQYLWglXvfYE5bstbRo0GCopMXIEfYMzx/+8skpIP99gXSk1HDrGeFAG58/CS3nmSLmWxV+7mKLNB24Kj9EPlCKskPjT8h+LHP8td4Q98wic+PiAjizwZhlh7uBA6g++3CaFd388ttgcJkJVzSAVcvEtaC7v2gOwhQIZHYZtgRHN8FXcDfazxRak/sTyYUZx+MYmjgW1SW0/OLmjEGwTEPBVd49ENVHmBGgVVBeET+XGN3Nx9qzFetUuYD3TmLnvzrtjwkNbZ0aQFOTo4k+KAvs+teznd5p3dh8leuYnnErldxIaArVYGf2w9XONgX0oVwCLkC5Kba937q6SKgoIPgNRsHYXHp6qOvfc0W/AxHGuz/nEAy0WAAAA")}
 .camp-armory .camp-shop-surface{
   --party-backdrop:url('assets/ui/management-dungeon.webp');
   min-height:min(370px,72dvh);
   background:linear-gradient(180deg,#12151396,#15161238 35%,#13151224 65%,#12151380),
-    var(--party-backdrop) center/cover no-repeat #242521
+    var(--party-backdrop) center/cover no-repeat,var(--armory-preview) center/cover no-repeat #242521
 }
 .camp-armory-filters{
   display:flex;justify-content:center;flex-wrap:wrap;gap:3px clamp(6px,2vw,23px);
@@ -1781,7 +1793,7 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
   background:transparent;border:0;box-shadow:none;clip-path:none;
   color:#cfc9b8;font:400 clamp(16px,2.2vw,23px)/1 'Vault Small',sans-serif;text-shadow:inherit
 }
-.camp-armory-filter img{width:15px;height:15px}
+.camp-armory-filter .camp-atlas-thumb{width:15px;height:15px}
 .camp-armory .camp-armory-filter:is([aria-pressed=true],:hover,:focus-visible){color:#fff0cb}
 .camp-armory .camp-armory-filter[aria-pressed=true]{text-decoration:underline;text-underline-offset:.25em}
 .camp-armory-grid{

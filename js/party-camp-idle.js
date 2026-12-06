@@ -116,7 +116,7 @@
     };
   }
 
-  function bindPortraitHit(button, {data:pixels,width,height}) {
+  function bindPortraitHit(button, {data:pixels,width,height}, signal) {
     const hitsHero = event => {
       const box = button.getBoundingClientRect();
       const x = Math.floor((event.clientX - box.left) * width / box.width);
@@ -129,11 +129,11 @@
       }
       return false;
     };
-    button.addEventListener('pointermove', e => button.toggleAttribute('data-hero-hover', hitsHero(e)));
-    button.addEventListener('pointerleave', () => button.removeAttribute('data-hero-hover'));
+    button.addEventListener('pointermove', e => button.toggleAttribute('data-hero-hover', hitsHero(e)),{signal});
+    button.addEventListener('pointerleave', () => button.removeAttribute('data-hero-hover'),{signal});
     button.addEventListener('click', e => {
       if(e.detail && !hitsHero(e)) e.stopPropagation();
-    });
+    },{signal});
     button.setAttribute('data-hero-ready', '');
   }
 
@@ -141,6 +141,7 @@
     const pose = poses[image.dataset.campHero];
     if(!pose) return;
     const media = matchMedia('(prefers-reduced-motion: reduce)');
+    const listeners=new AbortController();
     let canvas, timer, disposed = false, updates;
     function sync() {
       clearInterval(timer);
@@ -168,7 +169,7 @@
       if(!context) return;
       context.drawImage(image, 0, 0);
       const portrait = context.getImageData(0, 0, layer.width, layer.height);
-      bindPortraitHit(picker, portrait);
+      bindPortraitHit(picker,portrait,listeners.signal);
       updates = pose.map(area => breezePatch(context, portrait, area));
       canvas = layer;
       image.after(canvas);
@@ -180,6 +181,7 @@
     for(const overlay of overlays) overlayState.observe(overlay,{attributes:true,attributeFilter:['open']});
     return () => {
       disposed = true;
+      listeners.abort();
       sync();
       canvas?.remove();
       media.removeEventListener('change', sync);

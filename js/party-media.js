@@ -196,6 +196,12 @@
       urls.set(key,src);
       return src;
     },
+    atlasCell(sheet,index) {
+      const [columns,,cellHeight]=sheets[sheet], image=images[sheet];
+      return {src:image.src,columns,rows:image.naturalHeight/cellHeight,column:index%columns,row:Math.floor(index/columns)};
+    },
+    heroCell(id) { return this.atlasCell(...this.place(id,false)); },
+    iconCell(name) { return Object.hasOwn(hud,name)?this.atlasCell('hud',hud[name]):this.atlasCell('ui',icons[name]??icons.spell); },
     iconURL(name) { return Object.hasOwn(hud,name)?this.url('hud',hud[name]):this.url('ui',icons[name]??icons.spell); },
     heroURL(id,enemy) {
       const def=enemy?A.ENEMIES[id]:null;
