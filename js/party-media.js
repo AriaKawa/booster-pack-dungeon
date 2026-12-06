@@ -206,6 +206,7 @@
       return {src:image.src,columns,rows:image.naturalHeight/cellHeight,column:index%columns,row:Math.floor(index/columns)};
     },
     heroCell(id) { return this.atlasCell(...this.place(id,false)); },
+    classicEnemyCell(id) { return this.atlasCell(...this.place(id,true)); },
     iconCell(name) { return Object.hasOwn(hud,name)?this.atlasCell('hud',hud[name]):this.atlasCell('ui',icons[name]??icons.spell); },
     iconURL(name) { return Object.hasOwn(hud,name)?this.url('hud',hud[name]):this.url('ui',icons[name]??icons.spell); },
     heroURL(id,enemy) {

@@ -9,6 +9,8 @@
   const campFrameURL='assets/open-trail/camp-starter-frame.webp';
   const campPacksURL='assets/ui/packs-tent.webp';
   const campUpgradesURL='assets/ui/camp-tree-dusk.webp';
+  const difficultyBackdropURL='assets/ui/management-chapel.webp';
+  const difficultyOpponents=['guardian','knight','stag'];
   const state={screen:'hub',role:'All',owned:true,slot:0,partyPick:null,addSlot:false,gearHero:p.run?p.party[0]:A.selectedStarter(p),skillHero:p.party[0],gearSlot:'All',gearOwned:true,
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
@@ -184,8 +186,18 @@
     root.className=cls;
     root.innerHTML=htmlText;
   }
-  function show(name,{drawRouteClear=false}={}) {
-    ++campOverlayRequest;
+  function show(name,options) {
+    const request=++campOverlayRequest;
+    const pending=name==='difficulty'?pendingCampArt([difficultyBackdropURL]):[];
+    if(pending.length) {
+      Promise.all(pending.map(asset=>asset.loaded)).then(()=>{
+        if(request===campOverlayRequest) showScreen(name,options);
+      });
+      return;
+    }
+    showScreen(name,options);
+  }
+  function showScreen(name,{drawRouteClear=false}={}) {
     if(dialog.open) dialog.close();
     if(campDialog.open) campDialog.close();
     document.getElementById('notices').replaceChildren();
@@ -200,7 +212,7 @@
       else screens[name]();
       window.scrollTo(0,0);music();
     };
-    if(name==='difficulty'||name==='map') {
+    if(name==='map') {
       A.media.loadAnimations().catch(()=>{ /* Entering an arena retries failed art loads. */ });
     }
     const liveFight=name==='prepare'||name==='battle';
@@ -221,6 +233,7 @@
     render();
   }
   function modal(title,body,{slate=false}={}) {
+    ++campOverlayRequest;
     hideTip();
     dialog.classList.remove('settings-menu');
     dialog.classList.toggle('new-run-confirmation',slate);
@@ -274,6 +287,7 @@
     }
   }
   function options() {
+    ++campOverlayRequest;
     hideTip();
     const panels={
       general:`<dl class="settings-keys">
@@ -354,10 +368,13 @@
     }
     return campOverlayImages.get(url);
   }
-  function warmCampOverlays() {
-    for(const url of [campFrameURL,campPacksURL,campArmoryURL(),campUpgradesURL,...permanentPacks.map(pack=>A.packURL(pack.id))]) {
+  const pendingCampArt=urls=>urls.map(prepareCampArt).filter(asset=>!asset.ready);
+  function warmCampScreens() {
+    for(const url of [campFrameURL,campPacksURL,campArmoryURL(),campUpgradesURL,difficultyBackdropURL,
+      'assets/arena/settings-bronze.webp','assets/arena/settings-button.webp',...permanentPacks.map(pack=>A.packURL(pack.id))]) {
       prepareCampArt(url);
     }
+    if(p.run||p.draft) prepareCampArt('assets/ui/new-run-slate.webp');
   }
   const campPortraitURL=id=>`assets/open-trail/camp-starters/${id}.webp?v=camp-smooth1`;
   function mountCampPortrait(picker,image) {
@@ -399,12 +416,12 @@
       </nav>`,'hub');
     const picker=root.querySelector('.camp-hero-picker');
     mountCampPortrait(picker,picker.querySelector('img'));
-    warmCampOverlays();
+    warmCampScreens();
   }
   async function showCampOverlay(trigger,title,backdrops=[],instant=false) {
     const request=++campOverlayRequest;
     const frame=prepareCampArt(campFrameURL);
-    const pending=[frame,...backdrops.map(prepareCampArt)].filter(asset=>!asset.ready);
+    const pending=pendingCampArt([campFrameURL,...backdrops]);
     if(!instant&&pending.length) {
       trigger.setAttribute('aria-busy','true');
       await Promise.all(pending.map(asset=>asset.loaded));
@@ -500,7 +517,6 @@
     if(restore) tree.querySelector('.camp-node[data-id="'+id+'"]')?.focus({preventScroll:true});
   }
   function difficulty() {
-    const opponents=['guardian','knight','stag'];
     const options=A.DIFFICULTY.map((d,i)=>{
       const locked=!A.unlocked(p,i);
       const strength=i?'Enemies +'+Math.round((d.mult-1)*100)+'%':'Base enemy strength';
@@ -508,7 +524,7 @@
         <span><span class="sr-only">Locked. </span>Beat ${A.DIFFICULTY[i-1].name} or reach Lv ${d.level}</span></span>`:'';
       return `<button type="button" class="difficulty${locked?' locked':''}" data-act="start" data-depth="${i}" data-i="${i}"
         aria-labelledby="difficulty-name-${i}" aria-describedby="difficulty-info-${i}" ${locked?'disabled':''}>
-        <span class="difficulty-emblem">${sprite(opponents[i],true)}</span>
+        <span class="difficulty-emblem">${atlasThumb(A.media.classicEnemyCell(difficultyOpponents[i]),'sprite camp-atlas-thumb')}</span>
         <span class="difficulty-name" id="difficulty-name-${i}">${d.name}</span>
         <span class="difficulty-info" id="difficulty-info-${i}">
           <span>${strength}</span>
@@ -1070,7 +1086,7 @@
       <div class="camp-armory-filters" role="group" aria-label="Equipment categories">${filters}</div>
       <div class="camp-armory-grid" role="group" aria-label="Equipment"
         style="--armory-art:url('${attr(src)}');--armory-scale:${columns*100}% ${rows*100}%">${armoryItems('All')}</div></div>`;
-    showCampOverlay(trigger,'camp-armory-title',[campArmoryURL()],true);
+    showCampOverlay(trigger,'camp-armory-title',[campArmoryURL()]);
   }
   function filterCampArmory(control) {
     hideTip();
@@ -2053,7 +2069,12 @@
         cue('buff');save();dialog.close();relics();
       } else cue('deny');
     },
-    start:el=>{if(A.beginDraft(p,Number(el.dataset.i))) confirmStarter();else{cue('deny');flash('This expedition is locked.',true);}},
+    start:el=>{
+      if(A.beginDraft(p,Number(el.dataset.i))) {
+        A.media.loadAnimations().catch(()=>{ /* Entering an arena retries failed art loads. */ });
+        confirmStarter();
+      }else{cue('deny');flash('This expedition is locked.',true);}
+    },
     buy:el=>{if(A.buy(p,el.dataset.id)){cue('coin');save();refreshShop(el);}else cue('deny');},
     open:el=>openPack(el.dataset.id),
     resumePack:()=>{if(p.reveal) openPack(p.reveal.pack);},

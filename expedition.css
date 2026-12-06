@@ -380,7 +380,7 @@ body:has(#camp-starter-dialog[open]){overflow:hidden}
   background:radial-gradient(ellipse,#0b100dc2 10%,transparent 71%)
 }
 #game.camp-page .difficulty .sprite{
-  width:100%;height:auto;image-rendering:pixelated;
+  width:100%;height:auto;aspect-ratio:1;image-rendering:pixelated;
   filter:drop-shadow(0 2px 2px #0d100da1);transition:filter .15s
 }
 #game.camp-page .difficulty.locked .sprite{filter:saturate(.68) brightness(.82)}
