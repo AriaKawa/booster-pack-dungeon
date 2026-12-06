@@ -9,7 +9,6 @@
   const campFrameURL='assets/open-trail/camp-starter-frame.webp';
   const campPacksURL='assets/ui/packs-tent.webp';
   const campUpgradesURL='assets/ui/camp-tree-dusk.webp';
-  const campWordmarkURL='assets/open-trail/wordmark.png';
   const state={screen:'hub',role:'All',owned:true,slot:0,partyPick:null,addSlot:false,gearHero:p.run?p.party[0]:A.selectedStarter(p),skillHero:p.party[0],gearSlot:'All',gearOwned:true,
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
@@ -387,7 +386,7 @@
           width="500" height="500" alt="" decoding="async" draggable="false">
       </button>
       <i class="camp-fire" aria-hidden="true"><span class="camp-fire-frames"></span></i></div></div><div class="hub-stats"><span>Lv <b>${A.level(p)}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
-      <img class="wordmark" src="${campWordmarkURL}" alt="Booster Pack Dungeon">
+      <img class="wordmark" src="assets/open-trail/wordmark.png" width="316" height="100" alt="Booster Pack Dungeon">
       <div class="hub-actions">
         <div class="hub-run-actions">
           ${resumable?button('delve','Continue','primary'):''}
@@ -2313,22 +2312,10 @@
 
   const startScreen=p.reveal?'opening':p.draft?.hero?'starterDraft':'hub';
   const bar=document.getElementById('startup-progress');
-  const campStartupArt=startScreen==='hub'?[
-    'assets/open-trail/clearing-pixel-camp.webp?v=camp-smooth1',
-    'assets/open-trail/camp-fire-ember.webp?v=camp-smooth1',
-    campWordmarkURL,campPortraitURL(A.selectedStarter(p)),
-  ]:[];
-  let sheetsLoaded=0, campArtLoaded=0;
-  const sheets=A.media.load((loaded,total)=>{
-    sheetsLoaded=loaded;
-    bar.max=total+campStartupArt.length;
-    bar.value=sheetsLoaded+campArtLoaded;
-  });
-  const campArt=campStartupArt.map(url=>prepareCampArt(url).loaded.then(()=>{
-    campArtLoaded++;
-    bar.value=sheetsLoaded+campArtLoaded;
-  }));
-  Promise.all([sheets,...campArt]).then(()=>{
+  A.media.load((loaded,total)=>{
+    bar.max=total;
+    bar.value=loaded;
+  }).then(()=>{
     show(startScreen);
   }).catch(error=>{
     console.error(error);
