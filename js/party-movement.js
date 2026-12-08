@@ -17,18 +17,18 @@
   // Intersect a closed segment against the two axis slabs of a rectangle.
   function crosses(a,b,rect) {
     let start=0,end=1;
-    for(const [axis,min,max] of [['x',rect.left,rect.right],['y',rect.top,rect.bottom]]) {
-      const delta=b[axis]-a[axis];
-      if(Math.abs(delta)<EPS) {
-        if(a[axis]<min || a[axis]>max) return false;
-        continue;
-      }
-      const one=(min-a[axis])/delta,two=(max-a[axis])/delta;
-      start=Math.max(start,Math.min(one,two));
-      end=Math.min(end,Math.max(one,two));
+    const dx=b.x-a.x,dy=b.y-a.y;
+    if(Math.abs(dx)<EPS) {
+      if(a.x<rect.left||a.x>rect.right) return false;
+    } else {
+      const left=(rect.left-a.x)/dx,right=(rect.right-a.x)/dx;
+      start=Math.max(start,Math.min(left,right));
+      end=Math.min(end,Math.max(left,right));
       if(start>end) return false;
     }
-    return true;
+    if(Math.abs(dy)<EPS) return a.y>=rect.top&&a.y<=rect.bottom;
+    const top=(rect.top-a.y)/dy,bottom=(rect.bottom-a.y)/dy;
+    return Math.max(start,Math.min(top,bottom))<=Math.min(end,Math.max(top,bottom));
   }
   function pointSegment(p,a,b) {
     const dx=b.x-a.x,dy=b.y-a.y,square=dx*dx+dy*dy;
@@ -61,23 +61,23 @@
     const detours=bodies.filter(p=>distance(p,unit)<4 || distance(p,target)<3)
       .flatMap(p=>corners(p.x,p.y,BODY_GAP+.055));
     const nodes=[unit,...goals,...[...board.corners,...detours].filter(p=>spotFree(p,board,bodies))];
-    const cost=nodes.map((_,i)=>i===0?0:Infinity), first=[], done=new Set();
-    const estimate=p=>Math.max(0,distance(p,target)-radius);
-    let nearest=0, best=estimate(unit);
-    while(done.size<nodes.length) {
+    const cost=nodes.map((_,i)=>i===0?0:Infinity),first=[],done=new Uint8Array(nodes.length);
+    const distances=nodes.map(p=>Math.max(0,distance(p,target)-radius));
+    let nearest=0,best=distances[0];
+    for(let visited=0;visited<nodes.length;visited++) {
       let next=-1, low=Infinity;
       for(let i=0;i<nodes.length;i++) {
-        if(done.has(i) || cost[i]===Infinity) continue;
-        const score=cost[i]+estimate(nodes[i]);
+        if(done[i]||cost[i]===Infinity) continue;
+        const score=cost[i]+distances[i];
         if(score<low){low=score;next=i;}
       }
       if(next<0) break;
       if(next>0 && next<=goals.length) return first[next];
-      const p=nodes[next], gap=estimate(p);
+      const p=nodes[next],gap=distances[next];
       if(next>0 && gap<best-EPS){nearest=next;best=gap;}
-      done.add(next);
+      done[next]=1;
       for(let i=1;i<nodes.length;i++) {
-        if(done.has(i)) continue;
+        if(done[i]) continue;
         const q=nodes[i], length=distance(p,q);
         if(length<EPS || cost[next]+length>=cost[i] || !clear(p,q,board,bodies)) continue;
         const effort=cost[next]+length+(hazardous(p,q,board)?1.75:0);

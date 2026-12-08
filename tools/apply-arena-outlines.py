@@ -7,7 +7,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROLES = ('tank', 'fighter', 'ranger', 'mage', 'support', 'legends', 'enemies')
 ACTION_ROLES = ROLES[:5]
@@ -93,6 +93,16 @@ def main():
         name = f'{role}.png'
         write_atlas(args.source/name, args.output/name, (58 if role=='enemies' else 56, 58))
     write_atlas(args.source/'gear.png', args.output/'gear.png', (36, 36))
+    with Image.open(args.output/'gear.png') as gear:
+        alpha = gear.getchannel('A')
+    offset = Image.new('L', alpha.size)
+    offset.paste(alpha, (0, 1))
+    silhouette = Image.new('RGBA', alpha.size, '#d2d0b6')
+    silhouette.putalpha(offset.filter(ImageFilter.GaussianBlur(.7)).point(lambda a: round(a*.36)))
+    ink = Image.new('RGBA', alpha.size, '#000000')
+    ink.putalpha(alpha)
+    silhouette.alpha_composite(ink)
+    silhouette.save(args.output/'gear-silhouettes.webp', lossless=True, method=5)
     write_atlas(args.source/'combat-effects.png', args.output/'combat-effects.png', (16, 12), first_only=True)
 
 

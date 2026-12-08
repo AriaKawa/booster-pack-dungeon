@@ -5,13 +5,18 @@
   const TILE=26, RESOLUTION=2, WIDTH=A.W*TILE, HEIGHT=A.H*TILE;
   // The arena is drawn at the pixels it actually covers on screen, display scaling included, so nothing is
   // stretched afterwards. SCALE is device pixels per world unit for the canvas being drawn.
-  let SCALE=RESOLUTION;
+  const fitted=new WeakMap();
+  A.resizeArena=canvas=>fitted.delete(canvas);
   function fit(canvas) {
-    const css=canvas.clientWidth,dpr=window.devicePixelRatio||1;
+    const dpr=window.devicePixelRatio||1,cached=fitted.get(canvas);
+    if(cached?.dpr===dpr) return cached.scale;
+    const css=canvas.clientWidth;
     const s=css?Math.min(10,Math.max(1,css*dpr/WIDTH)):RESOLUTION;
     const w=Math.round(WIDTH*s),h=Math.round(HEIGHT*s);
     if(canvas.width!==w||canvas.height!==h) {canvas.width=w;canvas.height=h;}
-    return w/WIDTH;
+    const scale=w/WIDTH;
+    fitted.set(canvas,{dpr,scale});
+    return scale;
   }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -48,7 +53,34 @@
   // Scale it up by a whole number with no smoothing first, then fit that to the final size: hard pixel
   // edges, every art pixel the same width.
   const crisp=document.createElement('canvas').getContext('2d');
-  function sharp(d,paint,x,y,size) {
+  const sprites=new Map(),maxSpritePixels=2200000;
+  let spritePixels=0;
+  function paintedSprite(paint,n,key) {
+    if(!key) {
+      if(crisp.canvas.width<n) crisp.canvas.width=crisp.canvas.height=n;
+      crisp.imageSmoothingEnabled=false;
+      crisp.clearRect(0,0,n,n);
+      paint(crisp,0,0,n);
+      return crisp.canvas;
+    }
+    const id=key+':'+n,cached=sprites.get(id);
+    if(cached) {
+      sprites.delete(id);sprites.set(id,cached);
+      return cached;
+    }
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=n;
+    const context=canvas.getContext('2d');
+    context.imageSmoothingEnabled=false;
+    paint(context,0,0,n);
+    sprites.set(id,canvas);spritePixels+=n*n;
+    while(spritePixels>maxSpritePixels&&sprites.size>1) {
+      const [old,size]=sprites.entries().next().value;
+      spritePixels-=size.width*size.height;sprites.delete(old);
+    }
+    return canvas;
+  }
+  function sharp(d,paint,x,y,size,key) {
     const m=d.getTransform();
     const upright=Math.abs(m.b)<1e-6&&Math.abs(m.c)<1e-6;
     // On screen size in device pixels. When a whole multiple of the art is close, use it exactly.
@@ -56,13 +88,10 @@
     const whole=Math.max(1,Math.round(D/cell))*cell;
     if(upright) D=Math.abs(D-whole)<=D*.12?whole:Math.round(D);
     const k=Math.max(1,Math.ceil(D/cell-.02)),n=cell*k;
-    if(crisp.canvas.width<n) crisp.canvas.width=crisp.canvas.height=n;
-    crisp.imageSmoothingEnabled=false;
-    crisp.clearRect(0,0,n,n);
-    paint(crisp,0,0,n);
+    const sprite=paintedSprite(paint,n,key);
     if(!upright) {
       d.imageSmoothingEnabled=true;d.imageSmoothingQuality='high';
-      d.drawImage(crisp.canvas,0,0,n,n,x,y,size,size);
+      d.drawImage(sprite,0,0,n,n,x,y,size,size);
       return;
     }
     // Keep the feet where they were and land the sprite on whole device pixels.
@@ -72,7 +101,7 @@
     d.save();
     d.setTransform(m.a<0?-1:1,0,0,1,m.a<0?left+D:left,top);
     d.imageSmoothingEnabled=D!==n;d.imageSmoothingQuality='high';
-    d.drawImage(crisp.canvas,0,0,n,n,0,0,D,D);
+    d.drawImage(sprite,0,0,n,n,0,0,D,D);
     d.restore();
   }
 
@@ -140,8 +169,11 @@
       tinted.restore();
       sharp(d,(c,x,y,n)=>c.drawImage(tinted.canvas,x,y,n,n),-scale/2,-baseline,scale);
     } else {
+      const action=pose.action&&!pose.freeze?pose.action:null;
+      const move=action?action.clip.sheet+':'+action.clip.row+':'+action.phase:'';
+      const key=[id,enemy,frame.view,frame.column,pose.cel,pose.bow,pose.monster,move].join(':');
       d.filter=shade;
-      sharp(d,draw,-scale/2,-baseline,scale);
+      sharp(d,draw,-scale/2,-baseline,scale,key);
     }
     d.restore();
   }
@@ -160,22 +192,45 @@
     const x=glide(u.x,dest.x,before?.x,after?.x,fraction),y=glide(u.y,dest.y,before?.y,after?.y,fraction);
     return {cx:centre(A.projectArenaX(x,y)),cy:centre(y)};
   }
+  const frameUnits=new WeakMap(),launchPoints=new WeakMap();
+  function lookup(frame) {
+    if(!frame) return null;
+    if(!frameUnits.has(frame)) frameUnits.set(frame,new Map(frame.units.map(unit=>[unit.uid,unit])));
+    return frameUnits.get(frame);
+  }
+  function shotOrigin(item,frameAt) {
+    if(launchPoints.has(item)) return launchPoints.get(item);
+    const {event,start,release,windup,clip,enemyAction}=item;
+    const time=start+windup+release,tick=Math.floor(time);
+    const at=i=>lookup(frameAt(i))?.get(event.from);
+    const u=at(tick);
+    if(!u) return null;
+    const next=at(tick+1)||u,fraction=time-tick;
+    const world=position(u,next,at(tick-1),at(tick+2),fraction);
+    const frame=A.locomotion.sample(u,next,fraction,event.facing);
+    const tip=enemyAction?A.media.monsterTip(u.look?.id||u.id,frame.view,enemyAction.column+2):
+      clip?A.media.actionTip(clip,frame):A.media.bowTip(A.vfx.bowRow(u),frame);
+    const pixel=spriteScale(u)/cell;
+    const origin={cx:world.cx+(tip.x-cell/2)*pixel*(frame.mirror?-1:1),cy:world.cy+8+(tip.y-ground)*pixel};
+    launchPoints.set(item,origin);
+    return origin;
+  }
+
   A.drawArena=(canvas,board,now,next,fraction,effects,{
     selected=null,freshHeroes=null,prevFrame=null,afterFrame=null,ownedHeroes=null,idleTick=null,frameAt=null,
   }={})=>{
     const d=canvas.getContext('2d');
-    SCALE=fit(canvas);
-    d.setTransform(SCALE,0,0,SCALE,0,0);
+    const scale=fit(canvas);
+    d.setTransform(scale,0,0,scale,0,0);
     d.imageSmoothingEnabled=false;
     A.media.terrain(d,board.id,0,0,WIDTH,HEIGHT);
-    const aiming=new Map(),actors=new Map(now.units.map(u=>[u.uid,u]));
+    const aiming=new Map(),actors=lookup(now);
     const visibleEffects=effects.filter(A.vfx.active);
     for(const {event,age,windup=0} of visibleEffects) {
       if(event.facing!=null && age>=windup && age-windup<A.vfx.aimDuration(event,actors.get(event.from)))
         aiming.set(event.from,event.facing);
     }
 
-    const lookup=frame=>frame?new Map(frame.units.map(v=>[v.uid,v])):null;
     const nextUnits=lookup(next),beforeUnits=lookup(prevFrame),afterUnits=lookup(afterFrame);
     const sample=now.units.map(u=>{
       const dest=(u.hp>0&&nextUnits?.get(u.uid))||u;
@@ -185,32 +240,25 @@
       return {...u,...world,frame,barY:world.cy-vitalOffset(u)};
     }).sort((a,b)=>a.cy-b.cy);
     const keyed=new Map(sample.map(u=>[u.uid,u]));
-    const pending=new Map();
+    const pending=new Map(),unitEffects=new Map();
+    const remember=(id,fx)=>{
+      if(!id) return;
+      if(!unitEffects.has(id)) unitEffects.set(id,[]);
+      unitEffects.get(id).push(fx);
+    };
     const fx=visibleEffects.map(item=>{
-      const {event,start,release,windup,age,clip,enemyAction}=item;
-      let launchFrom=null;
-      if(release && frameAt && age>=release+windup) {
-        const time=start+windup+release,tick=Math.floor(time);
-        const at=i=>frameAt(i)?.units.find(u=>u.uid===event.from);
-        const u=at(tick);
-        if(u) {
-          const next=at(tick+1)||u,fraction=time-tick;
-          const world=position(u,next,at(tick-1),at(tick+2),fraction);
-          const frame=A.locomotion.sample(u,next,fraction,event.facing);
-          const tip=enemyAction?A.media.monsterTip(u.look?.id||u.id,frame.view,enemyAction.column+2):
-            clip?A.media.actionTip(clip,frame):A.media.bowTip(A.vfx.bowRow(u),frame);
-          const pixel=spriteScale(u)/cell;
-          launchFrom={cx:world.cx+(tip.x-cell/2)*pixel*(frame.mirror?-1:1),
-            cy:world.cy+8+(tip.y-ground)*pixel};
-        }
-      }
+      const {event,release,windup,age}=item;
+      const launchFrom=release&&frameAt&&age>=release+windup?shotOrigin(item,frameAt):null;
       if(event.type==='hit' && item.delayedHit && A.vfx.hitAge(item)<0) {
         const entry=pending.get(event.to)||{hp:0,shield:0};
         entry.hp+=event.n||0;
         entry.shield+=event.blocked||0;
         pending.set(event.to,entry);
       }
-      return {...item,from:keyed.get(event.from),to:keyed.get(event.to),launchFrom};
+      const effect={...item,from:keyed.get(event.from),to:keyed.get(event.to),launchFrom};
+      remember(event.from,effect);
+      if(event.to!==event.from) remember(event.to,effect);
+      return effect;
     });
     let coverIndex=0;
     const drawCoverThrough=y=>{
@@ -226,11 +274,12 @@
       const enemyId=u.look?.enemy?u.look.id:u.side==='enemy'?u.id:null;
       const enemyPose=A.enemyMotion.art[enemyId];
       const animate=!!enemyPose||(u.side==='party'&&!u.echo&&!u.look&&ownedHeroes?.[u.id]===true);
-      const pose=A.vfx.pose(u,fx,reduced.matches,animate);
+      const ownEffects=unitEffects.get(u.uid)||[];
+      const pose=A.vfx.pose(u,ownEffects,reduced.matches,animate);
       const hp=Math.min(u.max,u.hp+(pending.get(u.uid)?.hp||0));
       const shield=u.shield+(pending.get(u.uid)?.shield||0);
       if(hp<=0) {
-        const death=fx.find(item=>item.event.type==='death'&&item.event.to===u.uid);
+        const death=ownEffects.find(item=>item.event.type==='death'&&item.event.to===u.uid);
         if(death) {
           const time=Math.max(0,A.vfx.hitAge(death));
           if(enemyPose&&!reduced.matches&&time<6.5) {

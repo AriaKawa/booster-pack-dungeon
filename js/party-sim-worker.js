@@ -1,0 +1,17 @@
+// Use the normal simulation, with the same saved-run inputs, away from the UI thread.
+importScripts(
+  'party-data.js?v=retire-standard1',
+  'party-draft.js?v=starter-pick1',
+  'party-camp.js?v=starter-recruits1',
+  'party-monsters.js?v=bestiary1',
+  'party-talents.js?v=tavern-mana1',
+  'party-arenas.js?v=hand-built1',
+  'party-core.js?v=retire-standard1',
+  'party-movement.js?v=perf1',
+  'party-locomotion.js?v=short-walk1',
+  'party-battle.js?v=perf1',
+);
+self.addEventListener('message',({data:{id,run}})=>{
+  try { self.postMessage({id,record:ArenaParty.simulate(run)}); }
+  catch { self.postMessage({id}); }
+});

@@ -137,6 +137,16 @@
     button.setAttribute('data-hero-ready', '');
   }
 
+  // Reopening camp usually uses the same portrait. Reuse its pixel readback
+  // for hit testing and the little breeze patches, with a small bound on memory.
+  const recentPortraits=new Map();
+  function portraitPixels(context,image) {
+    const url=image.currentSrc||image.src;
+    const pixels=recentPortraits.get(url)||context.getImageData(0,0,image.naturalWidth,image.naturalHeight);
+    recentPortraits.delete(url);recentPortraits.set(url,pixels);
+    if(recentPortraits.size>3) recentPortraits.delete(recentPortraits.keys().next().value);
+    return pixels;
+  }
   A.mountCampIdle = (image, picker, overlays) => {
     const pose = poses[image.dataset.campHero];
     if(!pose) return;
@@ -168,7 +178,7 @@
       const context = layer.getContext('2d');
       if(!context) return;
       context.drawImage(image, 0, 0);
-      const portrait = context.getImageData(0, 0, layer.width, layer.height);
+      const portrait = portraitPixels(context,image);
       bindPortraitHit(picker,portrait,listeners.signal);
       updates = pose.map(area => breezePatch(context, portrait, area));
       canvas = layer;

@@ -17,38 +17,87 @@
   const covers=[...new Set(A.ARENAS.flatMap(room=>room.cover.map(([, ,art])=>art)))];
   const enemies=Object.keys(A.ENEMIES).filter(id=>!A.ENEMIES[id].family);
   const monsterCell=A.locomotion.cell;
-  const enemyLoads=new Map();
-  let encounterAtlases=new Set();
-  const requiredEnemyAtlases=ids=>new Set(['classic', ...ids.map(id=>A.enemyMotion.art[id].family)]);
-  const enemySheet=family=>'monster-'+family;
+  const loads=new Map(),actionTips={},monsterTips={};
+  const actorLook=Object.fromEntries(Object.values(A.CREATURES).filter(c=>c.look.sheet).map(c=>[c.look.id,c.look]));
   const packs=['vanguard','arcana','wilds','armory'];
+  const portraits=['monsterPortraits','enemy-motion/portraits.webp?v=painted3'];
+  const bow=['bowMotion','bow-motion.webp?v='+motionRevision];
+  const crossbow=['crossbowCarry','crossbow-carry.webp?v='+motionRevision];
+  const bowColumns=17,bowRows=45;
+  let bowTips;
 
-  let animationLoad=null, animationsReady=false, bowTips=null;
-  const bowColumns=17, bowRows=45;
-  const actionTips={};
   const gaitColumn=motion=>Math.min(A.choreo.gaits-1,Math.ceil(Math.min(16,motion.column)/2));
-  function readGripSheet(image,columns,rows) {
+  function readGripSheet(image,columns,rows,top=rows*monsterCell) {
     const canvas=document.createElement('canvas');
     canvas.width=columns;canvas.height=rows;
     const context=canvas.getContext('2d');
-    const top=rows*A.locomotion.cell;
     context.drawImage(image,0,top,columns,rows,0,0,columns,rows);
     return context.getImageData(0,0,columns,rows).data;
   }
-  const loadSheet=([name,file])=>new Promise((resolve,reject)=>{
-    const image=new Image();
-    image.onload=()=>{images[name]=image;resolve();};
-    image.onerror=()=>reject(new Error('Could not load '+name+' art.'));
-    image.src=url+file;
-  });
+  const monsterKey=id=>'monster-'+id;
+  const monsterFile=id=>[monsterKey(id),'enemy-motion/units/'+id+'.webp?v=actor-split1'];
+  const motionFile=name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+motionRevision];
+  const actionFile=name=>[name+'Action',A.choreo.sheets[name].file+'?v='+motionRevision];
+  const roomFile=id=>[id,'rooms/'+id+'.webp?v=painted1'];
+  const isCrossbow=id=>id==='pike'||id==='shell';
+  function loadSheet([name,file]) {
+    if(images[name]) return Promise.resolve();
+    if(!loads.has(name)) {
+      const image=new Image();
+      image.src=url+file;
+      const loaded=image.decode().then(()=>{
+        if(name===bow[0]) bowTips=readGripSheet(image,bowColumns,bowRows);
+        if(name.endsWith('Action')) {
+          const sheet=name.slice(0,-6);
+          actionTips[sheet]=readGripSheet(image,A.choreo.gaits,A.choreo.sheets[sheet].rows);
+        }
+        images[name]=image;
+      },()=>{throw new Error('Could not load '+name+' art.');}).finally(()=>loads.delete(name));
+      loads.set(name,loaded);
+    }
+    return loads.get(name);
+  }
+  function requestHeroMotion(hero,add) {
+    if(isCrossbow(hero.id)) add(crossbow);
+    else add(motionFile(hero.sheet||hero.role));
+  }
+  function battleRequests(run,screen) {
+    const room=A.board(screen==='reward'?run.recent.battlefield.layout:run.selected.layout);
+    const requests=new Map(),add=request=>requests.set(request[0],request);
+    add(roomFile(room.id));
+    if(room.cover.length) add(['covers','rooms/cover.webp?v=painted1']);
+    for(const member of run.party) {
+      const hero=A.HEROES[member.id];
+      requestHeroMotion(hero,add);
+      if(screen!=='battle') continue;
+      if(A.vfx.bowRow(hero)!=null) add(bow);
+      for(const clip of Object.values(A.choreo.clips[hero.id]||{})) add(actionFile(clip.sheet));
+      const kit=A.kit(hero,member.talents);
+      for(const [op,,kind] of [...kit.steps,...kit.hooks.flatMap(hook=>hook.steps)]) if(op==='raise') {
+        const look=A.CREATURES[kind]?.look;
+        if(look?.enemy) add(monsterFile(look.id));
+        else if(look) requestHeroMotion(look,add);
+      }
+    }
+    if(screen!=='reward') {
+      for(const enemy of A.encounter(run)) add(monsterFile(enemy.id));
+    }
+    if(screen==='prepare') add(portraits);
+    if(screen==='battle') {
+      add(['effects','effects.png']);
+      add(['combatEffects','combat-effects.png?v='+actorRevision]);
+    }
+    return [...requests.values()];
+  }
 
+  const menuRequests=Object.keys(sheets).filter(name=>name!=='effects').map(name=>{
+    const revision=motionSheets.includes(name)||name==='gear'?'?v='+actorRevision:'';
+    return [name,name.toLowerCase()+'.png'+revision];
+  });
   A.media={
-    load(progress) {
-      const requests=Object.keys(sheets).map(name=>{
-        const revision=motionSheets.includes(name)||name==='gear'?'?v='+actorRevision:'';
-        return [name,name.toLowerCase()+'.png'+revision];
-      });
-      requests.push(['monsterPortraits','enemy-motion/portraits.webp?v=painted3']);
+    menuRequests,
+    load(progress,homeOnly=false) {
+      const requests=homeOnly?menuRequests.filter(([name])=>['hud','ui'].includes(name)):menuRequests;
       let loaded=0;
       progress?.(loaded,requests.length);
       return Promise.all(requests.map(request=>loadSheet(request).then(()=>{
@@ -56,49 +105,21 @@
         progress?.(loaded,requests.length);
       })));
     },
-    animationsReady:()=>animationsReady,
-    enemyArtReady(ids) {
-      return [...requiredEnemyAtlases(ids)].every(family=>images[enemySheet(family)]);
+    battleRequests,
+    ready:requests=>requests.every(([name])=>images[name]),
+    loadRequests:requests=>Promise.all(requests.map(loadSheet)),
+    monsterPortraits:portraits,
+    warmParty(run) {
+      const requests=new Map(),add=request=>requests.set(request[0],request);
+      for(const member of run.party) requestHeroMotion(A.HEROES[member.id],add);
+      return this.loadRequests([...requests.values()]);
     },
-    loadEnemyArt(ids) {
-      encounterAtlases=requiredEnemyAtlases(ids);
-      for(const key of Object.keys(images)) {
-        if(key.startsWith('monster-')&&!encounterAtlases.has(key.slice(8))) delete images[key];
+    retainMonsters(requests) {
+      const needed=new Set(requests.map(([name])=>name));
+      for(const key of Object.keys(images)) if(key.startsWith('monster-')&&!needed.has(key)) {
+        delete images[key];
+        delete monsterTips[key];
       }
-      const requests=[...encounterAtlases].map(family=>{
-        const sheet=enemySheet(family);
-        if(images[sheet]) return;
-        if(!enemyLoads.has(family)) {
-          const promise=loadSheet([sheet,'enemy-motion/'+family+'.webp?v='+(['bones','classic'].includes(family)?'gen1':'painted3')]).finally(()=>{
-            enemyLoads.delete(family);
-            if(!encounterAtlases.has(family)) delete images[sheet];
-          });
-          enemyLoads.set(family,promise);
-        }
-        return enemyLoads.get(family);
-      });
-      return Promise.all(requests);
-    },
-    loadAnimations() {
-      if(!animationLoad) {
-        const requests=motionSheets.filter(name=>name!=='enemies').map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+motionRevision]);
-        const actionSheets=Object.entries(A.choreo.sheets);
-        for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v='+motionRevision]);
-        requests.push(['crossbowCarry','crossbow-carry.webp?v='+motionRevision]);
-        requests.push(['bowMotion','bow-motion.webp?v='+motionRevision],['combatEffects','combat-effects.png?v='+actorRevision]);
-        for(const {id} of A.ARENAS) requests.push([id,'rooms/'+id+'.webp?v=painted1']);
-        requests.push(['covers','rooms/cover.webp?v=painted1']);
-        animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{
-          bowTips=readGripSheet(images.bowMotion,bowColumns,bowRows);
-          for(const [name,sheet] of actionSheets)
-            actionTips[name]=readGripSheet(images[name+'Action'],A.choreo.gaits,sheet.rows);
-          animationsReady=true;
-        }).catch(error=>{
-          animationLoad=null;
-          throw error;
-        });
-      }
-      return animationLoad;
     },
     draw(context,sheet,index,x,y,width,height) {
       const [cols,w,h]=sheets[sheet];
@@ -117,13 +138,13 @@
     // A sprite is an enemy id, a hero id, or a creature look {id, sheet, cell} from A.CREATURES.
     place(id,enemy) {
       if(enemy) return A.ENEMIES[id]?['enemies',enemies.indexOf(id)]:null;
-      const def=A.HEROES[id]||Object.values(A.CREATURES).map(c=>c.look).find(look=>look.id===id&&look.sheet);
+      const def=A.HEROES[id]||actorLook[id];
       if(!def) return null;
       return def.sheet?[def.sheet,def.cell]:[def.role,def.index];
     },
     monster(context,id,motion,column,x,y,width,height) {
-      const {family,row}=A.enemyMotion.art[id];
-      const atlas=images[enemySheet(family)],sourceY=(row*5+motion.view)*monsterCell;
+      const {family}=A.enemyMotion.art[id];
+      const atlas=images[monsterKey(id)],sourceY=motion.view*monsterCell;
       context.drawImage(atlas,column*monsterCell,sourceY,monsterCell,monsterCell,x,y,width,height);
       const clips=A.enemyMotion.clips;
       // Blend footwork into backpedalling bow and crossbow shots. Other attack cels keep
@@ -140,18 +161,10 @@
       }
     },
     monsterTip(id,view,column) {
-      const {family,row}=A.enemyMotion.art[id],atlas=images[enemySheet(family)];
-      const key='tip-'+family;
-      if(!images[key]) {
-        const canvas=document.createElement('canvas');
-        canvas.width=atlas.width;
-        canvas.height=1;
-        const context=canvas.getContext('2d');
-        context.drawImage(atlas,0,atlas.height-1,atlas.width,1,0,0,atlas.width,1);
-        images[key]=context.getImageData(0,0,atlas.width,1).data;
-      }
-      const i=((row*5+view)*A.enemyMotion.clips.columns+column)*4;
-      return {x:images[key][i],y:images[key][i+1]};
+      const key=monsterKey(id),atlas=images[key],count=A.enemyMotion.clips.columns;
+      const tips=monsterTips[key]??=(readGripSheet(atlas,count*5,1,atlas.height-1));
+      const i=(view*count+column)*4;
+      return {x:tips[i],y:tips[i+1]};
     },
     locomote(context,id,enemy,motion,x,y,width,height,pose=null) {
       if(enemy&&A.enemyMotion.art[id]) {

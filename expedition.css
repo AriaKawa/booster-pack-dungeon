@@ -681,17 +681,18 @@ body:has(#camp-starter-dialog[open]){overflow:hidden}
 .pull[data-tier="2"]{--glow-size:23px;--glow-intensity:72%}
 .pull[data-tier="3"]{--glow-size:33px;--glow-intensity:88%}
 .pull.shown .pull-front{filter:var(--card-glow)}
-.pull.charging .pull-back{animation:card-omen var(--charge-time) cubic-bezier(.26,.62,.4,1) both}
+.pull.charging .pull-back::after{
+  content:'';position:absolute;inset:3%;border-radius:12px;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 41%,color-mix(in srgb,var(--rarity) 38%,transparent),transparent 71%);
+  animation:card-omen var(--charge-time) ease-out both
+}
 .pull.charging::after{
   content:'';position:absolute;inset:4px;border-radius:inherit;pointer-events:none;
   box-shadow:inset 0 0 0 2px var(--rarity),0 0 var(--glow-size) var(--rarity);
   animation:card-omen-rim var(--charge-time) ease-out both
 }
 .reveal-stage:has(.pull.charging) .reveal-light{opacity:.33}
-@keyframes card-omen{
-  0%{filter:drop-shadow(0 10px 12px #0c0812b5)}
-  100%{filter:var(--card-glow) brightness(1.27)}
-}
+@keyframes card-omen{from{opacity:0}to{opacity:.76}}
 @keyframes card-omen-rim{0%{opacity:0}65%{opacity:.66}100%{opacity:.93}}
 .reveal-actions {min-height:47px;margin:22px auto 0;justify-content:center;z-index:1}
 .sr-only {
@@ -1833,8 +1834,8 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
 }
 .camp-armory .camp-armory-item[aria-disabled=true]{opacity:.52;cursor:default}
 .camp-armory .camp-armory-item.unowned{opacity:1;cursor:help}
-.camp-armory-item.unowned .camp-armory-icon{filter:brightness(0) drop-shadow(0 1px 1px #d2d0b65c)}
-.camp-armory-item.unowned:is(:hover,:focus-visible) .camp-armory-icon{filter:brightness(0) drop-shadow(0 0 2px #f3e5bbab)}
+.camp-armory-item.unowned .camp-armory-icon{background-image:url('assets/arena/gear-silhouettes.webp');filter:none}
+.camp-armory-item.unowned:is(:hover,:focus-visible) .camp-armory-icon{filter:drop-shadow(0 0 2px #f3e5bbab)}
 
 /* The pre-run tavern uses the floor itself for the party and the complete roster. */
 .party-detail-switch{

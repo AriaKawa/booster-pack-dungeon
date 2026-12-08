@@ -119,9 +119,8 @@
   const front=['Tank','Fighter'];
   const melee=u=>u.range<=1.6;
   // Lower scores are better. Distance is the base; roles and tactics adjust it.
-  function targetScore(u,e,candidates,board,t,units) {
-    const d=dist(u,e),open=inReach(u,e,board),wounded=1-e.hp/e.max;
-    const mates=units.filter(a=>a!==u&&a.hp>0&&a.side===u.side);
+  function targetScore(u,e,candidates,board,mates) {
+    const d=dist(u,e),open=d<=u.range&&sight(u,e,board),wounded=1-e.hp/e.max;
     const engaged=mates.filter(a=>a.target===e.uid).length;
     let score=d-(open?2:0);
     if(u.plan==='hunt') score+=-wounded*5+(open?.6:0);
@@ -148,9 +147,14 @@
     const current=candidates.find(e=>e.uid===u.target);
     // Keep a committed target between reviews; a taunt or the target's death forces a new choice.
     if(current && t<u.retarget && u.blocked<=12) return current;
-    const score=e=>targetScore(u,e,candidates,board,t,units);
-    const best=candidates.reduce((a,e)=>score(e)<score(a)?e:a);
-    const keep=current && score(current)-score(best)<1.2;
+    const mates=units.filter(a=>a!==u&&a.hp>0&&a.side===u.side);
+    let best=candidates[0],bestScore=Infinity,currentScore=Infinity;
+    for(const candidate of candidates) {
+      const score=targetScore(u,candidate,candidates,board,mates);
+      if(candidate===current) currentScore=score;
+      if(score<bestScore){best=candidate;bestScore=score;}
+    }
+    const keep=current&&currentScore-bestScore<1.2;
     const chosen=keep?current:best;
     if(chosen.uid!==u.target) u.blocked=0;
     u.target=chosen.uid;
@@ -165,17 +169,18 @@
       return inReach(u,target,board,reach);
     }
     if(ops.includes('revive') && allies.some(a=>a.hp===0)) return true;
-    const hurt=allies.filter(a=>a.hp>0).some(a=>a.hp/a.max<=.84);
+    const hurt=allies.some(a=>a.hp>0&&a.hp/a.max<=.84);
     const heals=ops.some(op=>['heal','healSelf','healTeam','revive'].includes(op));
     return heals?hurt:dist(u,target)<=5;
   }
 
   // Per-hero totals for the post-battle report. Echo damage counts for the hero that summoned it.
-  A.battleReport=(record,run,upTo=record.frames.length-1)=>{
+  A.battleReporter=(record,run)=>{
     const owner=uid=>typeof uid==='string'&&uid.startsWith('p')?uid.split('s')[0]:null;
-    const rows=run.party.map((member,i)=>({id:member.id,uid:'p'+i,dealt:0,taken:0,support:0,kills:0,fell:false}));
+    const empty=()=>run.party.map((member,i)=>({id:member.id,uid:'p'+i,dealt:0,taken:0,support:0,kills:0,fell:false}));
+    let rows=empty(),next=0;
     const row=uid=>rows.find(r=>r.uid===owner(uid));
-    for(const frame of record.frames.slice(0,upTo+1)) for(const e of frame.events) {
+    const count=e=>{
       if(e.type==='hit') {
         const from=row(e.from);if(from&&e.to?.[0]==='e') from.dealt+=e.n;
         const to=rows.find(r=>r.uid===e.to);if(to) to.taken+=e.n+(e.blocked||0);
@@ -186,8 +191,14 @@
         const to=rows.find(r=>r.uid===e.to);if(to) to.fell=true;
       }
     }
-    return rows.map(({uid,...rest})=>rest);
+    return (upTo=record.frames.length-1)=>{
+      if(upTo<next-1){rows=empty();next=0;}
+      const last=Math.min(upTo,record.frames.length-1);
+      for(;next<=last;next++) for(const event of record.frames[next].events) count(event);
+      return rows.map(({uid,...rest})=>rest);
+    };
   };
+  A.battleReport=(record,run,upTo)=>A.battleReporter(record,run)(upTo);
   A.simulate=function (run) {
     const board=A.board(run.selected.layout), random=A.rng(run.selected.seed), units=lineup(run);
     const frames=[{tick:0,units:snapshot(units),events:[]}];

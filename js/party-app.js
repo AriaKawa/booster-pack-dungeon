@@ -8,6 +8,7 @@
   const campOverlayImages=new Map();
   const campFrameURL='assets/open-trail/camp-starter-frame.webp';
   const campPacksURL='assets/ui/packs-tent.webp';
+  const gearSilhouettesURL='assets/arena/gear-silhouettes.webp';
   const campUpgradesURL='assets/ui/camp-tree-dusk.webp';
   const difficultyBackdropURL='assets/ui/management-chapel.webp';
   const routeArtURLs=['assets/ui/route-table-scroll.webp','assets/ui/map-icons.png'];
@@ -16,7 +17,10 @@
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
   const sfx=B.sfx;
   let screenVersion=0,arenaObserver=null,cancelLoadoutDrag=null,cancelCampIdle=null;
-  const syncCampVisibility=()=>root.toggleAttribute('data-camp-hidden',document.hidden);
+  const syncCampVisibility=()=>{
+    root.toggleAttribute('data-camp-hidden',document.hidden);
+    if(state.battle){state.battle.last=0;state.battle.wake?.();}
+  };
   document.addEventListener('visibilitychange',syncCampVisibility);
   syncCampVisibility();
   const tip=document.createElement('div');
@@ -182,7 +186,7 @@
     cancelCampIdle?.();cancelCampIdle=null;
     cancelLoadoutDrag?.();
     arenaObserver?.disconnect();arenaObserver=null;
-    state.prepDrag?.dispose();state.prepDrag=null;
+    state.prepDrag?.dispose();state.prepDrag=null;state.previewDraw=null;
     hideTip();
     root.className=cls;
     root.innerHTML=htmlText;
@@ -209,30 +213,46 @@
     state.screen=name;
     B.UI.state.screen=name;
     const version=++screenVersion;
-    const render=()=>{
+    const render=record=>{
       if(drawRouteClear&&name==='map') map(true);
-      else screens[name]();
+      else screens[name](record);
       window.scrollTo(0,0);music();
     };
+    if(name==='hub') A.media.retainMonsters([]);
     if(name==='map') {
-      A.media.loadAnimations().catch(()=>{ /* Entering an arena retries failed art loads. */ });
+      A.media.retainMonsters([]);
+      const run=p.run;
+      A.media.warmParty(run).catch(()=>{});
+      const warm=()=>{
+        if(version!==screenVersion||p.run!==run||run.mode!=='map') return;
+        for(const room of A.available(run).filter(room=>['battle','elite','boss'].includes(room.type)).slice(0,2)) {
+          const requests=A.media.battleRequests({...run,selected:room},'prepare');
+          A.media.loadRequests(requests).catch(()=>{});
+        }
+      };
+      if('requestIdleCallback' in window) requestIdleCallback(warm,{timeout:900});
+      else setTimeout(warm,120);
     }
-    const liveFight=name==='prepare'||name==='battle';
-    const cleared=name==='reward'&&p.run?.recent?.battlefield;
-    const enemies=liveFight?A.encounter(p.run).map(unit=>unit.id):[];
-    if((liveFight||cleared) && (!A.media.animationsReady()||(liveFight&&!A.media.enemyArtReady(enemies)))) {
-      set('<div class="asset-error"><p>Preparing the arena…</p></div>');
-      Promise.all([A.media.loadAnimations(),liveFight?A.media.loadEnemyArt(enemies):null]).then(()=>{
-        if(version===screenVersion) render();
+    const arena=name==='prepare'||name==='battle'||(name==='reward'&&p.run?.recent?.battlefield);
+    const sceneArt=arena?A.media.battleRequests(p.run,name):name==='bestiary'?[A.media.monsterPortraits]:[];
+    const requests=name==='hub'?sceneArt:[...A.media.menuRequests,...sceneArt];
+    const record=name==='battle'?state.launchRecord:null;
+    state.launchRecord=null;
+    if(!A.media.ready(requests)||(name==='battle'&&!record)) {
+      set('<div class="asset-error"><p>Loading…</p></div>');
+      Promise.all([A.media.loadRequests(requests),name==='battle'?(record||simulateAsync(p.run)):null]).then(([, result])=>{
+        if(version===screenVersion) render(result);
       }).catch(error=>{
-        if(version!==screenVersion) return;
-        console.error(error);
-        set('<div class="asset-error"><h1>The arena could not load</h1>'+
-          button('go','Return to Camp','primary','data-to="hub"')+'</div>');
+        if(version===screenVersion) artError(error);
       });
       return;
     }
-    render();
+    render(record);
+  }
+  function artError(error) {
+    console.error(error);
+    set('<div class="asset-error"><h1>Art could not load</h1>'+
+      button('go','Return to Camp','primary','data-to="hub"')+'</div>');
   }
   function modal(title,body,{slate=false}={}) {
     ++campOverlayRequest;
@@ -372,7 +392,8 @@
   }
   const pendingCampArt=urls=>urls.map(prepareCampArt).filter(asset=>!asset.ready);
   function warmCampScreens() {
-    for(const url of [campFrameURL,campPacksURL,campArmoryURL(),campUpgradesURL,difficultyBackdropURL,
+    A.media.loadRequests(A.media.menuRequests).catch(()=>{});
+    for(const url of [campFrameURL,campPacksURL,campArmoryURL(),gearSilhouettesURL,campUpgradesURL,difficultyBackdropURL,
       'assets/arena/settings-bronze.webp','assets/arena/settings-button.webp',...permanentPacks.map(pack=>A.packURL(pack.id))]) {
       prepareCampArt(url);
     }
@@ -422,6 +443,19 @@
     const picker=root.querySelector('.camp-hero-picker');
     mountCampPortrait(picker,picker.querySelector('img'));
     warmCampScreens();
+  }
+  function showCampMenu(trigger,open) {
+    const art=A.media.menuRequests;
+    if(A.media.ready(art)){open(trigger);return;}
+    const request=++campOverlayRequest;
+    trigger.setAttribute('aria-busy','true');
+    A.media.loadRequests(art).then(()=>{
+      trigger.removeAttribute('aria-busy');
+      if(request===campOverlayRequest&&trigger.isConnected&&!dialog.open) open(trigger);
+    },error=>{
+      trigger.removeAttribute('aria-busy');
+      if(request===campOverlayRequest) flash(error.message,true);
+    });
   }
   async function showCampOverlay(trigger,title,backdrops=[],instant=false) {
     const request=++campOverlayRequest;
@@ -1091,7 +1125,7 @@
       <div class="camp-armory-filters" role="group" aria-label="Equipment categories">${filters}</div>
       <div class="camp-armory-grid" role="group" aria-label="Equipment"
         style="--armory-art:url('${attr(src)}');--armory-scale:${columns*100}% ${rows*100}%">${armoryItems('All')}</div></div>`;
-    showCampOverlay(trigger,'camp-armory-title',[campArmoryURL()]);
+    showCampOverlay(trigger,'camp-armory-title',[campArmoryURL(),gearSilhouettesURL]);
   }
   function filterCampArmory(control) {
     hideTip();
@@ -1537,8 +1571,7 @@
   }
   function prepare() {
     const r=p.run,room=r.selected,board=A.board(room.layout);
-    // Draft reinforcements can add enemies from another family to the deployment preview.
-    if(!A.media.enemyArtReady(A.encounter(r).map(unit=>unit.id))){show('prepare');return;}
+    if(!A.media.ready(A.media.battleRequests(r,'prepare'))){show('prepare');return;}
     if(!r.party.some(member=>member.id===state.selected)) state.selected=r.party[0].id;
     if(state.prepTab!=='relic'&&!PREP_TABS.some(([t])=>t===state.prepTab)) state.prepTab='upgrades';
     const keepScroll=root.querySelector('.prep-strip')?.scrollLeft||0;
@@ -1578,7 +1611,7 @@
     };
     draw();
     // The arena renders at its on-screen size, so redraw it whenever that changes.
-    arenaObserver=new ResizeObserver(()=>{if(canvas.isConnected) draw();});
+    arenaObserver=new ResizeObserver(()=>{if(canvas.isConnected){A.resizeArena(canvas);draw();}});
     arenaObserver.observe(canvas);
     const toTile=e=>{
       const box=canvas.getBoundingClientRect();
@@ -1598,6 +1631,10 @@
       if(hero&&A.runDeploy(r,state.selected,hero.spot[0]+step[0]*.25,hero.spot[1]+step[1]*.25)){cue('aim');saveFormation(r);draw();}
     },options);
     state.previewDraw=()=>{draw();refreshPrep();};
+    const battleArt=A.media.battleRequests(r,'battle');
+    A.media.retainMonsters(battleArt);
+    A.media.loadRequests(battleArt).catch(()=>{});
+    battleWorker();
   }
   // Re-render the party cards and the tray only, so the arena keeps its canvas and focus.
   function refreshPrep() {
@@ -1707,6 +1744,43 @@
       if(!changed) state.prepDrag.draw();
     });
   const lookup=(u)=>(u?.side==='enemy'?A.ENEMIES:A.HEROES)[u?.id];
+  let worker,workerFailed=false,jobId=0;
+  const simulations=new Map();
+  function battleWorker() {
+    if(worker||workerFailed||typeof Worker!=='function') return worker;
+    try {
+      worker=new Worker('js/party-sim-worker.js?v=perf1');
+      const stop=()=>{
+        workerFailed=true;
+        worker?.terminate();worker=null;
+        for(const {reject} of simulations.values()) reject();
+        simulations.clear();
+      };
+      worker.addEventListener('error',event=>{event.preventDefault();stop();});
+      worker.addEventListener('messageerror',stop);
+      worker.addEventListener('message',({data})=>{
+        const job=simulations.get(data.id);
+        if(!job) return;
+        simulations.delete(data.id);
+        if(data.record) job.resolve(data.record);
+        else job.reject();
+      });
+    } catch {
+      workerFailed=true;
+    }
+    return worker;
+  }
+  function simulateAsync(run) {
+    const engine=battleWorker();
+    if(!engine) return Promise.resolve().then(()=>A.simulate(run));
+    return new Promise((resolve,reject)=>{
+      const id=++jobId;
+      simulations.set(id,{resolve,reject});
+      try { engine.postMessage({id,run}); }
+      catch(error){simulations.delete(id);reject(error);}
+    }).catch(()=>A.simulate(run));
+  }
+
   const countdownStep=700;
   function fightCountdown(count,ready) {
     if(reduced.matches){ready();return;}
@@ -1730,12 +1804,20 @@
     const stage=root.querySelector('.prep-stage'),run=p.run;
     if(root.classList.contains('launching')) return;
     if(!stage){if(A.begin(p)){save();runScreen();}return;}
-    const canvas=stage.querySelector('canvas');
-    const begin=()=>{
-      if(!stage.isConnected||p.run!==run||!A.begin(p)) return;
-      state.launchCanvas=canvas;
+    const canvas=stage.querySelector('canvas'),draft={run:{...run}};
+    if(!A.begin(draft)) return;
+    const version=screenVersion;
+    const battle=Promise.all([A.media.loadRequests(A.media.battleRequests(draft.run,'battle')),simulateAsync(draft.run)])
+      .then(([, record])=>({record}),error=>({error}));
+    const begin=async()=>{
+      const {record,error}=await battle;
+      if(!stage.isConnected||p.run!==run||version!==screenVersion) return;
+      if(error){artError(error);return;}
+      if(!A.begin(p)) return;
+      state.launchCanvas=canvas;state.launchRecord=record;
       save();runScreen();
     };
+    root.classList.add('launching');
     if(reduced.matches){begin();return;}
     stage.scrollIntoView({block:'center',inline:'nearest'});
     const probe=document.createElement('div');
@@ -1744,7 +1826,6 @@
     document.body.append(probe);
     const from=stage.getBoundingClientRect(),to=probe.firstElementChild.getBoundingClientRect();
     probe.remove();
-    root.classList.add('launching');
     canvas.blur();
     state.prepDrag?.draw();
     const count=document.createElement('div');
@@ -1759,8 +1840,8 @@
   const fightStage=controls=>`<div class="fight-stage"><div class="fight-arena" id="fight-arena">
     <canvas class="arena" id="arena" aria-label="Top-down dungeon arena" width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
     ${controls}</div></div>`;
-  function fightView() {
-    const r=p.run, room=r.selected, record=A.simulate(r), frames=record.frames;
+  function fightView(record) {
+    const r=p.run,room=r.selected,frames=record.frames;
     const launchCanvas=state.launchCanvas;state.launchCanvas=null;
     const replay={record,position:0,tick:0,last:0,painted:null,paused:false,hold:!launchCanvas,finished:false,effects:[],audio:[],log:[]};
     state.battle=replay;
@@ -1779,16 +1860,18 @@
       launchCanvas.setAttribute('aria-label',canvas.getAttribute('aria-label'));
       launchCanvas.removeAttribute('tabindex');
       canvas.replaceWith(launchCanvas);
+      A.resizeArena(launchCanvas);
       canvas=launchCanvas;
     }
     const board=A.board(room.layout);
     const lastTick=frames.length-1, tailTicks=12;
     const clock=document.getElementById('battle-clock'),statsPanel=document.getElementById('fight-stats'),statsRows=document.getElementById('fight-stats-rows');
-    // Live totals per hero, refreshed a few times a second while the stats panel is open.
+    // Only count the events that arrived since the last stats refresh.
+    const tally=A.battleReporter(record,r);
     replay.refreshStats=()=>{
       if(statsPanel.hidden) return;
       const tick=Math.min(lastTick,replay.tick),seconds=Math.max(1,tick*A.TICK);
-      const rows=A.battleReport(record,r,tick);
+      const rows=tally(tick);
       const top=key=>Math.max(1,...rows.map(row=>row[key]));
       const cell=(n,key,extra='')=>`<td><span class="fight-bar ${key}" style="--w:${n/top(key)*100}%"></span><b>${extra||n}</b></td>`;
       statsRows.innerHTML=rows.map(row=>{
@@ -1862,8 +1945,17 @@
       } else runScreen();
     }
     replay.finish=end;
+    let nextFrame=0,nextPaint=0;
+    const paintInterval=1000/60;
+    replay.wake=()=>{
+      if(!nextFrame&&!document.hidden&&state.battle===replay&&!replay.finished)
+        nextFrame=requestAnimationFrame(replay.draw);
+    };
     replay.draw=(now)=>{
+      nextFrame=0;
       if(state.battle!==replay || replay.finished) return;
+      if(!replay.paused&&!replay.hold&&replay.painted!==null&&now+1<nextPaint){replay.wake();return;}
+      nextPaint=Math.max(nextPaint+paintInterval,now+paintInterval*.5);
       const delta=replay.last?Math.min(70,now-replay.last):0;
       replay.last=now;
       if(!replay.paused && !replay.hold && !document.hidden) replay.position=Math.min(lastTick+tailTicks,replay.position+delta/1000/A.TICK*p.settings.speed);
@@ -1875,8 +1967,9 @@
       if(replay.audio.length && !replay.paused && !document.hidden) soundDue();
       if(replay.position!==replay.painted) {
         replay.effects=replay.effects.filter(f=>replay.position-f.start<22).slice(-72);
+        for(const effect of replay.effects) effect.age=replay.position-effect.start;
         A.drawArena(canvas,board,frames[tick],frames[tick+1],replay.position-tick,
-          replay.effects.map(f=>({...f,age:replay.position-f.start})),{
+          replay.effects,{
             freshHeroes:p.acquired.hero,prevFrame:frames[tick-1],afterFrame:frames[tick+2],ownedHeroes:p.heroes,
             idleTick:replay.position,frameAt,
           });
@@ -1884,19 +1977,21 @@
         replay.painted=replay.position;
       }
       if(replay.position>=lastTick+tailTicks) {end();return;}
-      requestAnimationFrame(replay.draw);
+      if(!replay.paused&&!replay.hold) replay.wake();
+      else replay.last=0;
     };
-    arenaObserver=new ResizeObserver(()=>{replay.painted=null;});
+    arenaObserver=new ResizeObserver(()=>{A.resizeArena(canvas);replay.painted=null;replay.wake();});
     arenaObserver.observe(canvas);
     hud(frames[0]);
     const count=document.getElementById('fight-count');
     const go=()=>{
       count.textContent='';count.className='fight-count';replay.hold=false;replay.last=0;
       cue(room.type==='boss'?'bossIntro':room.type==='elite'?'eliteIntro':'battleStart');
+      replay.wake();
     };
     if(launchCanvas) go();
     else fightCountdown(count,go);
-    requestAnimationFrame(replay.draw);
+    replay.wake();
   }
 
   // Illustrated scenes for room and result screens, cells of assets/ui/scenes.webp (3 x 2).
@@ -1975,7 +2070,7 @@
     const field=recent.battlefield,board=A.board(field.layout);
     const draw=()=>A.drawArena(canvas,board,field,null,0,[],{ownedHeroes:p.heroes});
     arenaObserver?.disconnect();
-    arenaObserver=new ResizeObserver(draw);
+    arenaObserver=new ResizeObserver(()=>{A.resizeArena(canvas);draw();});
     arenaObserver.observe(canvas);
     draw();
     arena.querySelector('.clear-overlay button')?.focus({preventScroll:true});
@@ -2059,10 +2154,10 @@
     addSlot:()=>{if(A.canAddHero(p)){state.addSlot=true;show('roster');}},
     learnCamp:el=>updateCampNode(el),
     focusCamp:el=>updateCampNode(el,true),
-    campStarter:openCampStarter,
-    campUpgrades:openCampUpgrades,
-    campPacks:openCampPacks,
-    campArmory:openCampArmory,
+    campStarter:el=>showCampMenu(el,openCampStarter),
+    campUpgrades:el=>showCampMenu(el,openCampUpgrades),
+    campPacks:el=>showCampMenu(el,openCampPacks),
+    campArmory:el=>showCampMenu(el,openCampArmory),
     filterCampArmory,
     equipCampItem,
     closeCampOverlay:()=>campDialog.close(),
@@ -2129,7 +2224,6 @@
     },
     start:el=>{
       if(A.beginDraft(p,Number(el.dataset.i))) {
-        A.media.loadAnimations().catch(()=>{ /* Entering an arena retries failed art loads. */ });
         confirmStarter();
       }else{cue('deny');flash('This expedition is locked.',true);}
     },
@@ -2263,7 +2357,9 @@
     pause:()=>{
       const replay=state.battle;
       if(!replay || replay.finished) return;
-      replay.paused=!replay.paused;document.getElementById('pause').textContent=replay.paused?'Resume':'Pause';
+      replay.paused=!replay.paused;
+      document.getElementById('pause').textContent=replay.paused?'Resume':'Pause';
+      if(!replay.paused){replay.last=0;replay.wake();}
     },
     speed:el=>{
       const speed=Number(el.dataset.i);
@@ -2388,7 +2484,7 @@
   A.media.load((loaded,total)=>{
     bar.max=total;
     bar.value=loaded;
-  }).then(()=>{
+  },startScreen==='hub').then(()=>{
     show(startScreen);
   }).catch(error=>{
     console.error(error);
