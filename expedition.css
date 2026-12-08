@@ -885,16 +885,16 @@ html,body{background:#120c08}
 .boon-list li{display:flex;align-items:center;gap:8px}
 
 /* Upgrade tree: larger nodes so the board does not float in empty space. */
-#game .upgrade-board .talent-node{width:54px;height:54px}
-#game .upgrade-board .talent-node img{width:30px;height:30px}
-#game .upgrade-board .talent-node.innate{width:66px;height:66px}
-#game .upgrade-board .innate img{width:42px;height:48px}
+:is(#game,#camp-starter-dialog) .upgrade-board .talent-node{width:54px;height:54px}
+:is(#game,#camp-starter-dialog) .upgrade-board .talent-node img{width:30px;height:30px}
+:is(#game,#camp-starter-dialog) .upgrade-board .talent-node.innate{width:66px;height:66px}
+:is(#game,#camp-starter-dialog) .upgrade-board .innate img{width:42px;height:48px}
 #game .kit-summary{width:min(340px,36%)}
 #game .kit-part h3{font-size:21px}
 #game .kit-part p{font-size:13px}
 @media(max-width:780px){
   .card-board{position:static;padding:10px}
-  #game .upgrade-board .talent-node{width:40px;height:40px}
+  :is(#game,#camp-starter-dialog) .upgrade-board .talent-node{width:40px;height:40px}
 }
 
 /* Illustrated scenes on room and result screens. */
@@ -1049,25 +1049,60 @@ html,body{background:#120c08}
 #game .vital-text{position:absolute;inset:0;display:grid;place-items:center;font:12px/1 'Vault Small',sans-serif;color:#fff6e0;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000,0 -1px 0 #000;letter-spacing:.04em}
 /* Upgrade tree */
 .upgrade-board{--learned:#b1dfa1}
-#game .upgrade-board :is(.talent-node,.tree-equipment){
+:is(#game,#camp-starter-dialog) .upgrade-board :is(.talent-node,.tree-equipment){
   border-radius:0;background:var(--menu-ink);
   box-shadow:0 0 0 2px var(--menu-ink),inset 0 0 0 2px var(--node,var(--menu-edge)),inset 0 0 0 4px var(--menu-ink)
 }
-#game .upgrade-board :is(.talent-node.locked,.talent-node.excluded) img{filter:brightness(0) drop-shadow(0 0 1px #ffffff59);opacity:1}
-#game .upgrade-board .talent-node.available{--node:var(--accent);background:var(--menu-raised);animation:node-ready 1.5s ease-in-out infinite}
-#game .upgrade-board .talent-node.learned{--node:var(--learned);background:#19271f}
-#game .upgrade-board .talent-node.excluded{opacity:.55}
-#game .upgrade-board .talent-node.innate{--node:color-mix(in srgb,var(--accent) 60%,white)}
+:is(#game,#camp-starter-dialog) .upgrade-board :is(.talent-node.locked,.talent-node.excluded) img{filter:brightness(0) drop-shadow(0 0 1px #ffffff59);opacity:1}
+:is(#game,#camp-starter-dialog) .upgrade-board .talent-node.available{--node:var(--accent);background:var(--menu-raised);animation:node-ready 1.5s ease-in-out infinite}
+:is(#game,#camp-starter-dialog) .upgrade-board .talent-node.learned{--node:var(--learned);background:#19271f}
+:is(#game,#camp-starter-dialog) .upgrade-board .talent-node.excluded{opacity:.55}
+:is(#game,#camp-starter-dialog) .upgrade-board .talent-node.innate{--node:color-mix(in srgb,var(--accent) 60%,white)}
 @keyframes node-ready{50%{filter:brightness(1.28)}}
-#game .upgrade-board .just-learned{animation:node-pop .45s ease-out}
+:is(#game,#camp-starter-dialog) .upgrade-board .just-learned{animation:node-pop .45s ease-out}
 @keyframes node-pop{0%{scale:1.35;filter:brightness(1.8)}100%{scale:1;filter:none}}
+#camp-starter-dialog.unit-upgrades{
+  --menu-ink:#1b1d1d;--menu-edge:#666a65;--menu-raised:#343c36;
+  --accent:#c3d9bc;--t-muted:#c3bfb1;
+  width:min(760px,calc(100vw - 24px));
+}
+.unit-upgrades-header{
+  display:grid;grid-template-columns:36px 1fr 36px;align-items:center;
+}
+.unit-upgrades-header h2{
+  grid-column:2;margin:0;text-align:center;
+  font:400 clamp(25px,3.1vw,40px)/1.05 'Vault Small',sans-serif;letter-spacing:.025em;
+  text-shadow:0 2px #151515,0 3px #151515;
+}
+.unit-upgrades-status{margin:8px 0 14px;text-align:center;font-size:14px;color:var(--t-muted)}
+.unit-upgrades .upgrade-board{
+  position:relative;left:auto;top:auto;transform:none;width:100%;
+  height:clamp(264px,43dvh,360px);min-height:0;margin:0 auto;
+}
+#camp-starter-dialog.unit-upgrades .upgrade-board :is(.talent-node,.tree-equipment){border-radius:8px}
+#camp-starter-dialog.unit-upgrades .upgrade-board :is(.talent-node,.tree-equipment):focus-visible{
+  outline:2px solid var(--accent);outline-offset:3px
+}
+.unit-upgrades .talent-node[aria-disabled=true],.unit-upgrades .tree-equipment,.unit-upgrades .talent-node.innate{cursor:help}
+.unit-upgrades-actions{display:flex;justify-content:center;padding-block:3px 4px}
+.unit-upgrades-actions .button{
+  min-height:34px;padding:6px 12px;border:1px solid var(--menu-edge);border-radius:8px;
+  background:#2a2d2b;color:#f1e2bd;box-shadow:none
+}
+.unit-upgrades-actions .button:not(:disabled):hover{background:#363d37}
+.unit-upgrades-actions .button img{width:15px;height:15px;vertical-align:-2px}
+@media(max-width:400px){
+  .unit-upgrades .upgrade-board :is(.talent-node,.tree-equipment){width:32px;height:32px}
+  .unit-upgrades .upgrade-board .talent-node.innate{width:38px;height:38px}
+  .unit-upgrades .tree-label{font-size:12px}
+}
 .upgrade-board .tree-label{color:var(--t-muted)}
 .upgrade-links path{stroke:var(--menu-edge);stroke-width:2.5}
 .upgrade-links path.ready{stroke:var(--accent)}
 .upgrade-links path.lit{stroke:var(--learned)}
 .upgrade-links path.glow{stroke-width:9;opacity:.25;filter:blur(2px)}
 @media(prefers-reduced-motion:reduce){
-  #game .upgrade-board :is(.talent-node.available,.just-learned){animation:none}
+  :is(#game,#camp-starter-dialog) .upgrade-board :is(.talent-node.available,.just-learned){animation:none}
 }
 /* Tooltip: pixel panel with a header band and status footer */
 #party-tooltip{padding:0;border:0;border-radius:0;background:#1a120c;max-width:min(300px,calc(100vw - 16px));
@@ -1346,13 +1381,6 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
   display:grid;place-items:center;border-radius:50%;background:#e9c182;color:#231508;
   font:400 15px/1 'Vault Small',sans-serif;box-shadow:0 0 0 2px #20140c
 }
-.prep-upgrade-popover{
-  position:absolute;z-index:120;bottom:calc(100% + 50px);inset-inline:0;margin-inline:auto;
-  display:flex;align-items:center;flex-wrap:wrap;gap:12px;width:max-content;max-width:min(100%,550px);
-  padding:12px;border:1px solid #786044;border-radius:12px;background:#221a14;box-shadow:0 6px 24px #100a07a6
-}
-.prep-upgrade-nodes{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.prep-upgrade-popover .node-tile{width:49px;height:49px}
 .prep-tile{position:relative;flex:none;width:64px;height:64px;display:grid;place-items:center;padding:5px;border:0;border-radius:50%;cursor:pointer;
   background:radial-gradient(60% 60% at 50% 40%,color-mix(in srgb,var(--rarity,#8a6a3e) 30%,#2a1e14),#140d08);
   box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--rarity,#8a6a3e) 70%,#3d2d1e),inset 0 0 0 4px #120c08,0 3px 8px rgba(0,0,0,.5)}
@@ -1360,17 +1388,12 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 .prep-tile.current{box-shadow:inset 0 0 0 2px #ffe49a,inset 0 0 0 4px #120c08,0 0 16px rgba(255,200,90,.55)}
 .prep-tile.blocked{opacity:.4}
 .prep-tile>img{width:76%;height:76%;object-fit:contain}
-.prep-tile.gear-tile>img{width:64%;height:64%}
+.prep-tile.gear-tile>.prep-gear-art{width:64%;height:64%}
 .prep-tile>em{position:absolute;right:-2px;bottom:-2px;font-style:normal;font:400 12px/1 'Vault Small',sans-serif;color:#ffe49a;text-shadow:0 1px 0 #000,1px 0 0 #000}
-.prep-tile .prep-owner{position:absolute;left:-4px;bottom:-4px;width:24px;height:26px;border-radius:50%;background:rgba(0,0,0,.7)}
-.prep-tile.node-tile{background:radial-gradient(60% 60% at 50% 40%,#5a3417,#1a0f08);box-shadow:inset 0 0 0 3px #e8893a,inset 0 0 0 5px #120c08,0 0 12px rgba(232,137,58,.45)}
-.prep-tile.node-tile>img{width:56%;height:56%}
-.prep-upgrade-info{flex:none;display:grid;gap:3px;padding-right:4px;text-shadow:0 2px 0 #0b0705,0 0 8px rgba(0,0,0,.9)}
-.prep-upgrade-info b{font:400 18px/1 'Vault Small',sans-serif;color:#ffe49a;white-space:nowrap}
-.prep-upgrade-info small{font-size:11.5px;color:var(--t-muted);white-space:nowrap}
-.prep-upgrade-actions{flex:none;display:grid;gap:5px;margin-left:auto}
-#game .prep-upgrade-actions .prep-text-button{min-height:0;padding:5px 10px;font-size:14px;white-space:nowrap}
-#game .prep-text-button img{width:13px;height:13px;display:inline-block;vertical-align:-2px}
+.prep-tile .prep-owner{
+  position:absolute;left:-3px;bottom:-3px;width:25px;height:25px;padding:2px;box-sizing:border-box;
+  border:1px solid #778781;border-radius:50%;background:#232c2b
+}
 .prep-empty{margin:0;font-size:14px;color:var(--t-text);text-shadow:0 2px 0 #0b0705,0 0 8px rgba(0,0,0,.9)}
 #game .prep-battle{grid-column:3;grid-row:1;justify-self:end;min-width:180px;min-height:68px;font-size:32px;letter-spacing:.08em;border-radius:12px}
 body:has(#game.prep-page) #notices{bottom:auto;top:76px}
@@ -1950,7 +1973,7 @@ body:has(#game.party-management) #party-tooltip.party-tip-detailed .party-tip-ki
 #game.prep-page .top :is(button,.currencies>span){background:#252c2e;border-color:#495350;box-shadow:none}
 #game.prep-page .prep-side h2{color:#e0e9e1}
 #game.prep-page .prep-side.enemy h2{color:#e6aaa7}
-#game.prep-page :is(.prep-card,.prep-upgrade-info){text-shadow:0 2px #171d1f}
+#game.prep-page .prep-card{text-shadow:0 2px #171d1f}
 #game.prep-page :is(.prep-slot,.prep-tile){
   background:radial-gradient(ellipse at 50% 37%,#444c4d,#252b2e 72%);
   box-shadow:inset 0 0 0 1px var(--rarity,#717b78),0 3px 8px #121618a6
@@ -1961,7 +1984,7 @@ body:has(#game.party-management) #party-tooltip.party-tip-detailed .party-tip-ki
 #game.prep-page .prep-tab-disc{width:32px;height:32px;background:none;box-shadow:none}
 #game.prep-page .prep-tab.current{color:#edf3ef;box-shadow:inset 0 -1px var(--arena-accent)}
 #game.prep-page .prep-tab em,#game.prep-page .prep-upgrade-pip{background:#c0dac8;color:#171c1e;box-shadow:0 0 0 2px #242a2c}
-#game.prep-page .prep-upgrade-popover,#game.fight-page .fight-stats{
+#game.fight-page .fight-stats{
   color:var(--t-text);background:#252c2e;border-color:#596560;box-shadow:0 8px 24px #121618a6
 }
 #game:is(.prep-page,.fight-page,.clear-summary) .button.primary{
