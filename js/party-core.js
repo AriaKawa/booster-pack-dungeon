@@ -87,6 +87,9 @@
       const options=Array.isArray(r.recent.relicOptions)?r.recent.relicOptions.filter(id=>Object.hasOwn(A.RELICS,id) && !p.relics[id]):[];
       r.recent.relicOptions=options.length?[...new Set(options)].slice(0,3):null;
       r.recent.battlefield=clearedBattlefield(r,r.recent.battlefield);
+      const rewardFloor=r.floor-(r.mode==='reward'||r.won?1:0);
+      const room=r.rooms[rewardFloor]?.find(node=>node.id===r.selected?.id);
+      r.recent.combatPack=['reward','end'].includes(r.mode)?A.validCombatPack(r.recent.combatPack,room):null;
     }
     if(r.report && !Array.isArray(r.report)) r.report=null;
     if(r.mode==='map' && r.floor>=8) r.mode='end';
@@ -148,6 +151,7 @@
           r.party.every(h=>A.HEROES[h?.id] && (p.heroes[h.id]||A.isRunStarter(starter,h.id)) && A.PLANS[h.plan] && Array.isArray(h.gear)) &&
           new Set(r.party.map(h=>h.id)).size===r.party.length && settleRoom(r,p)) {
         r.starter=starter;
+        r.boosts=A.validRunBoosts(r.boosts,[...Object.keys(p.heroes),starter?.hero,starter?.recruit].filter(Boolean));
         const stored=Object.fromEntries(r.party.map(h=>[h.id,h.spot]));
         const legacyDefault=r.mode!=='battle' && r.mode!=='end' && !Object.keys(p.formation).length &&
           OLD_DEPLOY.every(([x,y])=>r.party.some(h=>h.spot?.[0]===x && h.spot?.[1]===y));
@@ -387,9 +391,11 @@
     }
     return total;
   };
+  A.statRate=percent=>Math.max(.35,1+percent/100);
   A.stats = function (hero, gear=[],talents=[],relic=null,extra=null) {
     const role=A.ROLES[hero.role];
-    const stats={hp:hero.hp,power:hero.power,range:role.reach,period:role.period,move:role.move,guard:0,heal:0,skill:0,opening:0,triggers:[]};
+    const stats={hp:hero.hp,power:hero.power,range:role.reach,period:role.period,move:role.move,guard:0,heal:0,skill:0,opening:0,
+      crit:0,critPower:150,moveRate:0,attackRate:0,abilityRate:0,triggers:[]};
     for(const id of gear) {
       const item=A.GEAR[id];
       if(!item) continue;
@@ -405,9 +411,15 @@
     if(hero.passive?.trigger) stats.triggers.push(hero.passive.trigger);
     for(const [key,n] of Object.entries(extra||{})) stats[key]+=n;
     // Speed modifiers are displayed as bonuses, while the sim stores intervals in ticks.
-    stats.hp=Math.round(stats.hp*A.VITALITY);
-    stats.period=Math.max(5,role.period*2-stats.period);
-    stats.move=Math.max(2,role.move*2-stats.move);
+    stats.hp=Math.max(1,Math.round(stats.hp*A.VITALITY));
+    stats.power=Math.max(1,stats.power);
+    stats.range=Math.max(.8,stats.range);
+    stats.opening=Math.max(0,stats.opening);
+    stats.guard=Math.max(0,stats.guard);
+    stats.period=Math.max(5,(role.period*2-stats.period)/A.statRate(stats.attackRate));
+    stats.move=Math.max(2,(role.move*2-stats.move)/A.statRate(stats.moveRate));
+    stats.crit=Math.max(0,Math.min(75,stats.crit));
+    stats.critPower=Math.max(100,stats.critPower);
     return stats;
   };
 
@@ -440,11 +452,42 @@
 
   const build=(p,id)=>({id,gear:[A.equipped(p,id)].filter(Boolean),
     talents:[...A.heroProgress(p,id).talents],plan:p.plans[id]||'hold'});
-  const maxHP=(member,relic,camp,revision)=>{
+  const maxHP=(member,relic,camp,revision,run)=>{
     const hero=A.HEROES[member.id];
-    return A.stats(hero,member.gear,member.talents,relic,A.campBonus(camp,hero,{},revision)).hp;
+    return A.stats(hero,member.gear,member.talents,relic,A.boostStats(run,member.id,A.campBonus(camp,hero,{},revision))).hp;
   };
-  A.runMaxHP=(run,member)=>maxHP(member,run.relic,run.camp,run.campRevision);
+  A.runMaxHP=(run,member)=>maxHP(member,run.relic,run.camp,run.campRevision,run);
+  A.combatPack=p=>['reward','end'].includes(p.run?.mode)?p.run.recent?.combatPack:null;
+  A.openCombatPack=p=>{
+    const pack=A.combatPack(p);
+    if(!pack||pack.opened) return false;
+    const run=p.run;
+    pack.duplicates=[];
+    if(pack.kind==='boost') run.boosts.stash.push(...pack.pulls);
+    else for(const id of pack.pulls) {
+      if(p.gear[id]) {
+        pack.duplicates.push(id);
+        p.shards+=A.RARITIES[A.GEAR[id].rarity].shards;
+      } else {
+        p.gear[id]=true;
+        p.acquired.gear[id]=true;
+      }
+    }
+    pack.opened=true;
+    p.packed++;
+    return true;
+  };
+  A.applyBoost=(p,index,id)=>{
+    const run=p.run,card=run?.boosts?.stash[index];
+    if(!['map','prepare','reward','event'].includes(run?.mode)||!Number.isInteger(index)||index<0||!card) return false;
+    const hero=run.party.find(member=>member.id===id);
+    if(!hero) return false;
+    const before=A.runMaxHP(run,hero);
+    (run.boosts.applied[id]??=[]).push(card);
+    run.boosts.stash.splice(index,1);
+    hero.hp=rescale(hero.hp,before,A.runMaxHP(run,hero));
+    return true;
+  };
   // Gear, relic and talent changes keep each hero's share of HP, so swapping a build back restores it.
   const rescale=(hp,before,after)=>hp<=0?0:Math.min(after,Math.max(1,Math.round(hp*after/Math.max(1,before))));
   function syncRunBuild(p) {
@@ -452,7 +495,7 @@
     const relic=p.run.relic;
     p.run.relic=p.relic;
     for(const member of p.run.party) {
-      const before=maxHP(member,relic,p.run.camp,p.run.campRevision);
+      const before=maxHP(member,relic,p.run.camp,p.run.campRevision,p.run);
       Object.assign(member,build(p,member.id));
       member.hp=rescale(member.hp,before,A.runMaxHP(p.run,member));
     }
@@ -523,7 +566,7 @@
       return {...member,spot:spots[i],hp:maxHP(member,p.relic,camp)};
     });
     p.party=[...ids];
-    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,starter,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],reserve:{},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
+    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,starter,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],reserve:{},boosts:{stash:[],applied:{}},relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
     return true;
   };
   A.endRun=p=>{
@@ -698,8 +741,10 @@
     const r=p.run;
     if(!r || r.mode!=='battle' || r.selected.id!==roomId) return false;
     r.report=result.frames?A.battleReport(result,r):null;
+    const combatPack=A.rollCombatPack(r.selected,result.won);
     if(!result.won) {
       p.acquired=emptyAcquisitions();r.won=false;r.mode='end';
+      r.recent={combatPack};r.packs++;
       return true;
     }
     const recovery=r.camp?.includes('fieldMedicine') ? .26 : A.ROOM_EFFECTS.recover;
@@ -708,6 +753,7 @@
       h.hp=Math.min(cap,Math.max(0,result.hp[h.id]||0)+Math.ceil(cap*recovery));
     }
     finishRoom(p,r.selected.type==='boss'?'You defeated the dungeon boss.':'Each hero recovered up to '+pct(recovery)+' of max HP.');
+    r.recent.combatPack=combatPack;r.packs++;
     if(r.mode==='reward'&&result.frames?.length) r.recent.battlefield=clearedBattlefield(r,{
       layout:r.selected.layout,units:result.frames.at(-1).units.filter(unit=>unit.side==='party'&&!unit.echo),
     });

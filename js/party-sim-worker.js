@@ -6,10 +6,11 @@ importScripts(
   'party-monsters.js?v=bestiary1',
   'party-talents.js?v=tavern-mana1',
   'party-arenas.js?v=hand-built1',
-  'party-core.js?v=retire-standard1',
+  'party-combat-rewards.js?v=reward-packs1',
+  'party-core.js?v=reward-packs1',
   'party-movement.js?v=perf1',
   'party-locomotion.js?v=short-walk1',
-  'party-battle.js?v=perf1',
+  'party-battle.js?v=reward-packs1',
 );
 self.addEventListener('message',({data:{id,run}})=>{
   try { self.postMessage({id,record:ArenaParty.simulate(run)}); }

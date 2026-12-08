@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'camp', 'draft', 'monsters', 'arenas', 'talents', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'camp', 'draft', 'monsters', 'arenas', 'talents', 'combat-rewards', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -1422,4 +1422,81 @@ test('runs saved before the HP multiplier keep their share of HP', () => {
   assert.equal(loaded.run.vitality,A.VITALITY);
   const again=A.load({getItem:key=>key===A.SAVE?JSON.stringify(loaded):null});
   assert.deepEqual(again.run.party.map(h=>h.hp),loaded.run.party.map(h=>h.hp));
+});
+
+test('every combat awards three saved pulls, with equipment or boosts granted once', () => {
+  const p=startBattle(15);
+  const room=p.run.selected;
+  const outcome={won:true,hp:Object.fromEntries(p.run.party.map(h=>[h.id,h.hp]))};
+  assert(A.finish(p,room.id,outcome));
+  assert(!A.finish(p,room.id,outcome));
+  const pack=A.combatPack(p);
+  assert.equal(pack.kind,'boost');
+  assert.equal(new Set(pack.pulls).size,3);
+  assert.equal(p.run.boosts.stash.length,0);
+  let saved;
+  const storage={getItem:()=>saved,setItem:(_,value)=>{saved=value;}};
+  assert(A.save(p,storage));
+  const restored=A.load(storage);
+  assert.deepEqual(A.combatPack(restored).pulls,pack.pulls);
+  assert(A.openCombatPack(restored));
+  assert(!A.openCombatPack(restored));
+  assert.deepEqual(restored.run.boosts.stash,pack.pulls);
+  assert(A.save(restored,storage));
+  const opened=A.load(storage);
+  assert.equal(A.combatPack(opened).viewed,false);
+  assert(!A.openCombatPack(opened));
+  assert.deepEqual(opened.run.boosts.stash,pack.pulls);
+
+  const loss=startBattle(15);
+  assert(A.finish(loss,loss.run.selected.id,{won:false}));
+  const equipment=A.combatPack(loss);
+  assert.equal(equipment.kind,'gear');
+  assert.equal(new Set(equipment.pulls).size,3);
+  const duplicate=equipment.pulls[0];
+  loss.gear[duplicate]=true;
+  const shards=loss.shards;
+  assert(A.openCombatPack(loss));
+  assert(equipment.pulls.every(id=>loss.gear[id]));
+  assert(equipment.duplicates.includes(duplicate));
+  assert(loss.shards>=shards+A.RARITIES[A.GEAR[duplicate].rarity].shards);
+  const after=loss.shards;
+  assert(!A.openCombatPack(loss));
+  assert.equal(loss.shards,after);
+  assert(A.save(loss,storage));
+  assert.deepEqual(A.combatPack(A.load(storage)).duplicates,equipment.duplicates);
+  assert.equal(A.rollCombatPack({id:'7-1',type:'boss',floor:7,seed:5},true).kind,'gear');
+});
+
+test('run boosts preserve wounds and benched heroes, and alter the actual combat replay', () => {
+  const p=startBattle(15),run=p.run;
+  run.mode='prepare';
+  const hero=run.party.find(h=>h.id==='reed');
+  const ref=A.runMaxHP(run,hero);
+  hero.hp=Math.floor(ref/2);
+  run.boosts.stash=['glass','pace','vital','reckless','focus','ritual'];
+  assert(!A.applyBoost(p,0,'nonmember'));
+  for(let i=0;i<6;i++)assert(A.applyBoost(p,0,hero.id));
+  assert.equal(A.runMaxHP(run,hero),ref-63);
+  assert(Math.abs(hero.hp/A.runMaxHP(run,hero)-.5)<.01);
+  const boosted=A.stats(A.HEROES.reed,hero.gear,hero.talents,null,A.boostStats(run,hero.id));
+  const base=A.stats(A.HEROES.reed,hero.gear,hero.talents);
+  assert(boosted.move<base.move&&boosted.power>base.power);
+  assert.equal(boosted.crit,45);
+  assert.equal(boosted.critPower,195);
+  const preview=A.simulate(run);
+  assert(preview.frames.some(frame=>frame.events.some(event=>event.type==='hit'&&event.critical)));
+  assert(preview.frames[0].units.find(unit=>unit.id==='reed').resource.cost<A.HEROES.reed.resource.cost);
+  p.heroes.ox=true;
+  assert(A.assignParty(p,run.party.indexOf(hero),'ox'));
+  assert.equal(A.boostStats(run,'reed').power,10);
+  assert(A.assignParty(p,p.party.indexOf('ox'),'reed'));
+  assert.equal(A.runMaxHP(run,run.party.find(h=>h.id==='reed')),ref-63);
+  const saved={value:null,getItem(){return this.value;},setItem(_,value){this.value=value;}};
+  assert(A.save(p,saved));
+  assert.deepEqual(A.load(saved).run.boosts,run.boosts);
+  A.endRun(p);
+  assert.equal(A.boostStats(p.run,'reed').power,undefined);
+  const stats=new Set(Object.values(A.BOOST_CARDS).flatMap(card=>Object.keys(card.stats)));
+  assert.deepEqual(stats,new Set(Object.keys(A.BOOST_LABELS)));
 });

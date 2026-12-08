@@ -2024,3 +2024,57 @@ body:has(#game.party-management) #party-tooltip.party-tip-detailed .party-tip-ki
   .clear-panel{padding:8px 12px}
   .clear-loot{margin:4px 0 8px;font-size:12px}
 }
+/* Three combat rewards and the expedition boost picker. */
+.combat-reveals .pull{width:clamp(92px,min(26vw,29dvh),238px)}
+.combat-reward-card,.combat-reward-card.shown{cursor:default}
+.combat-reward-card .pull-caption{inset:71% 8% 11%;gap:2px}
+.combat-reward-card .pull-caption b{font-size:clamp(11px,7.5cqw,21px)}
+.combat-reward-card .pull-role{font-size:clamp(8px,5.25cqw,12px)}
+.combat-reward-card .combat-boost-art{
+  display:block;top:23%;left:19%;width:62%;height:42%;
+  filter:drop-shadow(0 5px 2px #12111a) drop-shadow(0 0 9px color-mix(in srgb,var(--rarity) 46%,transparent))
+}
+.combat-card-effects{display:grid;gap:1px}
+.boost-mod.gain{color:#cee8a7}
+.boost-mod.penalty{color:#ffb0a5}
+.combat-reveals.pack-arriving .combat-reveal-actions{visibility:hidden}
+.combat-reveals.pack-arriving .combat-reward-card{pointer-events:none}
+.boost-button{white-space:nowrap}
+#game .party-board>.boost-button{margin-top:16px}
+#game .prep-side-head .boost-button{font-size:clamp(11px,1.2vw,16px)}
+#dialog.boost-dialog{
+  width:min(605px,calc(100vw - 30px));padding:20px 23px;background:linear-gradient(150deg,#2a2630,#19171e);
+  border:1px solid #71637f;box-shadow:inset 0 0 0 3px #1b1822,0 18px 44px #0a0713c9;color:#eee4f4
+}
+#dialog.boost-dialog::backdrop{background:#100d16ce}
+#dialog.boost-dialog .dialog-head h2{color:#f1e5f8}
+#dialog.boost-dialog .dialog-head .close{background:#34303e;box-shadow:inset 0 0 0 1px #665970}
+.boost-workbench{display:grid;gap:13px;color:#e8deef}
+.boost-workbench h3,.boost-workbench p{margin:0 0 5px}
+.boost-workbench p{font-size:13px;color:#c5b5c9}
+.boost-choices,.boost-targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px}
+.boost-targets{grid-template-columns:repeat(2,minmax(0,1fr))}
+.boost-choices{max-height:clamp(150px,30vh,320px);overflow-y:auto;padding:3px}
+#dialog :is(.boost-choice,.boost-target){
+  display:flex;align-items:center;justify-content:flex-start;gap:8px;min-width:0;
+  padding:7px;background:#1b1821;border:1px solid #5e4e63;border-radius:9px;color:#eee2f1;text-align:left;white-space:normal
+}
+#dialog .boost-choice[aria-pressed=true]{border-color:var(--rarity);background:#392d47}
+#dialog .boost-choice:hover,#dialog .boost-target:hover{border-color:#cfb7e6;background:#392d47}
+.boost-choice>.icon{width:25px;height:25px;flex:none}
+.boost-target>.sprite{width:34px;height:36px;object-fit:contain;flex:none}
+:is(.boost-choice,.boost-target)>span{display:grid;gap:2px;line-height:1.12;min-width:0}
+:is(.boost-choice,.boost-target) b{font-size:16px;overflow-wrap:anywhere}
+.boost-choice .boost-mod,.boost-target small{font-size:11px;font-weight:400}
+@media (max-width:550px){
+  .combat-reveals .pull-row{padding-inline:5px;gap:5px}
+  .combat-reward-card .pull-caption{inset:69% 7% 9%}
+  .combat-reward-card .pull-caption b{font-size:clamp(9px,8cqw,14px)}
+}
+.unit-combat-stats{margin:.65rem 0}
+.unit-combat-stats summary{cursor:pointer;color:#e8d6ff}
+.unit-combat-stats dl{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(133px,1fr));gap:4px 12px;margin:8px 0
+}
+.unit-combat-stats dl div{display:flex;justify-content:space-between;gap:8px}
+.unit-combat-stats dd{margin:0;color:#e8d6ff}

@@ -71,15 +71,17 @@
     const kit=A.kit(def,talents);
     def={...def,...kit};
     const scale=meta.scale||1;
-    const max=int(stats.hp*scale);
+    const max=int(stats.hp*scale),castRate=A.statRate(stats.abilityRate);
     const unit={
       id:meta.id,uid:meta.uid,side:meta.side,role:def.role,def,plan:meta.plan||'hold',gear,
       x:meta.spot[0],y:meta.spot[1],max,hp:meta.hp??max,power:int(stats.power*scale)+(meta.trained||0)*A.ROOM_EFFECTS.train,
       range:stats.range,period:stats.period,move:stats.move,guard:stats.guard,heal:stats.heal,skill:stats.skill,scale,
+      crit:stats.crit,critPower:stats.critPower,castRate,
       triggers:stats.triggers,status:{},shield:stats.opening+stats.triggers.filter(g=>g==='oath').length*36+(meta.ward||0),
       attackAt:0,path:null,gait:'idle',stride:0,travelHeading:null,heading:meta.side==='enemy'?4:0,
-      castAt:def.steps.length&&def.charge?Math.round(def.charge*.68):Infinity,
-      resource:kit.resource&&meta.resourceCasting!==false?{...kit.resource,value:0,spentAt:-1}:null,attacks:0,phased:false,
+      castAt:def.steps.length&&def.charge?int(def.charge*.68/castRate):Infinity,
+      resource:kit.resource&&meta.resourceCasting!==false?{...kit.resource,cost:int(kit.resource.cost/castRate),value:0,spentAt:-1}:null,
+      attacks:0,phased:false,
       hooks:kit.hooks.map(hook=>({...hook,done:false})),stance:null,
       // AI memory: committed target, when to reconsider it, how long the unit has been unable to reach it.
       target:null,retarget:0,blocked:0,holdUntil:0,anchored:false,
@@ -103,7 +105,7 @@
     const resourceCasting=run.mode!=='battle'||run.resourceCasting===true;
     return [
       ...run.party.map((member,i)=>pawn({...member,uid:'p'+i,side:'party',resourceCasting,relic:run.relic,ward:run.ward,trained:run.trained,
-        bonus:A.campBonus(run.camp,A.HEROES[member.id],A.synergyStats(ids,A.HEROES[member.id].role),run.campRevision)},A.HEROES[member.id])),
+        bonus:A.boostStats(run,member.id,A.campBonus(run.camp,A.HEROES[member.id],A.synergyStats(ids,A.HEROES[member.id].role),run.campRevision))},A.HEROES[member.id])),
       ...A.encounter(run).map(meta=>pawn(meta,A.ENEMIES[meta.id])),
     ];
   }
@@ -200,7 +202,8 @@
   };
   A.battleReport=(record,run,upTo)=>A.battleReporter(record,run)(upTo);
   A.simulate=function (run) {
-    const board=A.board(run.selected.layout), random=A.rng(run.selected.seed), units=lineup(run);
+    const board=A.board(run.selected.layout),random=A.rng(run.selected.seed),units=lineup(run);
+    const critRandom=A.rng(run.selected.seed^0x16920be3);
     const frames=[{tick:0,units:snapshot(units),events:[]}];
     let t=0,events=[];
     const emit=(type,extra)=>events.push({type,...extra});
@@ -260,7 +263,7 @@
     function chargeResource(u,damage,divisor) {
       if(u?.resource&&damage>0) u.resource.value=Math.min(u.resource.cost,u.resource.value+Math.ceil(damage/divisor));
     }
-    function hit(a,b,raw,kind='strike') {
+    function hit(a,b,raw,kind='strike',critical=false) {
       if(b.hp<=0) return 0;
       const isDot=['poison','burn','bleed','hazard','thorns'].includes(kind);
       let n=int(raw*(has(b,'mark',t)?1.24:1)*(a && has(a,'weak',t)? .76:1));
@@ -271,7 +274,7 @@
       b.hp-=loss;
       if(a?.resource?.spentAt!==t) chargeResource(a,loss,4);
       chargeResource(b,loss,6);
-      emit('hit',{from:a?.uid,to:b.uid,n:loss,blocked,kind});
+      emit('hit',{from:a?.uid,to:b.uid,n:loss,blocked,kind,...(critical?{critical:true}:{})});
       if(!b.hp) {
         const undying=b.hooks?.find(h=>h.on==='undying'&&!h.done);
         if(undying) {
@@ -405,7 +408,8 @@
     function basic(u,target) {
       u.attacks++;
       emit('attack',{...aim(u,target),kind:A.ROLES[u.role].mark});
-      const damage=hit(u,target,int((u.power+bonus(u,'fury',t))*(.94+.12*random())),'strike');
+      const critical=u.crit>0&&critRandom()<u.crit/100;
+      const damage=hit(u,target,int((u.power+bonus(u,'fury',t))*(.94+.12*random())*(critical?u.critPower/100:1)),'strike',critical);
       const trigger=(g)=>u.triggers.filter(x=>x===g).length;
       if(u.attacks%3===0) {
         if(trigger('burn')) status(target,'burn',3*trigger('burn'),24);
@@ -465,7 +469,7 @@
         if(u.resource) {
           u.resource.value=0;
           u.resource.spentAt=t;
-        } else u.castAt=t+int(u.def.charge*interval);
+        } else u.castAt=t+int(u.def.charge*interval/u.castRate);
         u.attackAt=Math.max(t+3,u.attackAt);
         const chosen=skillTarget(u,target,u.def.steps);
         if(inReach(u,chosen,board)) keepDistance(u,chosen,targets,speed);

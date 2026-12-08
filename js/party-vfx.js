@@ -348,11 +348,11 @@
     }
     // Numbers on the same unit stack in rows instead of overlapping; past three rows they are left out.
     if((e.n||e.blocked) && slot<3) {
-      const label=e.type==='hit'?(e.n?'-'+e.n:'Guard'):e.type==='heal'?'+'+e.n:e.type==='block'?'+'+e.n:'';
+      const label=e.type==='hit'?(e.n?'-'+e.n+(e.critical?'!':''):'Guard'):e.type==='heal'?'+'+e.n:e.type==='block'?'+'+e.n:'';
       if(!label)return;
-      const height=e.type==='hit'&&e.n>=55?10:8,shift=(e.type==='block'?-9:e.type==='heal'?7:0);
+      const height=e.type==='hit'&&(e.n>=55||e.critical)?10:8,shift=(e.type==='block'?-9:e.type==='heal'?7:0);
       const drift=time*1.1,rose=to.barY-5-slot*10-drift;
-      const tint=e.type==='hit'?(e.n?'#ffbc98':'#a7def2'):kind==='heal'?'#d9f0ad':'#b4e1ef';
+      const tint=e.type==='hit'?(e.n?(e.critical?'#ffe48b':'#ffbc98'):'#a7def2'):kind==='heal'?'#d9f0ad':'#b4e1ef';
       d.save();d.globalAlpha=limit(1-(time-5)/5);
       d.font='bold '+height+'px monospace';d.textAlign='center';
       const half=d.measureText(label).width/2,fieldWidth=A.W*A.ARENA_SIZE.unit;

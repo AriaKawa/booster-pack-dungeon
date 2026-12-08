@@ -156,6 +156,6 @@
       startClick();
     });
     art.onload = () => render(progress, 0);
-    art.src = BPD.art.packURL(pack.id);
+    art.src = pack.art || BPD.art.packURL(pack.id);
   };
 })(window);
