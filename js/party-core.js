@@ -202,12 +202,16 @@
         p.party=r.party.map(h=>h.id);
         syncRunBuild(p);
       }
-      const rev=raw.reveal;
+      const rev=raw.reveal,pack=A.PACKS[rev?.pack];
       const catalog=rev?.kind==='hero' ? A.HEROES : A.GEAR;
-      if (A.PACKS[rev?.pack]?.kind===rev?.kind && Array.isArray(rev?.pulls) &&
-          [1,5].includes(rev.pulls.length) && rev.pulls.every(card=>catalog[card?.id])) {
-        const seen=Array.isArray(rev.revealed)?rev.revealed:[];
-        p.reveal={...rev,revealed:[...new Set(seen)].filter(i=>Number.isInteger(i)&&i>=0&&i<rev.pulls.length)};
+      if(pack&&pack.kind===rev.kind&&Array.isArray(rev.pulls)&&rev.pulls.every(card=>catalog[card?.id])) {
+        if(rev.chooseOne===true&&rev.pulls.length===3&&new Set(rev.pulls.map(card=>card.id)).size===3) {
+          const chosen=Number.isInteger(rev.chosen)&&rev.chosen>=0&&rev.chosen<3?rev.chosen:null;
+          p.reveal={...rev,chosen};
+        } else if(!rev.chooseOne&&[1,5].includes(rev.pulls.length)) {
+          // Legacy packs granted their contents when torn. Show the receipt without granting them again.
+          p.reveal={...rev,chooseOne:false};
+        }
       }
       if(!p.run) p.draft=A.validDraft(p,raw.draft);
       return p;
@@ -283,49 +287,63 @@
     p.acquired.pack[id]=(p.acquired.pack[id]||0)+1;
     return true;
   };
-  function recordPack(p,pack,pull,pity=false) {
-    const {id,kind}=pack;
+  function grantPackReward(p,kind,id,starter=false) {
+    const owned=kind==='hero'?p.heroes:p.gear;
+    const entry=(kind==='hero'?A.HEROES:A.GEAR)[id];
+    const {rarity:tier}=entry,newItem=!owned[id];
+    const shards=newItem||starter?0:A.RARITIES[tier].shards;
+    if(starter) p.starters[id]=true;
+    owned[id]=true;
+    if(newItem) p.acquired[kind][id]=true;
+    let heroXP=0;
+    if(!newItem&&kind==='hero') {
+      const growth=A.heroProgress(p,id);
+      heroXP=grantHeroXP(p,id,A.DUPLICATE_RECRUIT_XP[tier],growth)-growth.xp;
+    }
+    p.shards+=shards;
+    return {id,newItem,rarity:tier,shards,heroXP};
+  }
+  A.open = function (p,id,random=Math.random) {
+    const pack=A.PACKS[id];
+    if(!A.canManage(p)||!pack||!p.packs[id]||p.reveal) return null;
+    const {kind}=pack,owned=kind==='hero'?p.heroes:p.gear,catalog=kind==='hero'?A.HEROES:A.GEAR;
+    const pity=!pack.starter&&p.pity[kind]===7;
+    const offers=[];
+    if(pack.starter) {
+      while(offers.length<3) {
+        const available=pack.pool.filter(key=>!offers.includes(key));
+        const fresh=available.filter(key=>!owned[key]);
+        offers.push(A.select(fresh.length?fresh:available,random));
+      }
+    } else {
+      const featured=rarity(odds[pity?1:0],random);
+      const offer=tier=>{
+        const available=pack.pool.filter(key=>!offers.includes(key));
+        const matches=available.filter(key=>catalog[key].rarity===tier);
+        const candidates=matches.length?matches:available.filter(key=>catalog[key].rarity<=1);
+        const fresh=candidates.filter(key=>!owned[key]);
+        const pool=fresh.length&&random()<freshChance?fresh:candidates;
+        offers.push(kind==='hero'?recruitPick(p,pool,random):A.select(pool,random));
+      };
+      offer(featured);
+      offer(0);
+      offer(random()<.7?0:1);
+      p.pity[kind]=featured>=2?0:p.pity[kind]+1;
+    }
     p.packs[id]--;
     if(p.acquired.pack[id]>1) p.acquired.pack[id]--;
     else delete p.acquired.pack[id];
     p.packed++;
-    return p.reveal={pack:id,kind,pity,pulls:[pull],revealed:[]};
-  }
-  A.open = function (p,id,random=Math.random) {
-    const pack=A.PACKS[id];
-    if (!A.canManage(p) || !pack || !p.packs[id] || p.reveal) return null;
-    if(pack.starter) {
-      const pool=A.starterPool(p);
-      const hero=A.select(pool.length?pool:pack.pool,random),newItem=!p.heroes[hero];
-      p.starters[hero]=true;
-      p.heroes[hero]=true;
-      let heroXP=0;
-      if(newItem) p.acquired.hero[hero]=true;
-      else {
-        const growth=A.heroProgress(p,hero);
-        heroXP=grantHeroXP(p,hero,A.DUPLICATE_RECRUIT_XP[0],growth)-growth.xp;
-      }
-      return recordPack(p,pack,{id:hero,newItem,rarity:0,shards:0,heroXP});
-    }
-    const owned=pack.kind==='hero'?p.heroes:p.gear;
-    const catalog=pack.kind==='hero'?A.HEROES:A.GEAR;
-    const pity=p.pity[pack.kind]===7;
-    const tier=rarity(odds[pity?1:0],random);
-    const candidates=pack.pool.filter(key=>catalog[key].rarity===tier);
-    const fresh=candidates.filter(key=>!owned[key]);
-    const pool=fresh.length && random()<freshChance?fresh:candidates;
-    const entry=catalog[pack.kind==='hero'?recruitPick(p,pool,random):A.select(pool,random)];
-    const newItem=!owned[entry.id], shards=newItem?0:A.RARITIES[entry.rarity].shards;
-    owned[entry.id]=true;
-    if(newItem) p.acquired[pack.kind][entry.id]=true;
-    let heroXP=0;
-    if(!newItem && pack.kind==='hero') {
-      const growth=A.heroProgress(p,entry.id);
-      heroXP=grantHeroXP(p,entry.id,A.DUPLICATE_RECRUIT_XP[entry.rarity],growth)-growth.xp;
-    }
-    p.shards+=shards;
-    p.pity[pack.kind]=entry.rarity>=2?0:p.pity[pack.kind]+1;
-    return recordPack(p,pack,{id:entry.id,newItem,rarity:entry.rarity,shards,heroXP},pity);
+    const pulls=offers.map(key=>({id:key,rarity:catalog[key].rarity}));
+    return p.reveal={pack:id,kind,pity,pulls,chooseOne:true,chosen:null};
+  };
+  A.pickPackReward=(p,index)=>{
+    const pack=p.reveal;
+    if(!A.canManage(p)||!pack?.chooseOne||pack.chosen!==null||!Number.isInteger(index)||!pack.pulls[index]) return null;
+    const reward=grantPackReward(p,pack.kind,pack.pulls[index].id,A.PACKS[pack.pack].starter);
+    pack.pulls[index]=reward;
+    pack.chosen=index;
+    return reward;
   };
   A.craft = (p,id,kind) => {
     const [catalog,owned]=kind==='hero'?[A.HEROES,p.heroes]:[A.GEAR,p.gear];
@@ -480,20 +498,19 @@
   A.openCombatPack=p=>{
     const pack=A.combatPack(p);
     if(!pack||pack.opened) return false;
-    const run=p.run;
-    pack.duplicates=[];
-    if(pack.kind==='boost') run.boosts.stash.push(...pack.pulls);
-    else for(const id of pack.pulls) {
-      if(p.gear[id]) {
-        pack.duplicates.push(id);
-        p.shards+=A.RARITIES[A.GEAR[id].rarity].shards;
-      } else {
-        p.gear[id]=true;
-        p.acquired.gear[id]=true;
-      }
-    }
     pack.opened=true;
+    pack.chooseOne=true;
+    pack.chosen=null;
+    pack.duplicates=[];
     p.packed++;
+    return true;
+  };
+  A.pickCombatReward=(p,id)=>{
+    const pack=A.combatPack(p);
+    if(!pack?.opened||!pack.chooseOne||pack.chosen!==null||!pack.pulls.includes(id)) return false;
+    if(pack.kind==='boost') p.run.boosts.stash.push(id);
+    else if(!grantPackReward(p,'gear',id).newItem) pack.duplicates.push(id);
+    pack.chosen=id;
     return true;
   };
   A.applyBoost=(p,index,id)=>{

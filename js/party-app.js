@@ -382,7 +382,7 @@
   applyDisplay();
   function help() {
     modal('How to play',`<div class="guide">
-      <p><b>Recruit.</b> Click the seated hero at camp to choose an unlocked starter. Equip them in the Armory, or choose a Common item from the free Starter Equipment Pack. The Starter Recruit Pack in the shop unlocks more starting heroes. You can add recruited allies at deployment. Use Upgrades to unlock more recruit packs and separate packs for Weapons, Armor and Charms. Standard recruit and equipment packs contain one Rare-or-better reward each. Common recruits and equipment can be crafted with shards.</p>
+      <p><b>Recruit.</b> Click the seated hero at camp to choose an unlocked starter. Equip them in the Armory, or choose a Common item from the free Starter Equipment Pack. The Starter Recruit Pack in the shop unlocks more starting heroes. You can add recruited allies at deployment. Use Upgrades to unlock more recruit packs and separate packs for Weapons, Armor and Charms. Each pack shows three cards. Choose one to keep. Standard recruit and equipment packs include a Rare-or-better option. Common recruits and equipment can be crafted with shards.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
       <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage. You have three lives. A loss costs one life, marks the room on your map, and advances the route. You can retry the final boss while you still have lives. The third loss ends the expedition.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Every two cleared rooms and each boss win earn a Camp Point. Spend them between expeditions. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicate recruits grant XP to that hero. Duplicates also award shards you can spend to craft a hero or item or to study.</p>
@@ -605,7 +605,7 @@
         '<div class="merchant-seal">'+art+'</div>';
       return `<article class="merchant-offer" data-pack="${id}">
         ${display}<h2>${pack.name}</h2>
-        <p>Unlock one new starter permanently.</p>
+        <p>Choose one Common starter to unlock permanently.</p>
         <div class="merchant-price">${buy}${available?`<span>${available} unopened</span>`:''}</div>
       </article>`;
     }
@@ -755,18 +755,18 @@
   }
   function odds() {
     const roles=Object.keys(A.ROLES);
-    const rows=Object.values(A.PACKS).filter(pack=>pack.kind==='hero'&&(A.packUnlocked(p,pack.id)||p.packs[pack.id])).map(pack=>{
+    const rows=Object.values(A.PACKS).filter(pack=>pack.kind==='hero'&&!pack.starter&&(A.packUnlocked(p,pack.id)||p.packs[pack.id])).map(pack=>{
       const chances=A.recruitOdds(p,pack.id);
       return '<tr><th>'+pack.name+'</th>'+roles.map(role=>{
         const pct=(chances[role]||0)*100;
         return '<td>'+(pct?Math.round(pct*10)/10+'%':'—')+'</td>';
       }).join('')+'</tr>';
     }).join('');
-    modal('Pack odds',`<p>Each pack contains one reward. Recruit and equipment packs track pity separately. After seven packs of one kind without an Epic or Legendary, the eighth guarantees one.</p>
-    <table><thead><tr><th>Rarity</th><th>Standard</th><th>With pity</th><th>Duplicate shards</th><th>Duplicate recruit XP</th></tr></thead><tbody>
+    modal('Pack odds',`<p>Choose one of three cards. The featured card uses the odds below. The other two are Common or Rare. Recruit and equipment packs track pity separately. After seven packs of one kind without an Epic or Legendary option, the eighth guarantees one.</p>
+    <table><thead><tr><th>Rarity</th><th>Featured</th><th>Featured with pity</th><th>Duplicate shards</th><th>Duplicate recruit XP</th></tr></thead><tbody>
     ${A.RARITIES.map((r,i)=>`<tr><th style="color:${r.color}">${r.name}</th>${A.ODDS.map(t=>`<td>${Math.round(t[i]*1000)/10}%</td>`).join('')}<td>${r.shards}</td><td>${A.DUPLICATE_RECRUIT_XP[i]}</td></tr>`).join('')}</tbody></table>
-    <p>Each Starter Recruit Pack unlocks one new Common starter. Recruit pity ${p.pity.hero}/7 · Equipment pity ${p.pity.gear}/7</p>
-    <h3>Next recruit by role</h3><p>Standard recruit odds reflect your collection, pity and Camp focus. ${p.campFocus?'Active focus · '+html(p.campFocus):'No active focus.'}</p>
+    <p>Each Starter Recruit Pack offers Common heroes, prioritizing starters you haven’t unlocked. Recruit pity ${p.pity.hero}/7 · Equipment pity ${p.pity.gear}/7</p>
+    <h3>Featured recruit by role</h3><p>Featured recruit odds reflect your collection, pity and Camp focus. ${p.campFocus?'Active focus · '+html(p.campFocus):'No active focus.'}</p>
     <div class="pack-role-odds"><table><thead><tr><th>Pack</th>${roles.map(role=>'<th>'+role+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>`);
   }
   const reducePackMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -816,7 +816,7 @@
         ()=>revealDraft(pack),tear=>starterDraft(tear));
       return;
     }
-    const previous=source&&!reducePackMotion.matches&&typeof source.animate==='function'?source.closest('.seal-stage'):null;
+    const previous=packAnimationSource(source);
     const cards=(recruiting?draft.recruitOffers:draft.gear).map(id=>{
       const item=recruiting?A.HEROES[id]:A.GEAR[id];
       const {ability,passive}=recruiting?A.kitText(item):{};
@@ -827,13 +827,12 @@
     }).join('');
     const cardTitle=recruiting?'Choose your second hero':'Choose equipment for '+html(A.HEROES[draft.hero].name);
     const scene=`<section class="reveal-stage draft-reveal ${previous?'pack-arriving':''}" ${packPalette(pack)}>
+      <div class="reveal-light" aria-hidden="true"></div>
       ${heading(cardTitle)}
       <div class="pull-row">${cards}</div>
     </section>`;
     const wrapper=mountReveal(scene,top(pack.name),previous,source);
-    dealThreeCards(root.querySelector('.draft-reveal'),wrapper,previous,()=>p.draft===draft,stage=>{
-      for(const card of stage.querySelectorAll('.draft-option')) card.disabled=false;
-    });
+    dealThreeCards(root.querySelector('.draft-reveal'),wrapper,previous,()=>p.draft===draft,enablePackChoices);
   }
   function dealThreeCards(stage,wrapper,previous,valid,ready) {
     const title=stage.querySelector('h1');
@@ -849,6 +848,19 @@
         if(!stage.isConnected||!valid()) return;
         card.classList.add('shown','turning');
         cue('flip');
+        setTimeout(()=>{
+          if(!card.isConnected) return;
+          const tier=Number(card.dataset.tier),{name,color}=A.RARITIES[tier];
+          cue(name.toLowerCase());
+          if(tier<2) return;
+          if(tier>Number(stage.dataset.tier||0)) {
+            stage.dataset.tier=tier;
+            stage.style.setProperty('--reward-light',color);
+            stage.classList.add('struck');
+          }
+          const r=B.UI.rectInStage(card);
+          B.UI.burst(r.x+r.w/2,r.y+r.h/2,[color,'#e2d9f5'],10+tier*6,{size:3,speed:3,spread:110+tier*30});
+        },285);
         await finishCardFlip(card);
       },()=>{});
     });
@@ -914,30 +926,32 @@
         openCombatReward,tear=>combatReward(tear));
       return;
     }
-    const previous=source&&!reducePackMotion.matches&&typeof source.animate==='function'?source.closest('.seal-stage'):null;
+    const choosing=pending.chooseOne&&pending.chosen===null;
+    const previous=choosing&&packAnimationSource(source);
     const boosts=pending.kind==='boost';
-    const cards=pending.pulls.map(id=>{
+    const cards=(pending.chosen?[pending.chosen]:pending.pulls).map(id=>{
       const item=boosts?A.BOOST_CARDS[id]:A.GEAR[id],duplicate=pending.duplicates.includes(id);
       const art=boosts?icon(item.icon,'reveal-art combat-boost-art'):itemArt(id,'gear');
-      const details=boosts?boostLines(item):`<span>${html(item.slot)}</span><span>${duplicate?'+'+A.RARITIES[item.rarity].shards+' shards':'Added to Armory'}</span>`;
-      const detail=boosts?'':tipAttrs(item.name,gearText(item));
-      return `<article class="pull combat-reward-card ${previous?'':'shown'}" ${rarity(item.rarity)} data-tier="${item.rarity}" ${detail}>
-        <span class="pull-back" aria-hidden="true"></span><div class="pull-front" aria-hidden="${!!previous}">
-          ${art}<div class="pull-caption"><b>${html(item.name)}</b><span class="pull-role combat-card-effects">${details}</span></div>
-        </div></article>`;
+      const details=boosts?boostLines(item):`<span>${html(item.slot)}</span>${choosing?'':`<span>${duplicate?'+'+A.RARITIES[item.rarity].shards+' shards':'Added to Armory'}</span>`}`;
+      const detail=tipAttrs(item.name,boosts?A.RARITIES[item.rarity].name:
+        gearText(item)+(choosing&&p.gear[id]?' · Duplicate · +'+A.RARITIES[item.rarity].shards+' shards':''));
+      const faces=`<span class="pull-back" aria-hidden="true"></span><span class="pull-front" aria-hidden="${!!previous}">
+        ${art}<span class="pull-caption"><b>${html(item.name)}</b><span class="pull-role combat-card-effects">${details}</span></span>
+      </span>`;
+      return packCard(item.rarity,faces,detail,previous,choosing?'chooseCombatReward':'',
+        `data-id="${id}"`,'combat-reward-card');
     }).join('');
-    const assign=boosts&&p.run.boosts.stash.length?button('boosts','Assign boosts','primary'):'';
-    const footer=assign+button('finishCombatReward','Continue',assign?'':'primary');
-    const scene=`<section class="reveal-stage draft-reveal combat-reveals ${previous?'pack-arriving':''}" ${packPalette(pack)}>
-      ${heading(boosts?'Stat Boosts':'Equipment')}
+    const assign=!choosing&&boosts&&p.run.boosts.stash.length?button('boosts','Assign boosts','primary'):'';
+    const footer=choosing?'':assign+button('finishCombatReward','Continue',assign?'':'primary');
+    const title=choosing?(boosts?'Choose one stat boost':'Choose one item'):(boosts?'Stat Boosts':'Equipment');
+    const scene=`<section class="reveal-stage draft-reveal combat-reveals ${pending.chosen?'single':''} ${previous?'pack-arriving':''}" ${packPalette(pack)}>
+      <div class="reveal-light" aria-hidden="true"></div>
+      ${heading(title)}
       <div class="pull-row">${cards}</div>
-      <div class="row reveal-actions combat-reveal-actions" ${previous?'inert':''}>${footer}</div>
+      <div class="row reveal-actions combat-reveal-actions">${footer}</div>
     </section>`;
     const wrapper=mountReveal(scene,top(pack.name),previous,source);
-    dealThreeCards(root.querySelector('.combat-reveals'),wrapper,previous,()=>A.combatPack(p)===pending,stage=>{
-      stage.querySelector('.combat-reveal-actions').inert=false;
-      for(const card of stage.querySelectorAll('.combat-reward-card[data-tip]')) card.tabIndex=0;
-    });
+    dealThreeCards(root.querySelector('.combat-reveals'),wrapper,previous,()=>A.combatPack(p)===pending,enablePackChoices);
   }
   function openCombatReward() {
     if(!A.openCombatPack(p)) return false;
@@ -955,7 +969,7 @@
   }
   function combatPackButton() {
     const pack=A.combatPack(p);
-    return pack&&!pack.viewed?button('combatPack',pack.opened?'View rewards':'Open '+A.COMBAT_PACKS[pack.kind].name,'primary clear-continue'):'';
+    return pack&&!pack.viewed?button('combatPack',pack.opened?(pack.chooseOne&&pack.chosen===null?'Choose reward':'View rewards'):'Open '+A.COMBAT_PACKS[pack.kind].name,'primary clear-continue'):'';
   }
 
   function openReward(pack) {
@@ -981,14 +995,24 @@
     cue('packPick');
     if(quick || p.settings.quick) {
       if(!openReward(A.PACKS[id])) return;
-      cue('packOpen');show('opening');revealAll(false);
+      cue('packOpen');show('opening');
     } else show('opening');
   }
   function itemArt(id,kind,cls='reveal-art') {
     if(kind==='hero') return sprite(id,false,cls);
     return `<img class="${cls}" src="${A.gearURL(id)}" alt="">`;
   }
-  const packDone=pending=>pending.revealed.length===pending.pulls.length;
+  const packDone=pending=>!pending.chooseOne||pending.chosen!==null;
+  const packAnimationSource=source=>source&&!reducePackMotion.matches&&typeof source.animate==='function'?source.closest('.seal-stage'):null;
+  function packCard(tier,faces,detail,previous,action,attrs='',extra='') {
+    const cls=`pull ${action?'draft-option':''} ${previous?'':'shown'} ${extra}`;
+    const common=`class="${cls}" ${rarity(tier)} data-tier="${tier}" ${detail} ${attrs}`;
+    return action?`<button type="button" data-act="${action}" ${common} ${previous?'disabled':''}>${faces}</button>`:
+      `<article ${common} tabindex="0">${faces}</article>`;
+  }
+  function enablePackChoices(stage) {
+    for(const card of stage.querySelectorAll('.draft-option')) card.disabled=false;
+  }
   const rewardLabel=item=>item.name+' · '+(item.role||item.slot);
   function rewardFaces(item,kind,shown) {
     return `<span class="pull-back" aria-hidden="true"></span>
@@ -1026,58 +1050,36 @@
     return wrapper;
   }
   function revealPage(pack,pending,source) {
-    const catalog=pending.kind==='hero'?A.HEROES:A.GEAR;
-    const rendered=pending.pulls.map((pull,i)=>{
-      const item=catalog[pull.id],flipped=pending.revealed.includes(i);
-      return `<button type="button" class="pull ${flipped?'shown':''}" ${rarity(pull.rarity)} data-act="reveal" data-i="${i}" data-tier="${pull.rarity}" ${flipped?'disabled':''} aria-label="${flipped?attr(A.RARITIES[pull.rarity].name+' · '+rewardLabel(item)):'Reveal '+(pending.kind==='hero'?'recruit':'equipment')}">
-        ${rewardFaces(item,pending.kind,flipped)}
-      </button>`;
+    const hero=pending.kind==='hero',catalog=hero?A.HEROES:A.GEAR,owned=hero?p.heroes:p.gear;
+    const choosing=!packDone(pending),chosen=pending.pulls[pending.chosen];
+    const previous=choosing&&packAnimationSource(source);
+    const pulls=chosen?[chosen]:pending.pulls;
+    const cards=pulls.map((pull,i)=>{
+      const item=catalog[pull.id],grade=A.RARITIES[pull.rarity];
+      const {ability,passive}=hero?A.kitText(item):{};
+      const kit=ability||passive;
+      const effect=hero?(kit?kit.name+' · '+kit.text:''):gearText(item);
+      const status=choosing?(owned[item.id]?'Duplicate':pack.starter?'Unlock as a starter':'New'):'';
+      return packCard(pull.rarity,rewardFaces(item,pending.kind,!previous),
+        tipAttrs(item.name,[item.role||item.slot,grade.name,status,effect].filter(Boolean).join(' · ')),
+        previous,choosing?'choosePackReward':'',`data-i="${i}"`);
     }).join('');
-    const single=pending.pulls.length===1;
-    const deal=source && single && !packDone(pending);
-    const reduced=reducePackMotion.matches;
-    const previous=deal&&!reduced&&typeof source.animate==='function'?source.closest('.seal-stage'):null;
-    const scene=`<section class="reveal-stage ${single?'single':''} ${previous?'pack-arriving':''}" ${packPalette(pack)}>
-      <div class="reveal-light" aria-hidden="true"></div>
-      ${heading(pack.starter?(packDone(pending)?'Starter unlocked':'Starter recruit'):single?(pending.kind==='hero'?'Recruit':'Equipment'):'Pack rewards')}
-      <div class="pull-row">${rendered}</div>
-      <p class="sr-only" id="reveal-status" role="status"></p>
-      <div class="row reveal-actions" id="reveal-actions"></div>
-    </section>`;
-
-    const wrapper=mountReveal(scene,top(packTitle(pack),p.run?'expedition':'hub'),previous,source);
-    revealControls();
-    if(!deal) return;
-    const stage=root.querySelector('.reveal-stage'),card=stage.querySelector('.pull');
-    if(!previous) {
-      card.focus({preventScroll:true});
-      reveal(0,!reduced);
-      return;
-    }
-    card.disabled=true;
-    const animation=liftCard(card,wrapper);
-    setTimeout(()=>{if(stage.isConnected && p.reveal===pending) cue('deal');},165);
-    const landed=()=>{
-      previous.remove();
-      if(!stage.isConnected || p.reveal!==pending) return;
-      stage.classList.remove('pack-arriving');
-      card.disabled=false;
-      card.focus({preventScroll:true});
-      reveal(0);
-    };
-    animation.finished.then(()=>{
-      animation.cancel();
-      landed();
-    },landed);
-  }
-  function revealControls() {
-    const block=document.getElementById('reveal-actions'),pending=p.reveal;
-    if(!block || !pending) return;
-    const id=pending.pack;
+    const gains=chosen?[chosen.shards?'+'+chosen.shards+' shards':'',chosen.heroXP?'+'+chosen.heroXP+' XP':''].filter(Boolean).join(' · '):'';
     const fromTent=state.packReturn==='merchant';
     const back=fromTent?'packs':state.packReturn==='packs'?'shop':state.packReturn==='gear'?'equipment':currentTab(state.packReturn);
-    block.innerHTML=packDone(pending)?`${button('donePack','Back to '+back,'primary')}${p.packs[id]?button('another','Open another','',`data-id="${id}"`):''}${fromTent?'':button('finds',pending.kind==='hero'?'View recruits':'View armory')}`:
-      pending.pulls.length>1?button('revealAll','Reveal all','primary'):'';
+    const actions=choosing?'':button('donePack','Back to '+back,'primary')+
+      (p.packs[pack.id]?button('another','Open another','',`data-id="${pack.id}"`):'')+
+      (fromTent?'':button('finds',hero?'View recruits':'View armory'));
+    const title=choosing?(pack.starter?'Choose one starter':hero?'Choose one recruit':'Choose one item'):
+      pack.starter&&chosen?.newItem?'Starter unlocked':'Pack reward';
+    const scene=`<section class="reveal-stage draft-reveal ${pulls.length===1?'single':''} ${previous?'pack-arriving':''}" ${packPalette(pack)}>
+      <div class="reveal-light" aria-hidden="true"></div>
+      ${heading(title,gains)}
+      <div class="pull-row">${cards}</div>
+      <div class="row reveal-actions">${actions}</div>
+    </section>`;
+    const wrapper=mountReveal(scene,top(packTitle(pack),p.run?'expedition':'hub'),previous,source);
+    dealThreeCards(root.querySelector('.reveal-stage'),wrapper,previous,()=>p.reveal===pending,enablePackChoices);
   }
   function chargeCard(card,tier,withSound=true) {
     const duration=[430,690,980,1310][tier];
@@ -1088,46 +1090,6 @@
       card.classList.remove('charging');
       resolve();
     },duration));
-  }
-  async function reveal(i,animate=true) {
-    const pending=p.reveal,pull=pending?.pulls[i],el=root.querySelector(`.pull[data-i="${i}"]`);
-    if(!pull||!el||state.screen!=='opening'||pending.revealed.includes(i)||el.classList.contains('charging')) return;
-    const restore=document.activeElement===el;
-    const cinematic=animate&&!reducePackMotion.matches;
-    el.disabled=true;
-    if(cinematic) {
-      await chargeCard(el,pull.rarity);
-      if(!el.isConnected||p.reveal!==pending) return;
-    }
-    pending.revealed.push(i);
-    const item=(pending.kind==='hero'?A.HEROES:A.GEAR)[pull.id];
-    if(A.PACKS[pending.pack].starter) el.closest('.reveal-stage').querySelector('h1').textContent='Starter unlocked';
-    el.classList.add('shown');
-    const level=A.RARITIES[pull.rarity],label=level.name+' · '+rewardLabel(item);
-    el.setAttribute('aria-label',label);
-    document.getElementById('reveal-status').textContent=label;
-    if(cinematic) {
-      cue('flip');
-      const stage=el.closest('.reveal-stage');
-      stage.style.setProperty('--reward-light',level.color);
-      stage.dataset.tier=pull.rarity;
-      el.classList.add('turning');
-      setTimeout(()=>{
-        if(!el.isConnected) return;
-        cue(level.name.toLowerCase());
-        stage.classList.add('struck');
-        const r=B.UI.rectInStage(el);
-        B.UI.burst(r.x+r.w*.55,r.y+r.h*.52,[level.color,'#b4acc9'],6+pull.rarity*7,
-          {size:3,speed:3,spread:110+pull.rarity*30});
-      },285);
-    } else cue(level.name.toLowerCase());
-    void finishCardFlip(el);
-    save();revealControls();
-    if(restore) root.querySelector('[data-act="donePack"]')?.focus({preventScroll:true});
-  }
-  function revealAll(animate=true) {
-    const pending=p.reveal;
-    pending?.pulls.forEach((_,i)=>reveal(i,animate));
   }
   function closePack(to) {
     if(!p.reveal || !packDone(p.reveal)) return;
@@ -1864,7 +1826,7 @@
   function battleWorker() {
     if(worker||workerFailed||typeof Worker!=='function') return worker;
     try {
-      worker=new Worker('js/party-sim-worker.js?v=defeat-map1');
+      worker=new Worker('js/party-sim-worker.js?v=pick-one1');
       const stop=()=>{
         workerFailed=true;
         worker?.terminate();worker=null;
@@ -2246,7 +2208,7 @@
     if(name==='roster'||name==='gear') screens[name](true);
     else if(currentTab(name)) screens[name]();
   }
-  const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','reveal','revealAll','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another','equipCampItem']);
+  const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','choosePackReward','chooseCombatReward','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another','equipCampItem']);
   const commands={
     partyDetailed:el=>{
       p.settings.partyDetailed=!p.settings.partyDetailed;
@@ -2350,8 +2312,10 @@
     open:el=>openPack(el.dataset.id),
     resumePack:()=>{if(p.reveal) openPack(p.reveal.pack);},
     quickOpen:()=>{if(p.reveal)return;openPack(state.pack,true);},
-    reveal:el=>reveal(Number(el.dataset.i)),
-    revealAll:()=>{cue('menuOpen');revealAll();},
+    choosePackReward:el=>{
+      if(!A.pickPackReward(p,Number(el.dataset.i))){cue('deny');return;}
+      cue('packPick');save();opening();
+    },
     donePack:()=>closePack(state.packReturn),
     another:el=>{state.pack=el.dataset.id;closePack('opening');},
     finds:()=>closePack(p.reveal?.kind==='hero'?'roster':'gear'),
@@ -2477,9 +2441,13 @@
     },
     quickCombatReward:()=>{if(openCombatReward()){cue('packOpen');show('combatReward');}},
     combatRewardBack:()=>runScreen(),
+    chooseCombatReward:el=>{
+      if(!A.pickCombatReward(p,el.dataset.id)){cue('deny');return;}
+      cue('packPick');save();combatReward();
+    },
     finishCombatReward:()=>{
       const pack=A.combatPack(p);
-      if(!pack?.opened) return;
+      if(!pack?.opened||(pack.chooseOne&&pack.chosen===null)) return;
       pack.viewed=true;save();
       if(p.run.mode==='loss') continueAfterLoss();
       else if(p.run.mode==='reward'&&!A.relicPending(p)) nextRoom();

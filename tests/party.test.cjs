@@ -7,6 +7,11 @@ function test(label, fn) {
   console.log('ok - ' + label);
 }
 
+function openAndPickFirst(profile,id,random) {
+  assert(A.open(profile,id,random));
+  return A.pickPackReward(profile,0);
+}
+
 test('twenty hero abilities charge Mana or Energy from damage and spend it on cast', () => {
   const charged=Object.values(A.HEROES).filter(hero=>hero.resource);
   assert.equal(charged.length,20);
@@ -181,7 +186,7 @@ test('camp unlocks gate new packs while legacy stock remains usable', () => {
   for(const [pack,slot] of [['weapons','Weapon'],['armor','Armor'],['charms','Charm']]) {
     assert.equal(A.PACKS[pack].pool.length,40);
     assert(A.PACKS[pack].pool.every(id=>A.GEAR[id].slot===slot));
-    const {pulls:[reward]}=A.open(p,pack,()=>0);
+    const reward=openAndPickFirst(p,pack,()=>0);
     assert.equal(A.GEAR[reward.id].slot,slot);
     assert.equal(reward.heroXP,0);
     p.reveal=null;
@@ -500,7 +505,11 @@ test('owned heroes of any rarity can lead the party and paid packs prioritize ne
   assert(A.pickDraft(p,rare));
   assert(A.buy(p,pack)&&A.buy(p,pack));
   assert.equal(p.gold,1000-2*A.packPrice(p,pack));
-  const {pulls:[reward]}=A.open(p,pack,()=>0);
+  const pending=A.open(p,pack,()=>0);
+  assert.equal(pending.pulls.length,3);
+  assert(!p.starters[first]);
+  assert(pending.pulls.every(card=>!p.heroes[card.id]));
+  const reward=A.pickPackReward(p,0);
   assert.deepEqual(reward,{id:first,newItem:true,rarity:0,shards:0,heroXP:0});
   assert(p.starters[first]);
   assert(!A.open(p,pack,()=>0));
@@ -510,7 +519,7 @@ test('owned heroes of any rarity can lead the party and paid packs prioritize ne
   assert.equal(A.selectedStarter(q),rare);
   assert.equal(q.draft.hero,rare);
   q.reveal=null;
-  const secondReward=A.open(q,pack,()=>0).pulls[0];
+  const secondReward=openAndPickFirst(q,pack,()=>0);
   assert(secondReward.id===second&&secondReward.newItem&&q.heroes[second]&&q.starters[second]);
   assert(A.starterRoster(q).includes(rare));
   assert.equal(q.pity.hero,7);
@@ -538,7 +547,7 @@ test('owned heroes of any rarity can lead the party and paid packs prioritize ne
   assert(!A.buy(active,pack));
   active.heroes[remaining.at(-1)]=true;
   assert.equal(A.starterPool(active).length,0);
-  const duplicate=A.open(active,pack,()=>0).pulls[0];
+  const duplicate=openAndPickFirst(active,pack,()=>0);
   assert.equal(duplicate.newItem,false);
   assert.equal(duplicate.heroXP,A.DUPLICATE_RECRUIT_XP[0]);
   assert(!A.buy(active,pack));
@@ -563,20 +572,25 @@ test('existing recruit collections and halfway-completed legacy starter drafts m
   assert(!A.hasHero(resumed,chosen));
 });
 
-test('each pack grants exactly one Rare+ reward and awards it once', () => {
-  for (const [id,pack] of Object.entries(A.PACKS).filter(([,pack])=>!pack.starter)) for (let seed=0;seed<70;seed++) {
-    const p=A.newProfile();
+test('shop packs offer three distinct cards and grant only the picked option', () => {
+  for(const [id,pack] of Object.entries(A.PACKS).filter(([,pack])=>!pack.starter)) for(let seed=0;seed<70;seed++) {
+    const p=A.newProfile(),owned=pack.kind==='hero'?p.heroes:p.gear;
     p.packs[id]=2;
-    const owned=pack.kind==='hero'?p.heroes:p.gear;
-    const count=Object.keys(owned).length;
-    const found=A.open(p,id,A.rng(seed));
+    const before={...owned};
+    const draft=A.open(p,id,A.rng(seed));
     assert.equal(p.packs[id],1);
     assert.equal(p.packed,1);
-    assert.equal(found.pulls.length,1);
-    const reward=found.pulls[0];
-    assert(reward.rarity>=1 && pack.pool.includes(reward.id));
-    assert.equal(Object.keys(owned).length,count+Number(reward.newItem));
-    assert.equal(p.shards,reward.shards);
+    assert.equal(new Set(draft.pulls.map(card=>card.id)).size,3);
+    assert(draft.pulls.every(card=>pack.pool.includes(card.id)));
+    assert(draft.pulls.some(card=>card.rarity>=1));
+    assert.deepEqual(owned,before);
+    assert.equal(p.shards,0);
+    assert.equal(A.pickPackReward(p,3),null);
+    const row=seed%3,chosen=draft.pulls[row].id;
+    assert.equal(A.pickPackReward(p,row).id,chosen);
+    assert.deepEqual(owned,{...before,[chosen]:true});
+    assert.equal(p.shards,before[chosen]?A.RARITIES[draft.pulls[row].rarity].shards:0);
+    assert.equal(A.pickPackReward(p,(row+1)%3),null);
     assert.equal(A.open(p,id,A.rng(seed)),null);
   }
 });
@@ -601,7 +615,7 @@ test('each eighth unlucky pack guarantees Epic+ and duplicates award shards once
   for (const id of Object.keys(A.GEAR)) p.gear[id]=true;
   const before=p.shards;
   p.packs.armory=1;
-  const {pulls:[duplicate]}=A.open(p,'armory',A.rng(1));
+  const duplicate=openAndPickFirst(p,'armory',A.rng(1));
   assert.equal(duplicate.newItem,false);
   assert.equal(p.shards-before,A.RARITIES[duplicate.rarity].shards);
 });
@@ -612,7 +626,7 @@ test('duplicate recruits grant rarity-scaled XP to that hero once and cap at max
     const pack=A.PACKS.vanguard;
     for(const id of pack.pool) p.heroes[id]=true;
     p.packs.vanguard=2;
-    const [pull]=A.open(p,'vanguard',()=>roll).pulls;
+    const pull=openAndPickFirst(p,'vanguard',()=>roll);
     const growth=A.heroProgress(p,pull.id);
     assert(!pull.newItem);
     assert(!p.party.includes(pull.id));
@@ -630,7 +644,7 @@ test('duplicate recruits grant rarity-scaled XP to that hero once and cap at max
     assert(A.learn(q,pull.id,'b1'));
     q.reveal=null;
     q.heroGrowth[pull.id].xp=A.heroXPMax-12;
-    assert.equal(A.open(q,'vanguard',()=>roll).pulls[0].heroXP,12);
+    assert.equal(openAndPickFirst(q,'vanguard',()=>roll).heroXP,12);
     assert.equal(A.heroProgress(q,pull.id).xp,A.heroXPMax);
     assert.deepEqual(A.heroProgress(q,pull.id).talents,['b1']);
   }
@@ -639,13 +653,13 @@ test('duplicate recruits grant rarity-scaled XP to that hero once and cap at max
 test('first-time recruits and duplicate equipment award zero recruit XP', () => {
   const p=A.newProfile();
   p.packs.vanguard=1;
-  const [recruit]=A.open(p,'vanguard',()=>0).pulls;
+  const recruit=openAndPickFirst(p,'vanguard',()=>0);
   assert(recruit.newItem);
   assert.equal(recruit.heroXP,0);
   p.reveal=null;
   for(const id of A.PACKS.armory.pool) p.gear[id]=true;
   p.packs.armory=1;
-  const [gear]=A.open(p,'armory',()=>0).pulls;
+  const gear=openAndPickFirst(p,'armory',()=>0);
   assert(!gear.newItem);
   assert.equal(gear.heroXP,0);
   assert.deepEqual(p.heroGrowth,{});
@@ -659,7 +673,7 @@ test('new recruits, forged gear and bought packs stay marked until the encounter
   assert(A.buy(p,'vanguard'));
   assert(!A.buy(p,'missing'));
   assert.equal(p.acquired.pack.vanguard,2);
-  const [recruit]=A.open(p,'vanguard',()=>0).pulls;
+  const recruit=openAndPickFirst(p,'vanguard',()=>0);
   assert.equal(p.acquired.hero[recruit.id],true);
   assert.equal(p.acquired.pack.vanguard,1);
   p.reveal=null;
@@ -667,7 +681,7 @@ test('new recruits, forged gear and bought packs stay marked until the encounter
   assert.equal(p.acquired.gear.g0_1,true);
   for(const id of Object.keys(A.GEAR)) p.gear[id]=true;
   p.packs.armory=1;
-  const [duplicate]=A.open(p,'armory',()=>0).pulls;
+  const duplicate=openAndPickFirst(p,'armory',()=>0);
   assert.equal(duplicate.newItem,false);
   assert(!p.acquired.gear[duplicate.id]);
   p.reveal=null;
@@ -728,11 +742,18 @@ test('save round-trip preserves a reveal, old five-reward reveals, and the origi
   const q=A.load(driver);
   assert.deepEqual(q.reveal,v);
   assert.equal(q.gold,p.gold);
+  const picked=A.pickPackReward(q,2);
+  assert(picked&&q.heroes[picked.id]);
+  assert(A.save(q,driver));
+  assert.equal(A.pickPackReward(A.load(driver),0),null);
+  q.reveal.chooseOne=false;
+  delete q.reveal.chosen;
   q.reveal.pulls=A.PACKS.arcana.pool.slice(0,5).map(id=>({id,newItem:true,rarity:A.HEROES[id].rarity,shards:0}));
   q.reveal.revealed=[0,2];
   assert(A.save(q,driver));
   const preserved=A.load(driver);
   assert.deepEqual(preserved.reveal,q.reveal);
+  assert.equal(A.pickPackReward(preserved,0),null);
   assert.equal(preserved.packed,1);
   assert.equal(JSON.parse(db.get(old)).gold,300);
 });
@@ -1291,6 +1312,7 @@ function expedition(seed,difficulty,p=A.newProfile()) {
       do {
         if(r.mode==='retry') {
           assert(A.openCombatPack(p));
+          assert(A.pickCombatReward(p,A.combatPack(p).pulls[0]));
           A.combatPack(p).viewed=true;
           assert(A.retryRoom(p));
         }
@@ -1301,6 +1323,7 @@ function expedition(seed,difficulty,p=A.newProfile()) {
     if(r.mode==='reward') r.mode='map';
     if(r.mode==='loss') {
       assert(A.openCombatPack(p));
+      assert(A.pickCombatReward(p,A.combatPack(p).pulls[0]));
       A.combatPack(p).viewed=true;
       assert(A.continueAfterLoss(p));
     }
@@ -1435,7 +1458,7 @@ test('runs saved before the HP multiplier keep their share of HP', () => {
   assert.deepEqual(again.run.party.map(h=>h.hp),loaded.run.party.map(h=>h.hp));
 });
 
-test('every combat awards three saved pulls, with equipment or boosts granted once', () => {
+test('combat packs grant only the selected card and restore pending and legacy packs', () => {
   const p=startBattle(15);
   const room=p.run.selected;
   const outcome={won:true,hp:Object.fromEntries(p.run.party.map(h=>[h.id,h.hp]))};
@@ -1444,20 +1467,35 @@ test('every combat awards three saved pulls, with equipment or boosts granted on
   const pack=A.combatPack(p);
   assert.equal(pack.kind,'boost');
   assert.equal(new Set(pack.pulls).size,3);
-  assert.equal(p.run.boosts.stash.length,0);
+  assert(!A.pickCombatReward(p,pack.pulls[0]));
   let saved;
   const storage={getItem:()=>saved,setItem:(_,value)=>{saved=value;}};
+  assert(A.openCombatPack(p));
+  assert.deepEqual(p.run.boosts.stash,[]);
   assert(A.save(p,storage));
   const restored=A.load(storage);
   assert.deepEqual(A.combatPack(restored).pulls,pack.pulls);
-  assert(A.openCombatPack(restored));
   assert(!A.openCombatPack(restored));
-  assert.deepEqual(restored.run.boosts.stash,pack.pulls);
+  assert(!A.pickCombatReward(restored,'invalid'));
+  assert(A.pickCombatReward(restored,pack.pulls[1]));
+  assert(!A.pickCombatReward(restored,pack.pulls[0]));
+  assert.deepEqual(restored.run.boosts.stash,[pack.pulls[1]]);
   assert(A.save(restored,storage));
   const opened=A.load(storage);
   assert.equal(A.combatPack(opened).viewed,false);
   assert(!A.openCombatPack(opened));
-  assert.deepEqual(opened.run.boosts.stash,pack.pulls);
+  assert(!A.pickCombatReward(opened,pack.pulls[2]));
+  assert.deepEqual(opened.run.boosts.stash,[pack.pulls[1]]);
+
+  const oldPack=A.combatPack(opened);
+  delete oldPack.chooseOne;
+  delete oldPack.chosen;
+  opened.run.boosts.stash=[...pack.pulls];
+  assert(A.save(opened,storage));
+  const legacy=A.load(storage);
+  assert.equal(A.combatPack(legacy).chooseOne,false);
+  assert(!A.pickCombatReward(legacy,pack.pulls[0]));
+  assert.deepEqual(legacy.run.boosts.stash,pack.pulls);
 
   const loss=startBattle(15);
   assert(A.finish(loss,loss.run.selected.id,{won:false}));
@@ -1466,14 +1504,15 @@ test('every combat awards three saved pulls, with equipment or boosts granted on
   assert.equal(new Set(equipment.pulls).size,3);
   const duplicate=equipment.pulls[0];
   loss.gear[duplicate]=true;
-  const shards=loss.shards;
+  const gear={...loss.gear},shards=loss.shards;
   assert(A.openCombatPack(loss));
-  assert(equipment.pulls.every(id=>loss.gear[id]));
-  assert(equipment.duplicates.includes(duplicate));
-  assert(loss.shards>=shards+A.RARITIES[A.GEAR[duplicate].rarity].shards);
-  const after=loss.shards;
-  assert(!A.openCombatPack(loss));
-  assert.equal(loss.shards,after);
+  assert.equal(loss.shards,shards);
+  assert.deepEqual(loss.gear,gear);
+  assert(A.pickCombatReward(loss,duplicate));
+  assert.deepEqual(loss.gear,gear);
+  assert.deepEqual(equipment.duplicates,[duplicate]);
+  assert.equal(loss.shards,shards+A.RARITIES[A.GEAR[duplicate].rarity].shards);
+  assert(!A.pickCombatReward(loss,equipment.pulls[1]));
   assert(A.save(loss,storage));
   assert.deepEqual(A.combatPack(A.load(storage)).duplicates,equipment.duplicates);
   assert.equal(A.rollCombatPack({id:'7-1',type:'boss',floor:7,seed:5},true).kind,'gear');
@@ -1540,6 +1579,7 @@ test('losses leave marked rooms and advance the route until the third loss', () 
     assert.deepEqual(p.run.losses,losses);
     assert.equal(p.run.selected.id,room.id);
     assert(A.openCombatPack(p));
+    assert(A.pickCombatReward(p,A.combatPack(p).pulls[0]));
     A.combatPack(p).viewed=true;
     if(left) {
       assert(A.continueAfterLoss(p));
@@ -1580,6 +1620,7 @@ test('a player can retry the final boss until they run out of lives', () => {
   assert.equal(run.floor,7);
   assert.equal(A.lives(run),2);
   assert(A.openCombatPack(p));
+  assert(A.pickCombatReward(p,A.combatPack(p).pulls[0]));
   A.combatPack(p).viewed=true;
   assert(A.retryRoom(p));
   assert(A.begin(p));

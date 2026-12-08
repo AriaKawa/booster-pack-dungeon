@@ -40,9 +40,9 @@
   });
   A.COMBAT_PACKS={
     boost:{id:'combatBoost',name:'Stat Boost Pack',kind:'boost',art:'assets/packs/stat-boost-foil.png',color:'#b091e7',light:'#e8d6ff',
-      caption:'Three boosts to assign for this expedition.'},
+      caption:'Choose one of three boosts for this expedition.'},
     gear:{id:'combatGear',name:'Equipment Pack',kind:'gear',art:'assets/packs/starter-gear-foil.png',color:'#7997ca',light:'#d3dfff',
-      caption:'Three pieces of equipment for your collection.'},
+      caption:'Choose one of three items for your collection.'},
   };
   const isCard=id=>typeof id==='string'&&Object.hasOwn(A.BOOST_CARDS,id);
   const isGear=id=>typeof id==='string'&&Object.hasOwn(A.GEAR,id);
@@ -66,7 +66,7 @@
       for(const tier of tiers) pulls.push(A.select(gearByTier[tier].filter(id=>!pulls.includes(id)),random));
       pulls=A.shuffle(pulls,random);
     }
-    return {room:room.id,kind:boost?'boost':'gear',pulls,opened:false,viewed:false};
+    return {room:room.id,kind:boost?'boost':'gear',pulls,chooseOne:true,chosen:null,opened:false,viewed:false};
   };
   A.validCombatPack=(pack,room)=>{
     if(!pack||!room||pack.room!==room.id||!['battle','elite','boss'].includes(room.type)||
@@ -75,7 +75,11 @@
     const opened=pack.opened===true;
     const duplicates=opened&&pack.kind==='gear'&&Array.isArray(pack.duplicates)?
       [...new Set(pack.duplicates.filter(id=>pack.pulls.includes(id)))]:[];
-    return {room:room.id,kind:pack.kind,pulls:[...pack.pulls],opened,viewed:opened&&pack.viewed===true,duplicates};
+    // An already-opened legacy pack paid all three cards before it was saved.
+    const chooseOne=!opened||pack.chooseOne===true;
+    const chosen=chooseOne&&opened&&pack.pulls.includes(pack.chosen)?pack.chosen:null;
+    return {room:room.id,kind:pack.kind,pulls:[...pack.pulls],chooseOne,chosen,opened,
+      viewed:opened&&(!chooseOne||chosen!==null)&&pack.viewed===true,duplicates};
   };
   A.validRunBoosts=(value,ids)=>{
     const remaining=cards=>Array.isArray(cards)?cards.filter(isCard).slice(0,24):[];
