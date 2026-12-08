@@ -51,7 +51,7 @@
   function music() {
     if(!sfx.ctx()) return;
     const tracks={hub:'title',difficulty:'title',packs:'hub',merchant:'hub',party:'hub',opening:'hub',starterDraft:'hub',combatReward:'dungeon',roster:'hub',gear:'hub',talents:'hub',relics:'hub',
-      map:'dungeon',prepare:'dungeon',event:'dungeon',reward:'dungeon',battle:p.run?.selected?.type==='boss'?'boss':'battle',end:p.run?.won?'hub':null};
+      map:'dungeon',prepare:'dungeon',event:'dungeon',reward:'dungeon',retry:'dungeon',battle:p.run?.selected?.type==='boss'?'boss':'battle',end:p.run?.won?'hub':null};
     B.music.play(p.settings.music && !p.settings.muted ? tracks[state.screen]||null : null);
   }
   function awake(event) { if(event.isTrusted && sfx.unlock()) music(); }
@@ -86,12 +86,18 @@
   const partyPoints=()=>p.party.reduce((n,id)=>n+A.heroProgress(p,id).points,0);
   const soundLabel=(asText=false)=>asText?(p.settings.muted?'Sound off':'Sound on'):
     icon(p.settings.muted?'muted':'sound','icon inline-icon');
+  function livesBadge(extra='') {
+    if(!p.run) return '';
+    const left=A.lives(p.run),label=left+' of '+A.MAX_LIVES+' lives remaining';
+    return `<span class="run-lives ${extra}" role="img" aria-label="${label}" title="${label}">${
+      Array.from({length:A.MAX_LIVES},(_,i)=>icon('heart','icon life-heart'+(i>=left?' spent':''))).join('')}</span>`;
+  }
   function top(title,back='hub',withParty=false) {
     const level=A.level(p), map=state.screen==='map';
     return `<header class="top">
       ${back===null?'':back==='expedition'?button('delve','‹ Expedition','small'):button('go','‹ Camp','small','data-to="hub"')}${title?'<strong>'+html(title)+'</strong>':''}
       ${withParty?button('go','Party'+(partyPoints()?'<i class="skill-notice">'+partyPoints()+'</i>':''),'small party-jump','data-to="party" aria-label="Manage party"'):''}
-      <div class="currencies"><span title="Player level">Lv <b>${level}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
+      <div class="currencies">${livesBadge()}<span title="Player level">Lv <b>${level}</b></span>${currency('Gold',p.gold,'gold')}${currency('Shards',p.shards,'shards')}</div>
       ${button('sound',soundLabel(map),'small audio',`${map?'data-sound-text ':''}aria-label="${p.settings.muted?'Enable sound':'Mute sound'}" title="Mute (M)"`)}
     </header>`;
   }
@@ -378,7 +384,7 @@
     modal('How to play',`<div class="guide">
       <p><b>Recruit.</b> Click the seated hero at camp to choose an unlocked starter. Equip them in the Armory, or choose a Common item from the free Starter Equipment Pack. The Starter Recruit Pack in the shop unlocks more starting heroes. You can add recruited allies at deployment. Use Upgrades to unlock more recruit packs and separate packs for Weapons, Armor and Charms. Standard recruit and equipment packs contain one Rare-or-better reward each. Common recruits and equipment can be crafted with shards.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
-      <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage.</p>
+      <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage. You have three lives. A loss costs one life and sends you back to this room’s deployment. The third loss ends the expedition.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Every two cleared rooms and each boss win earn a Camp Point. Spend them between expeditions. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicate recruits grant XP to that hero. Duplicates also award shards you can spend to craft a hero or item or to study.</p>
       <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
     </div>`);
@@ -1851,7 +1857,7 @@
   function battleWorker() {
     if(worker||workerFailed||typeof Worker!=='function') return worker;
     try {
-      worker=new Worker('js/party-sim-worker.js?v=reward-packs1');
+      worker=new Worker('js/party-sim-worker.js?v=three-lives1');
       const stop=()=>{
         workerFailed=true;
         worker?.terminate();worker=null;
@@ -1948,7 +1954,7 @@
     const replay={record,position:0,tick:0,last:0,painted:null,paused:false,hold:!launchCanvas,finished:false,effects:[],audio:[],log:[]};
     state.battle=replay;
     // Nothing but the arena during the fight; stats and replay controls sit behind the button in its corner.
-    set(fightStage(`<div class="fight-count" id="fight-count" aria-live="polite"></div>
+    set(fightStage(`${livesBadge('fight-lives')}<div class="fight-count" id="fight-count" aria-live="polite"></div>
       ${button('battleStats',icon('idol')+'<span>Stats</span>','fight-stats-toggle','aria-expanded="false" aria-controls="fight-stats"')}
       <aside class="fight-stats" id="fight-stats" hidden aria-label="Battle stats">
         <table><thead><tr><th>Hero</th><th>DPS</th><th>Heal + Shield</th><th>Tanked</th></tr></thead><tbody id="fight-stats-rows"></tbody></table>
@@ -2160,6 +2166,7 @@
       root.querySelector('.fight-stats-toggle')?.remove();
       root.querySelector('.fight-stats')?.remove();
       root.querySelector('.fight-count')?.remove();
+      root.querySelector('.fight-lives')?.remove();
     }
     const arena=root.querySelector('.fight-arena'),canvas=arena.querySelector('canvas');
     arena.querySelector('.clear-overlay')?.remove();
@@ -2190,17 +2197,19 @@
       <div class="row">${combatPackButton()||(pending?'':button('nextRoom','Continue','primary'))}</div></div>`,'dungeon-page result-page clear-summary');
   }
   function endView() {
-    const r=p.run;
+    const r=p.run,retrying=r.mode==='retry';
     const found=(r.relicDrops||[]).map(id=>A.RELICS[id]).filter(Boolean);
-    set(`${top('Expedition report')}<div class="panel result ${r.won?'victory':'defeat'}${r.report?' detailed':''}">
+    const pack=combatPackButton();
+    const actions=retrying?button('retryRoom','Retry room','primary'):button('collect','Return to camp','primary',A.relicPending(p)?'disabled':'')+
+      button('collectPacks','Open packs','',A.relicPending(p)?'disabled':'');
+    set(`${top(retrying?'Battle report':'Expedition report')}<div class="panel result ${r.won?'victory':'defeat'}${r.report?' detailed':''}">
       ${scene(r.won?'victory':'defeat')}
-      <h1>${r.won?'Dungeon cleared':'Party defeated'}</h1>
-      <p>${r.won?'Boss packs added to your stash.':'Rewards from cleared rooms are kept.'}</p>
+      <h1>${retrying?'Life lost':r.won?'Dungeon cleared':'Party defeated'}</h1>
+      <p>${retrying?(A.lives(r)===1?'1 life remaining.':A.lives(r)+' lives remaining.')+' Retry the room with your pre-fight health.':r.won?'Boss packs added to your stash.':'No lives remaining. Rewards from cleared rooms are kept.'}</p>
       ${found.length?'<div class="row gains">'+found.map(relic=>badge(icon(relic.icon,'icon inline-icon')+html(relic.name),'gold')).join('')+'</div>':''}
       <div class="row gains">${badge(r.floor+' / 8 rooms')}${badge(icon('gold','icon inline-icon')+'+'+r.gold+' gold','gold')}${badge('+'+r.xp+' XP')}${badge(plural(r.packs,'pack'))}${r.campPoints?badge('+'+plural(r.campPoints,'Camp Point'),'gold'):''}</div>
-      ${battleReport(r.report)}${combatPackButton()?'':relicChoice(r)}
-      <div class="row">${combatPackButton()||(button('collect','Return to camp','primary',A.relicPending(p)?'disabled':'')+
-        button('collectPacks','Open packs','',A.relicPending(p)?'disabled':''))}</div>
+      ${battleReport(r.report)}${pack?'':relicChoice(r)}
+      <div class="row">${pack||actions}</div>
       </div>`,'dungeon-page result-page');
   }
 
@@ -2224,7 +2233,7 @@
     if(accepted) afterStarterChoice();
     else cue('deny');
   }
-  const screens={hub,difficulty,packs:shop,merchant,party,opening,starterDraft,combatReward,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,end:endView};
+  const screens={hub,difficulty,packs:shop,merchant,party,opening,starterDraft,combatReward,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,retry:endView,end:endView};
   function refreshManagement() {
     const name=state.screen;
     if(name==='roster'||name==='gear') screens[name](true);
@@ -2507,6 +2516,7 @@
       if(state.screen==='prepare') state.previewDraw?.();
       boostModal(index);
     },
+    retryRoom:()=>{if(A.retryRoom(p)){save();runScreen();}},
     collect:()=>{if(p.run?.mode==='end'&&!A.relicPending(p)){A.endRun(p);resetPartySelection();save();show('hub');}},
     collectPacks:()=>{if(p.run?.mode==='end'&&!A.relicPending(p)){A.endRun(p);resetPartySelection();save();show('packs');}},
     abandon:()=>modal('End this expedition?',`<p>Your banked rewards stay in your collection. The expedition closes.</p>${button('confirmAbandon','End expedition','danger')}`),

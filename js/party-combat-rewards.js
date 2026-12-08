@@ -50,8 +50,8 @@
   const plain=picks.filter(id=>Object.values(A.BOOST_CARDS[id].stats).every(n=>n>=0));
   const risky=picks.filter(id=>!plain.includes(id));
   const gearByTier=A.RARITIES.map((_,tier)=>Object.values(A.GEAR).filter(item=>item.rarity===tier).map(item=>item.id));
-  A.rollCombatPack=(room,won)=>{
-    const random=A.rng(room.seed^0x4f64ea9d);
+  A.rollCombatPack=(room,won,losses=0)=>{
+    const random=A.rng(room.seed^0x4f64ea9d^Math.imul(losses,0x1a674267));
     const boost=won&&room.type!=='boss'&&(room.floor===0||random()<.7);
     let pulls;
     if(boost) {

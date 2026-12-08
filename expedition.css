@@ -2078,3 +2078,19 @@ body:has(#game.party-management) #party-tooltip.party-tip-detailed .party-tip-ki
 }
 .unit-combat-stats dl div{display:flex;justify-content:space-between;gap:8px}
 .unit-combat-stats dd{margin:0;color:#e8d6ff}
+
+/* The expedition keeps its remaining lives visible through deployment and combat. */
+#game .run-lives{
+  display:inline-flex;align-items:center;justify-content:center;gap:3px;
+  padding:4px 6px;white-space:nowrap
+}
+#game .run-lives .life-heart{width:15px;height:15px;object-fit:contain}
+#game .run-lives .spent{opacity:.32;filter:grayscale(1)}
+#game .fight-lives{
+  position:absolute;left:12px;top:12px;z-index:2;pointer-events:none;
+  border-radius:7px;background:#211b24bd;box-shadow:0 1px 5px #1009148c
+}
+@media(max-width:520px){
+  #game .run-lives{gap:2px;padding-inline:3px}
+  #game .run-lives .life-heart{width:12px;height:12px}
+}
