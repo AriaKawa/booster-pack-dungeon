@@ -164,7 +164,7 @@
       const on=currentTab(screen)===activeTab;
       return `<button type="button" class="manage-tab ${currentTab(screen)}" id="manage-tab-${screen}" data-act="go" data-to="${screen}" role="tab" aria-controls="manage-view" aria-selected="${on}" tabindex="${on?'0':'-1'}"${on?' aria-current="page"':''}>${label}</button>`;
     }).join('');
-    const go=p.run?.mode==='prepare'?'Battle':p.run||p.draft?'Continue':section==='party'?'New Run':'Delve';
+    const go=p.run?.mode==='prepare'?'Deployment':p.run||p.draft?'Continue':section==='party'?'New Run':'Delve';
     const fromBattle=state.skillReturn==='prepare'&&p.run?.mode==='prepare';
     const back=section==='talents'
       ? button('go',fromBattle?'‹ Battle setup':'‹ Party','small manage-back',`data-to="${fromBattle?'prepare':'party'}"`)
@@ -848,10 +848,8 @@
         await chargeCard(card,Number(card.dataset.tier),i===0);
         if(!stage.isConnected||!valid()) return;
         card.classList.add('shown','turning');
-        const face=card.querySelector('.pull-front');
-        face.setAttribute('aria-hidden','false');
         cue('flip');
-        return Promise.allSettled(face.getAnimations().map(flip=>flip.finished));
+        await finishCardFlip(card);
       },()=>{});
     });
     Promise.all(flips).then(()=>{
@@ -861,6 +859,15 @@
       ready(stage);
       title.focus({preventScroll:true});
     });
+  }
+
+  async function finishCardFlip(card) {
+    const face=card.querySelector('.pull-front');
+    await Promise.allSettled(face.getAnimations().map(flip=>flip.finished));
+    if(!card.isConnected) return;
+    card.classList.remove('turning');
+    face.setAttribute('aria-hidden','false');
+    if(card.matches('[data-tip]:is(:hover,:focus-visible)')) showTip(card);
   }
 
   function boostLines(card) {
@@ -1098,7 +1105,6 @@
     el.classList.add('shown');
     const level=A.RARITIES[pull.rarity],label=level.name+' · '+rewardLabel(item);
     el.setAttribute('aria-label',label);
-    el.querySelector('.pull-front').setAttribute('aria-hidden','false');
     document.getElementById('reveal-status').textContent=label;
     if(cinematic) {
       cue('flip');
@@ -1115,6 +1121,7 @@
           {size:3,speed:3,spread:110+pull.rarity*30});
       },285);
     } else cue(level.name.toLowerCase());
+    void finishCardFlip(el);
     save();revealControls();
     if(restore) root.querySelector('[data-act="donePack"]')?.focus({preventScroll:true});
   }
@@ -1358,6 +1365,8 @@
   }
   function showTip(target) {
     if(!target||tipTarget===target||document.body.classList.contains('loadout-dragging')) return;
+    const card=target.closest('.pull');
+    if(card&&!card.matches('.shown:not(.turning)')) return;
     hideTip();tipTarget=target;
     const tipHost=campDialog.contains(target)?campDialog:document.body;
     if(tip.parentElement!==tipHost) tipHost.append(tip);
@@ -1553,8 +1562,8 @@
   }
   // ---------- Pre-battle loadout: party on the left, the arena in the middle, enemies on the right ----------
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const PREP_TABS=[['heroes','cards','Heroes','Swap a hero in from your collection.'],['gear','blade','Gear','Equip one item on the selected hero.'],
-    ['upgrades','spell','Upgrades','Upgrade a hero in your party.'],['tactics','compass','Tactics','Choose who the selected hero targets.']];
+  const PREP_TABS=[['gear','blade','Gear','Equip one item on the selected hero.'],
+    ['upgrades','spell','Upgrades','Upgrade a hero in your party.']];
   function treeIcon(hero,node) {
     return node.group==='capstone'?'crown':node.id[0]==='a'?A.ROLES[hero.role].mark:
       node.hook||node.trigger||node.pedit||node.pfreq||node.pn?'lantern':'mail';
@@ -1574,12 +1583,12 @@
       const z='z-index:'+(10+Math.round(u.y*10));
       if(u.side==='enemy') {
         const def=A.ENEMIES[u.id],i=enemyIndex++;
-        return `<button type="button" class="stage-unit enemy" data-act="enemy" data-i="${i}" style="${stageAt(u.x,u.y,-14)};${z}"
+        return `<button type="button" class="stage-unit enemy ${u.boss?'boss':''}" data-act="enemy" data-i="${i}" style="${stageAt(u.x,u.y,-12)};${z}"
           ${tipAttrs(def.name,def.role+' · '+u.hp+'/'+u.max+' HP · Click for details')}></button>`;
       }
       const hero=A.HEROES[u.id],selected=state.selected===u.id;
       return `<button type="button" class="stage-unit party ${selected?'selected':''}" data-act="deployHero" data-id="${u.id}" aria-pressed="${selected}"
-        style="${stageAt(u.x,u.y,-14)};${z}" ${tipAttrs(hero.name,hero.role+' · '+u.hp+'/'+u.max+' HP · Drag to move')}></button>`;
+        style="${stageAt(u.x,u.y,-12)};${z}" ${tipAttrs(hero.name,hero.role+' · '+u.hp+'/'+u.max+' HP · Drag to move')}></button>`;
     }).join('');
   }
   function prepPartyCard(member) {
@@ -1604,29 +1613,11 @@
         <i class="vital enemy"><i class="vital-fill" style="width:${Math.max(0,u.hp/u.max*100)}%"></i><small class="vital-text">${u.hp}/${u.max}</small></i></span></button>`;
     }).join('');
   }
-  function prepRelicSlot() {
-    const relic=A.RELICS[p.relic];
-    return `<button type="button" class="prep-relic ${relic?'filled':''}" data-act="prepFocus" data-tab="relic"
-      aria-expanded="${state.prepTab==='relic'}" aria-controls="prep-loadout"
-      ${tipAttrs(relic?relic.name:'Relic',relic?relic.text:'Equip a relic to buff the whole party.')}>${icon(relic?relic.icon:'idol')}<span><small>Relic</small><b>${relic?html(relic.name):'None'}</b></span></button>`;
-  }
   function prepTile(act,id,art,cls,tip,attrs='') {
     return `<button type="button" class="prep-tile ${cls}" data-act="${act}" data-id="${id}" ${tip} ${attrs}>${art}</button>`;
   }
   function prepStrip(tab,id) {
     const hero=A.HEROES[id],r=p.run;
-    if(tab==='heroes') {
-      const adding=A.canAddHero(p);
-      const bench=A.bench(p)
-        .sort((a,b)=>A.HEROES[b].rarity-A.HEROES[a].rarity||A.heroProgress(p,b).level-A.heroProgress(p,a).level);
-      if(!bench.length) return '<p class="prep-empty">Every hero you own is in the party. Open packs to recruit more.</p>';
-      return bench.map(h=>{
-        const def=A.HEROES[h],lv=A.heroProgress(p,h).level,hp=r.reserve?.[h];
-        return prepTile('benchSwap',h,sprite(h)+`<em>Lv ${lv}</em>`,'hero-tile',
-          tipAttrs((adding?'Add ':'Swap in ')+def.name,def.role+' · '+A.RARITIES[def.rarity].name+' · Level '+lv+
-            (adding?' · Joins the party':' · Replaces '+hero.name)+(hp!=null?' · '+hp+' HP left':''),acquired('hero',h)),rarity(def.rarity));
-      }).join('');
-    }
     if(tab==='gear') {
       const mine=A.equipped(p,id);
       const owned=Object.keys(A.GEAR).filter(item=>A.canUseGear(p,id,item)).sort((a,b)=>(b===mine)-(a===mine)||A.GEAR[b].rarity-A.GEAR[a].rarity);
@@ -1639,24 +1630,13 @@
           'gear-tile'+(item===mine?' current':'')+(blocked?' blocked':''),tipAttrs(def.name,def.slot+' · '+gearText(def)+' · '+state,acquired('gear',item)),rarity(def.rarity));
       }).join('');
     }
-    if(tab==='upgrades') return r.party.map(member=>{
+    return r.party.map(member=>{
       const unit=A.HEROES[member.id],g=A.heroProgress(p,member.id);
       const open=state.prepUpgradeOpen&&state.selected===member.id;
       const portrait=sprite(member.id)+`<em>Lv ${g.level}</em>`+(g.points?`<small class="prep-upgrade-pip">${g.points}</small>`:'');
       return prepTile('prepUpgradeHero',member.id,portrait,'hero-tile party-upgrade-tile'+(open?' current':''),
         tipAttrs(unit.name,unit.role+' · '+plural(g.points,'upgrade point')),
         `${rarity(unit.rarity)} aria-expanded="${!!open}" aria-controls="prep-hero-upgrades"`);
-    }).join('');
-    if(tab==='tactics') {
-      const plan=p.plans[id]||'hold';
-      return Object.entries(A.PLANS).map(([key,pl])=>`<button type="button" class="prep-plan ${plan===key?'current':''}" data-act="prepPlan" data-id="${key}" aria-pressed="${plan===key}">
-        <b>${html(pl.name)}</b><small>${html(pl.desc)}</small></button>`).join('');
-    }
-    const owned=Object.keys(A.RELICS).filter(rid=>p.relics[rid]);
-    if(!owned.length) return '<p class="prep-empty">No relics yet. Bosses and some elites drop them.</p>';
-    return owned.map(rid=>{
-      const rel=A.RELICS[rid],on=p.relic===rid;
-      return prepTile('prepRelic',rid,icon(rel.icon),'relic-tile'+(on?' current':''),tipAttrs(rel.name,rel.text+(on?' · Equipped · click to remove':' · Click to equip')));
     }).join('');
   }
   function prepUpgradeDetails(id) {
@@ -1689,10 +1669,10 @@
     const r=p.run,room=r.selected,board=A.board(room.layout);
     if(!A.media.ready(A.media.battleRequests(r,'prepare'))){show('prepare');return;}
     if(!r.party.some(member=>member.id===state.selected)) state.selected=r.party[0].id;
-    if(state.prepTab!=='relic'&&!PREP_TABS.some(([t])=>t===state.prepTab)) state.prepTab='upgrades';
+    if(!PREP_TABS.some(([t])=>t===state.prepTab)) state.prepTab='upgrades';
     const keepScroll=root.querySelector('.prep-strip')?.scrollLeft||0;
     const units=A.preview(r);
-    set(`${top(board.name+' · '+A.ROOMS[room.type].name,null)}
+    set(`${top(board.name+' · '+A.ROOMS[room.type].name,null,true)}
       <div class="prep-board">
         <aside class="prep-side party" aria-label="Your party">
           <header class="prep-side-head"><h2>Your Party</h2>${boostButton()}</header>
@@ -1709,7 +1689,6 @@
           <div class="prep-cards">${prepEnemyCards(units)}</div>
         </aside>
         <footer class="prep-tray">
-          ${prepRelicSlot()}
           <div class="prep-tray-center">
             <nav class="prep-tabs" role="tablist" aria-label="Loadout">${prepTabs()}</nav>
             <div class="prep-panel" id="prep-loadout">${prepPanel()}</div>
@@ -1757,7 +1736,6 @@
     const panel=root.querySelector('.prep-panel'),cards=root.querySelector('.prep-side.party .prep-cards');
     if(!panel||!p.run) return;
     cards.innerHTML=p.run.party.map(prepPartyCard).join('');
-    root.querySelector('.prep-tray .prep-relic').outerHTML=prepRelicSlot();
     root.querySelector('.prep-tabs').innerHTML=prepTabs();
     const keep=panel.querySelector('.prep-strip').scrollLeft;
     panel.innerHTML=prepPanel();
@@ -1770,12 +1748,10 @@
     if(act==='item'||act==='prepEquip') {kind='gear';key=id;owner=state.screen==='gear'?state.gearHero:state.selected;}
     if(act==='loadoutSlot'||(act==='prepFocus'&&tab==='gear')) {kind='gear';owner=hero||id;key=A.equipped(p,owner);}
     if(act==='selectStarter'&&!A.canStartWith(p,id)) return null;
-    if(['selectStarter','benchSwap','prepSelect','deployHero','pickManagementHero'].includes(act)||(act==='hero'&&el.matches('.collection-tile'))) {
+    if(['selectStarter','prepSelect','deployHero','pickManagementHero'].includes(act)||(act==='hero'&&el.matches('.collection-tile'))) {
       kind='hero';key=id;
     }
-    if(act==='prepRelic'||act==='relicInspect'||(act==='prepFocus'&&tab==='relic')) {
-      kind='relic';key=act==='prepFocus'?p.relic:id;
-    }
+    if(act==='relicInspect') {kind='relic';key=id;}
     if(!key) return null;
     if(kind==='gear'&&A.canUseGear(p,owner,key)) return {kind,id:key,owner:A.equipOwner(p,key),art:A.gearURL(key)};
     if(kind==='hero'&&A.hasHero(p,key)) return {kind,id:key,art:A.heroURL(key),fromArena:act==='deployHero'};
@@ -1799,7 +1775,7 @@
       if(tray&&payload.owner&&A.equipped(p,payload.owner)===payload.id&&!hit.closest('.gear-tile')) return {element:tray,remove:true};
     }
     if(payload.kind==='relic') {
-      const pedestal=hit.closest('.prep-relic,.relics-content .card-board-head')||slot;
+      const pedestal=hit.closest('.relics-content .card-board-head')||slot;
       if(pedestal&&p.relic!==payload.id) return {element:pedestal};
     }
     if(payload.kind==='hero') {
@@ -2324,7 +2300,7 @@
     },
     partyAdvance:()=>{
       if(A.relicPending(p)){runScreen();return;}
-      if(p.run?.mode==='prepare'){commands.fight();return;}
+      if(p.run?.mode==='prepare'){show('prepare');return;}
       if(p.run?.mode==='reward'){commands.nextRoom();return;}
       if(p.run?.mode==='map'){show('map');return;}
       runScreen();
@@ -2431,20 +2407,8 @@
     },
     prepFocus:el=>{
       state.prepUpgradeOpen=false;
-      if(el.dataset.tab==='relic') {
-        const restore=el.matches(':focus-visible');
-        state.prepTab=state.prepTab==='relic'?'upgrades':'relic';
-        refreshPrep();
-        if(restore) root.querySelector('.prep-tray .prep-relic')?.focus({preventScroll:true});
-      } else {
-        state.selected=el.dataset.id;state.prepTab=el.dataset.tab;state.previewDraw?.();
-      }
+      state.selected=el.dataset.id;state.prepTab='gear';state.previewDraw?.();
       cue('click');
-    },
-    benchSwap:el=>{
-      const slot=A.canAddHero(p)?p.party.length:p.party.indexOf(state.selected);
-      if(slot>=0&&A.assignParty(p,slot,el.dataset.id)){cue('buff');state.selected=el.dataset.id;save();prepare();flash(A.HEROES[el.dataset.id].name+' joins the party');}
-      else cue('deny');
     },
     prepEquip:el=>{
       const id=el.dataset.id,on=A.equipped(p,state.selected)===id;
@@ -2461,11 +2425,6 @@
     prepStudy:()=>{
       if(p.party.includes(state.selected)&&A.study(p,state.selected)){cue('shards');save();prepare();flash('Studied +'+A.STUDY.xp+' XP');}
       else cue('deny');
-    },
-    prepPlan:el=>{if(A.setPlan(p,state.selected,el.dataset.id)){cue('click');save();refreshPrep();}else cue('deny');},
-    prepRelic:el=>{
-      const id=p.relic===el.dataset.id?null:el.dataset.id;
-      if(A.equipRelic(p,id)){cue('buff');save();prepare();}else cue('deny');
     },
     fight:launchFight,
     battleStats:()=>{

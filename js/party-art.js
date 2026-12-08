@@ -1,7 +1,7 @@
 // Paint the arena and sample the battle replay in world coordinates.
 (function (A) {
   // Units are drawn a quarter larger than a tile-and-a-half so they read clearly on the full-size arena.
-  const UNIT=1.25;
+  const UNIT=1;
   const TILE=26, RESOLUTION=2, WIDTH=A.W*TILE, HEIGHT=A.H*TILE;
   // The arena is drawn at the pixels it actually covers on screen, display scaling included, so nothing is
   // stretched afterwards. SCALE is device pixels per world unit for the canvas being drawn.

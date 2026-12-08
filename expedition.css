@@ -1269,9 +1269,9 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 @media(prefers-reduced-motion:reduce){.camp-node img{transition:none}}
 
 /* ===== Pre-battle loadout: your party | the arena | enemies, with the loadout tray underneath ===== */
-#game.prep-page{overflow:hidden;--prep-side:clamp(200px,19vw,330px);--prep-tray:166px}
+#game.prep-page{overflow:hidden;--prep-side:clamp(166px,13vw,254px);--prep-tray:139px}
 .prep-board{height:calc(100dvh - 60px);box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--prep-tray);
-  gap:12px 14px;padding:10px 14px 12px}
+  gap:8px 10px;padding:6px 10px 8px}
 /* Side columns */
 .prep-side{min-width:0;min-height:0;width:var(--prep-side);display:flex;flex-direction:column;gap:8px}
 .prep-side.party{justify-self:end}.prep-side.enemy{justify-self:start}
@@ -1305,17 +1305,8 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 .prep-slot.gear.filled{background:radial-gradient(60% 60% at 50% 40%,#5a3e24,#1a110a)}
 .prep-slot.gear .prep-slot-art{width:100%;height:100%;object-fit:contain}
 .prep-slot.gear .prep-slot-empty{width:22px;height:22px;opacity:.28}
-.prep-relic{flex:none;width:100%;min-width:0;height:46px;display:flex;align-items:center;gap:10px;padding:0 4px;border:0;cursor:pointer;text-align:left;background:none;color:var(--t-muted);text-shadow:0 2px 0 #0b0705,0 0 8px rgba(0,0,0,.9)}
-.prep-relic img{width:42px;height:42px;flex:none;box-sizing:border-box;padding:7px;border-radius:50%;background:radial-gradient(60% 60% at 50% 40%,#3b2a1b,#140d08);box-shadow:inset 0 0 0 2px #8a6a42,inset 0 0 0 4px #120c08,0 3px 8px rgba(0,0,0,.5)}
-.prep-relic:not(.filled) img{filter:grayscale(1) brightness(.6)}
-.prep-relic.filled img{background:radial-gradient(60% 60% at 50% 40%,#5a3e24,#1a110a)}
-.prep-relic:hover img{box-shadow:inset 0 0 0 2px #e6c25a,inset 0 0 0 4px #120c08,0 0 12px rgba(240,190,90,.4)}
-.prep-relic span{min-width:0;display:grid;gap:2px}
-.prep-relic small{font-size:12px;color:var(--t-muted)}
-.prep-relic b{font:400 15px/1 'Vault Small',sans-serif;color:var(--t-parchment);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* The arena */
 .prep-stage{grid-column:2;grid-row:1;position:relative;align-self:center;touch-action:none;
-  width:min(calc(100vw - 2 * var(--prep-side) - 56px),calc((100dvh - 60px - var(--prep-tray) - 34px) * 17 / 11))}
+  width:min(calc(100vw - 2 * var(--prep-side) - 40px),calc((100dvh - 60px - var(--prep-tray) - 22px) * 17 / 11))}
 .prep-stage .arena{display:block;width:100%;margin:0;border:0;border-radius:0;box-shadow:0 18px 44px rgba(0,0,0,.7)}
 .prep-zone{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .15s}
 .prep-zone polygon{fill:#ffe2a014;stroke:#ffdc8c8c;stroke-width:2;stroke-linejoin:round}
@@ -1323,14 +1314,15 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 .prep-stage.dragging .prep-zone{opacity:1}
 .prep-overlay{position:absolute;inset:0;pointer-events:none}
 .prep-overlay>*{position:absolute;translate:-50% -50%;pointer-events:auto}
-.stage-unit{width:8.5%;aspect-ratio:4/5;padding:0;border:0;border-radius:40%;background:transparent;cursor:grab}
+.stage-unit{width:7.5%;aspect-ratio:4/5;padding:0;border:0;border-radius:40%;background:transparent;cursor:grab}
 .stage-unit.enemy{cursor:help}
+.stage-unit.boss{width:10%}
 .stage-unit:focus-visible{outline:2px solid #ffe49a;outline-offset:2px}
 .prep-stage.dragging,.prep-stage.dragging *{cursor:grabbing}
 /* The tray */
 .prep-tray{grid-column:1/-1;grid-row:2;justify-self:center;width:100%;min-width:0;box-sizing:border-box;display:grid;grid-template-columns:minmax(132px,1fr) minmax(0,830px) minmax(132px,1fr);
   align-items:end;gap:16px;padding:0;background:none}
-.prep-tray-center{display:grid;grid-column:2;grid-row:1;justify-items:center;gap:7px;min-width:0}
+.prep-tray-center{display:grid;grid-column:2;grid-row:1;justify-items:center;gap:4px;min-width:0}
 .prep-tabs{display:flex;justify-content:center;gap:8px}
 .prep-tab{position:relative;display:grid;justify-items:center;gap:5px;width:70px;padding:0;border:0;background:transparent;cursor:pointer;
   color:var(--t-muted);font:400 13px/1 'Vault Small',sans-serif;letter-spacing:.03em;text-shadow:0 2px 0 #0b0705,0 0 8px rgba(0,0,0,.9)}
@@ -1344,27 +1336,23 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 .prep-tab em{position:absolute;top:-4px;right:2px;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;display:grid;place-items:center;font-style:normal;
   font:15px/1 'Vault Small',sans-serif;color:#2a1a0c;background:linear-gradient(#ffe49a,#e8a443);box-shadow:0 0 0 2px #2a1a0c,0 0 10px rgba(255,200,90,.7)}
 .prep-panel{position:relative;width:100%;min-width:0}
-.prep-strip{display:flex;align-items:center;justify-content:safe center;gap:12px;overflow-x:auto;padding:6px 6px 8px;
-  min-height:94px;scrollbar-width:thin;scrollbar-color:#6b5236 transparent}
-.prep-strip.upgrades,.prep-strip.tactics{overflow:visible}
+.prep-strip{display:flex;align-items:center;justify-content:safe center;gap:12px;overflow-x:auto;box-sizing:border-box;padding:4px 6px 5px;
+  min-height:80px;scrollbar-width:thin;scrollbar-color:#6b5236 transparent}
+.prep-strip.upgrades{overflow:visible}
 .prep-strip .hero-tile{width:80px;height:80px}
-.prep-strip .party-upgrade-tile{width:86px;height:86px}
+.prep-strip .party-upgrade-tile{width:72px;height:72px}
 .prep-tile .prep-upgrade-pip{
   position:absolute;top:0;right:0;min-width:20px;height:20px;padding:0 4px;
   display:grid;place-items:center;border-radius:50%;background:#e9c182;color:#231508;
   font:400 15px/1 'Vault Small',sans-serif;box-shadow:0 0 0 2px #20140c
 }
 .prep-upgrade-popover{
-  position:absolute;z-index:120;bottom:calc(100% + 64px);inset-inline:0;margin-inline:auto;
+  position:absolute;z-index:120;bottom:calc(100% + 50px);inset-inline:0;margin-inline:auto;
   display:flex;align-items:center;flex-wrap:wrap;gap:12px;width:max-content;max-width:min(100%,550px);
   padding:12px;border:1px solid #786044;border-radius:12px;background:#221a14;box-shadow:0 6px 24px #100a07a6
 }
 .prep-upgrade-nodes{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .prep-upgrade-popover .node-tile{width:49px;height:49px}
-.prep-tray .prep-relic{
-  grid-column:1;grid-row:1;justify-self:start;width:max-content;max-width:100%;min-height:48px;padding:0
-}
-.prep-tray .prep-relic[aria-expanded="true"] img{box-shadow:inset 0 0 0 2px #ffd98a,0 0 12px #cf9d4355}
 .prep-tile{position:relative;flex:none;width:64px;height:64px;display:grid;place-items:center;padding:5px;border:0;border-radius:50%;cursor:pointer;
   background:radial-gradient(60% 60% at 50% 40%,color-mix(in srgb,var(--rarity,#8a6a3e) 30%,#2a1e14),#140d08);
   box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--rarity,#8a6a3e) 70%,#3d2d1e),inset 0 0 0 4px #120c08,0 3px 8px rgba(0,0,0,.5)}
@@ -1372,7 +1360,7 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 .prep-tile.current{box-shadow:inset 0 0 0 2px #ffe49a,inset 0 0 0 4px #120c08,0 0 16px rgba(255,200,90,.55)}
 .prep-tile.blocked{opacity:.4}
 .prep-tile>img{width:76%;height:76%;object-fit:contain}
-.prep-tile.gear-tile>img,.prep-tile.relic-tile>img{width:64%;height:64%}
+.prep-tile.gear-tile>img{width:64%;height:64%}
 .prep-tile>em{position:absolute;right:-2px;bottom:-2px;font-style:normal;font:400 12px/1 'Vault Small',sans-serif;color:#ffe49a;text-shadow:0 1px 0 #000,1px 0 0 #000}
 .prep-tile .prep-owner{position:absolute;left:-4px;bottom:-4px;width:24px;height:26px;border-radius:50%;background:rgba(0,0,0,.7)}
 .prep-tile.node-tile{background:radial-gradient(60% 60% at 50% 40%,#5a3417,#1a0f08);box-shadow:inset 0 0 0 3px #e8893a,inset 0 0 0 5px #120c08,0 0 12px rgba(232,137,58,.45)}
@@ -1383,12 +1371,6 @@ body:has(#game.management-page) #party-tooltip[data-tone=learned] em{color:#b1df
 .prep-upgrade-actions{flex:none;display:grid;gap:5px;margin-left:auto}
 #game .prep-upgrade-actions .prep-text-button{min-height:0;padding:5px 10px;font-size:14px;white-space:nowrap}
 #game .prep-text-button img{width:13px;height:13px;display:inline-block;vertical-align:-2px}
-.prep-plan{flex:1 1 0;min-width:0;align-self:stretch;display:grid;align-content:center;gap:4px;padding:8px 12px;border:0;border-radius:10px;cursor:pointer;text-align:left;font:inherit;color:var(--t-text);
-  background:rgba(16,10,6,.72);box-shadow:inset 0 0 0 2px #6b5236}
-.prep-plan:hover{background:rgba(40,26,14,.8)}
-.prep-plan.current{background:rgba(232,139,60,.16);box-shadow:inset 0 0 0 2px var(--t-brass),0 0 12px rgba(232,139,60,.2)}
-.prep-plan b{font:400 17px/1 'Vault Small',sans-serif;color:var(--t-parchment)}
-.prep-plan small{font-size:11.5px;line-height:1.25;color:var(--t-muted)}
 .prep-empty{margin:0;font-size:14px;color:var(--t-text);text-shadow:0 2px 0 #0b0705,0 0 8px rgba(0,0,0,.9)}
 #game .prep-battle{grid-column:3;grid-row:1;justify-self:end;min-width:180px;min-height:68px;font-size:32px;letter-spacing:.08em;border-radius:12px}
 body:has(#game.prep-page) #notices{bottom:auto;top:76px}
@@ -1398,42 +1380,38 @@ body:has(#game.prep-page) #notices{bottom:auto;top:76px}
 }
 /* Narrower desktops: slimmer side columns and tabs */
 @media(max-width:1180px) and (min-width:901px){
-  #game.prep-page{--prep-side:190px}
   .prep-tab{width:58px}
-  .prep-plan small{display:none}
   #game .prep-battle{min-width:130px;font-size:26px}
 }
 @media(max-height:820px) and (min-width:901px){
   .prep-side{gap:6px}.prep-cards{gap:6px}
   .prep-card{gap:5px;padding:6px 7px}
   .prep-card-text{gap:4px}
-  .prep-side-head{min-height:34px}.prep-relic{height:40px}
+  .prep-side-head{min-height:34px}
   #game .prep-battle{min-height:60px}
 }
 @media(max-height:680px) and (min-width:901px){
-  #game.prep-page{--prep-tray:149px}
+  #game.prep-page{--prep-tray:121px}
   .prep-card{gap:4px;padding:5px 7px}
   .prep-card-text>small{display:none}
-  .prep-strip{min-height:81px}
-  .prep-strip .party-upgrade-tile{width:75px;height:75px}
+  .prep-strip{min-height:66px}
+  .prep-strip .party-upgrade-tile{width:63px;height:63px}
   .prep-tab-disc{width:34px;height:34px}
 }
 /* Phones: arena first, then the party, the enemies and the tray in one column */
 @media(max-width:900px){
   #game.prep-page{overflow:auto}
   .prep-board{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:none;padding:8px}
-  .prep-stage{grid-column:1;grid-row:1;justify-self:center;width:min(92%,calc((100dvh - 84px) * 17 / 11))}
+  .prep-stage{grid-column:1;grid-row:1;justify-self:center;width:min(calc(100% - 24px),calc((100dvh - 84px) * 17 / 11))}
   .prep-side{width:100%;justify-self:stretch}
   .prep-side.party{grid-row:2}.prep-side.enemy{grid-row:3}
   .prep-cards{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));overflow:visible}
   .prep-card{height:84px;max-height:none}
   .prep-tray{grid-row:4;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .prep-tray-center{grid-column:1/-1}
-  .prep-tray .prep-relic,#game .prep-battle{grid-row:2}
-  #game .prep-battle{grid-column:2;min-width:120px;min-height:48px;font-size:25px}
+  #game .prep-battle{grid-column:2;grid-row:2;min-width:120px;min-height:48px;font-size:25px}
   .prep-strip{min-height:76px;gap:8px}
   .prep-strip .hero-tile,.prep-strip .party-upgrade-tile{width:clamp(58px,17vw,80px);height:clamp(58px,17vw,80px)}
-  .prep-strip.tactics{flex-wrap:wrap}
 }
 /* Party and enemy cards share their column: fewer cards are drawn bigger, more cards smaller. */
 .prep-card.party{grid-template-columns:minmax(0,1fr) auto;align-items:center}
@@ -1450,8 +1428,8 @@ body:has(#game.prep-page) #notices{bottom:auto;top:76px}
 .launch-probe .fight-arena{aspect-ratio:17/11}
 /* ===== The fight: only the arena, with stats and replay controls behind a corner button ===== */
 #game.fight-page{overflow:hidden}
-.fight-stage{height:100dvh;box-sizing:border-box;display:grid;place-items:center;padding:16px}
-.fight-arena{position:relative;width:min(calc(100vw - 32px),calc((100dvh - 32px) * 17 / 11))}
+.fight-stage{height:100dvh;box-sizing:border-box;display:grid;place-items:center;padding:8px}
+.fight-arena{position:relative;width:min(calc(100vw - 16px),calc((100dvh - 16px) * 17 / 11))}
 #game .fight-arena .arena{display:block;width:100%;max-width:none;margin:0;border:0;border-radius:0;box-shadow:0 0 0 3px #0b0705,0 0 0 5px #5d4630,0 0 0 7px #0b0705,0 18px 40px rgba(0,0,0,.6)}
 .fight-count{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;
   font:400 clamp(90px,13vw,210px)/1 'Vault Small',sans-serif;color:#ffe49a;text-shadow:0 6px 0 #2a1a0c,0 0 40px rgba(255,170,60,.7)}
@@ -1477,7 +1455,7 @@ body:has(#game.prep-page) #notices{bottom:auto;top:76px}
 .fight-bar.dealt{background:#e8893a}.fight-bar.support{background:#7fc6a4}.fight-bar.taken{background:#8a9ad8}
 .fight-controls{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:8px;box-shadow:0 -1px 0 rgba(217,176,106,.2)}
 .fight-controls #battle-clock{margin-right:auto;font:400 16px/1 'Vault Small',sans-serif;color:var(--t-muted)}
-@media(max-width:600px){.fight-stage{padding:8px}.fight-arena{width:min(calc(100vw - 16px),calc((100dvh - 16px) * 17 / 11))}.fight-stats td small{display:none}}
+@media(max-width:600px){.fight-stats td small{display:none}}
 .prep-card.enemy{max-height:280px}
 .prep-card.enemy .prep-card-sprite{height:min(84cqh,210px)}
 @media(max-width:900px){.prep-card.enemy{height:84px}}
@@ -1489,7 +1467,7 @@ body:has(#game.prep-page) #notices{bottom:auto;top:76px}
 /* Loadout drag uses the sprite itself as a pointer preview. */
 #game img{-webkit-user-drag:none}
 #game :is(.collection-tile.owned,.hero-slot[data-i],.party-slot,.manage-hero,.stage-unit.party,
-  .prep-card-main,.prep-slot.gear.filled,.prep-relic.filled,.prep-tile.hero-tile,.prep-tile.gear-tile,
+  .prep-card-main,.prep-slot.gear.filled,.prep-tile.hero-tile,.prep-tile.gear-tile,
   .prep-tile.relic-tile,.relic-card:not(.locked),.gear-slot){
   touch-action:none;cursor:grab
 }
@@ -1973,21 +1951,19 @@ body:has(#game.party-management) #party-tooltip.party-tip-detailed .party-tip-ki
 #game.prep-page .prep-side h2{color:#e0e9e1}
 #game.prep-page .prep-side.enemy h2{color:#e6aaa7}
 #game.prep-page :is(.prep-card,.prep-upgrade-info){text-shadow:0 2px #171d1f}
-#game.prep-page :is(.prep-slot,.prep-tile,.prep-relic img){
+#game.prep-page :is(.prep-slot,.prep-tile){
   background:radial-gradient(ellipse at 50% 37%,#444c4d,#252b2e 72%);
   box-shadow:inset 0 0 0 1px var(--rarity,#717b78),0 3px 8px #121618a6
 }
-#game.prep-page :is(.prep-slot,.prep-tile,.prep-relic img):hover,
-#game.prep-page :is(.prep-tile.current,.prep-relic[aria-expanded="true"] img){box-shadow:inset 0 0 0 2px var(--arena-accent)}
+#game.prep-page :is(.prep-slot,.prep-tile):hover,
+#game.prep-page .prep-tile.current{box-shadow:inset 0 0 0 2px var(--arena-accent)}
 #game.prep-page .prep-tab{color:#adbcb5;gap:3px;padding-bottom:4px}
 #game.prep-page .prep-tab-disc{width:32px;height:32px;background:none;box-shadow:none}
 #game.prep-page .prep-tab.current{color:#edf3ef;box-shadow:inset 0 -1px var(--arena-accent)}
 #game.prep-page .prep-tab em,#game.prep-page .prep-upgrade-pip{background:#c0dac8;color:#171c1e;box-shadow:0 0 0 2px #242a2c}
-#game.prep-page :is(.prep-upgrade-popover,.prep-plan),#game.fight-page .fight-stats{
+#game.prep-page .prep-upgrade-popover,#game.fight-page .fight-stats{
   color:var(--t-text);background:#252c2e;border-color:#596560;box-shadow:0 8px 24px #121618a6
 }
-#game.prep-page .prep-plan{box-shadow:inset 0 0 0 1px #596560}
-#game.prep-page .prep-plan.current{box-shadow:inset 0 0 0 2px var(--arena-accent)}
 #game:is(.prep-page,.fight-page,.clear-summary) .button.primary{
   color:#182420;background:#c1d9c8;box-shadow:inset 0 0 0 1px #e1eee4,0 4px 13px #10181677;
   text-shadow:none;
@@ -2038,7 +2014,6 @@ body:has(#game.party-management) #party-tooltip.party-tip-detailed .party-tip-ki
 .boost-mod.gain{color:#cee8a7}
 .boost-mod.penalty{color:#ffb0a5}
 .combat-reveals.pack-arriving .combat-reveal-actions{visibility:hidden}
-.combat-reveals.pack-arriving .combat-reward-card{pointer-events:none}
 .boost-button{white-space:nowrap}
 #game .party-board>.boost-button{margin-top:16px}
 #game .prep-side-head .boost-button{font-size:clamp(11px,1.2vw,16px)}
