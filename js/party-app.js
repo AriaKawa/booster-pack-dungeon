@@ -10,6 +10,7 @@
   const campPacksURL='assets/ui/packs-tent.webp';
   const campUpgradesURL='assets/ui/camp-tree-dusk.webp';
   const difficultyBackdropURL='assets/ui/management-chapel.webp';
+  const routeArtURLs=['assets/ui/route-table-scroll.webp','assets/ui/map-icons.png'];
   const difficultyOpponents=['guardian','knight','stag'];
   const state={screen:'hub',role:'All',owned:true,slot:0,partyPick:null,addSlot:false,gearHero:p.run?p.party[0]:A.selectedStarter(p),skillHero:p.party[0],gearSlot:'All',gearOwned:true,
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
@@ -188,7 +189,8 @@
   }
   function show(name,options) {
     const request=++campOverlayRequest;
-    const pending=name==='difficulty'?pendingCampArt([difficultyBackdropURL]):[];
+    if(['difficulty','party','starterDraft'].includes(name)) routeArtURLs.forEach(prepareCampArt);
+    const pending=pendingCampArt(name==='difficulty'?[difficultyBackdropURL]:name==='map'?routeArtURLs:[]);
     if(pending.length) {
       Promise.all(pending.map(asset=>asset.loaded)).then(()=>{
         if(request===campOverlayRequest) showScreen(name,options);
@@ -374,7 +376,10 @@
       'assets/arena/settings-bronze.webp','assets/arena/settings-button.webp',...permanentPacks.map(pack=>A.packURL(pack.id))]) {
       prepareCampArt(url);
     }
-    if(p.run||p.draft) prepareCampArt('assets/ui/new-run-slate.webp');
+    if(p.run||p.draft) {
+      prepareCampArt('assets/ui/new-run-slate.webp');
+      routeArtURLs.forEach(prepareCampArt);
+    }
   }
   const campPortraitURL=id=>`assets/open-trail/camp-starters/${id}.webp?v=camp-smooth1`;
   function mountCampPortrait(picker,image) {
@@ -1225,6 +1230,7 @@
     const clampX=x=>Math.max(8,Math.min(innerWidth-w-8,x));
     const clampY=y=>Math.max(8,Math.min(innerHeight-h-8,y));
     let x=clampX(b.left+(b.width-w)/2),y=clampY(b.top>=h+18?b.top-h-9:b.bottom+9);
+    if(target.matches('.draft-option')&&b.bottom+h+20<=innerHeight) y=b.bottom+12;
     if(target.matches('.tavern-starter-portrait')) {
       x=clampX(b.left-w>=17?b.left-w-9:b.right+9);
       y=clampY(b.top+3);

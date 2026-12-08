@@ -103,6 +103,7 @@
     return phase<.59 || phase>.92?17:18;
   }
   const spriteScale=u=>(u.size||(u.boss?(A.ENEMIES[u.id]?.family?52:48):u.look?(u.look.enemy?33:28):u.echo?31:39))*UNIT;
+  const vitalOffset=u=>(u.boss?39:29)*UNIT+2;
   function unitSprite(d,u,pose,dy=0,fade=1) {
     const scale=spriteScale(u);
     const frame=pose.freeze?{...u.frame,column:0}:u.frame;
@@ -181,7 +182,7 @@
       const world=position(u,dest,beforeUnits?.get(u.uid),afterUnits?.get(u.uid),fraction);
       const frame=A.locomotion.sample(u,dest,fraction,aiming.get(u.uid));
       if(frame.column===0 && !aiming.has(u.uid)) frame.column=idleColumn(u,idleTick);
-      return {...u,...world,frame};
+      return {...u,...world,frame,barY:world.cy-vitalOffset(u)};
     }).sort((a,b)=>a.cy-b.cy);
     const keyed=new Map(sample.map(u=>[u.uid,u]));
     const pending=new Map();
@@ -222,7 +223,8 @@
     for(const u of sample) {
       const x=u.cx,y=u.cy;
       drawCoverThrough(y);
-      const enemyPose=u.side==='enemy'&&A.enemyMotion.art[u.id];
+      const enemyId=u.look?.enemy?u.look.id:u.side==='enemy'?u.id:null;
+      const enemyPose=A.enemyMotion.art[enemyId];
       const animate=!!enemyPose||(u.side==='party'&&!u.echo&&!u.look&&ownedHeroes?.[u.id]===true);
       const pose=A.vfx.pose(u,fx,reduced.matches,animate);
       const hp=Math.min(u.max,u.hp+(pending.get(u.uid)?.hp||0));
@@ -257,8 +259,7 @@
     }
     drawCoverThrough(Infinity);
     for(const {u,hp,shield} of vitals) {
-      const x=u.cx,y=u.cy;
-      const bar=y-(u.boss?39:29)*UNIT-2,width=u.boss?27:21;
+      const x=u.cx,bar=u.barY,width=u.boss?27:21;
       shape(d,'#261e12df',x-width/2-.75,bar-.65,width+1.5,3.6,1.6);
       shape(d,u.side==='party'?'#bed3a1':'#e99c88',x-width/2,bar,Math.max(1,width*hp/u.max),2.25,1.1);
       if(shield>0) shape(d,'#a2d8e3',x-width/2,bar+4,Math.min(width,width*shield/u.max),1.2,.6);

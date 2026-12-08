@@ -12,7 +12,7 @@
     return [id,{family:enemy.family||'classic',row:enemy.family?enemy.index:portrait,portrait}];
   }));
   function sequence(unit,type) {
-    const id=unit?.look?.enemy&&unit.look.id==='bonebow'?'bonebow':unit?.side==='enemy'?unit.id:null;
+    const id=unit?.look?.enemy?unit.look.id:unit?.side==='enemy'?unit.id:null;
     if(!art[id]||(type!=='attack'&&type!=='skill')) return null;
     const enemy=A.ENEMIES[id],skill=type==='skill';
     // An echo inherits its owner's sprite, but may have a different combat role.

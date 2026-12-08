@@ -7,7 +7,7 @@
     ui:[4,26,26], hud:[4,26,26], effects:[4,48,48],
   };
   const motionSheets=['Tank','Fighter','Ranger','Mage','Support','Legends','enemies'];
-  const actorRevision='soft-outlines1';
+  const actorRevision='soft-outlines1',motionRevision='compact-run1';
   const images={},urls=new Map();
   const indices=(names)=>Object.fromEntries(names.split(' ').map((name,i)=>[name,i]));
   const icons=indices('shield blade bow spell cross hammer mail coat mantle ring lantern idol compass chest crown flame');
@@ -81,11 +81,11 @@
     },
     loadAnimations() {
       if(!animationLoad) {
-        const requests=motionSheets.filter(name=>name!=='enemies').map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+actorRevision]);
+        const requests=motionSheets.filter(name=>name!=='enemies').map(name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+motionRevision]);
         const actionSheets=Object.entries(A.choreo.sheets);
-        for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v='+actorRevision]);
-        requests.push(['crossbowCarry','crossbow-carry.webp?v='+actorRevision]);
-        requests.push(['bowMotion','bow-motion.webp?v=reed-settle1'],['combatEffects','combat-effects.png?v='+actorRevision]);
+        for(const [name,sheet] of actionSheets) requests.push([name+'Action',sheet.file+'?v='+motionRevision]);
+        requests.push(['crossbowCarry','crossbow-carry.webp?v='+motionRevision]);
+        requests.push(['bowMotion','bow-motion.webp?v='+motionRevision],['combatEffects','combat-effects.png?v='+actorRevision]);
         for(const {id} of A.ARENAS) requests.push([id,'rooms/'+id+'.webp?v=painted1']);
         requests.push(['covers','rooms/cover.webp?v=painted1']);
         animationLoad=Promise.all(requests.map(loadSheet)).then(()=>{
@@ -126,10 +126,11 @@
       const atlas=images[enemySheet(family)],sourceY=(row*5+motion.view)*monsterCell;
       context.drawImage(atlas,column*monsterCell,sourceY,monsterCell,monsterCell,x,y,width,height);
       const clips=A.enemyMotion.clips;
-      // Grounded weapon users can backpedal through the windup while the upper body holds its aim.
+      // Blend footwork into backpedalling bow and crossbow shots. Other attack cels keep
+      // their full silhouette, including lowered weapons, shields and robes.
       const enemy=A.ENEMIES[id];
-      const legs=!enemy.family?['guardian','bonebow','warden','knight','queen'].includes(id):
-        ['goblins','bones','fungi'].includes(family);
+      const legs=id==='bonebow'||(enemy.role==='Ranger'&&['bow','crossbow'].includes(enemy.look)&&
+        ['goblins','bones','fungi'].includes(family));
       if(legs && motion.column>0 && motion.column<=16 && column>=clips.attack && column<clips.hurt) {
         const seam=43,left=15,right=45;
         const sx=x+width*left/monsterCell,sy=y+height*seam/monsterCell;

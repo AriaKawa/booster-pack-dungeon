@@ -321,7 +321,7 @@
   function pointEffect(d,item,reduced,slot=0) {
     const {event:e,age}=item,to=item.to||item.from;
     if(!to)return;
-    const x=to.cx;let y=to.cy-7;
+    const x=to.cx,y=to.cy-7;
     const time=age-(item.impact||0);
     if(time<0)return;
     const kind={
@@ -350,13 +350,19 @@
     if((e.n||e.blocked) && slot<3) {
       const label=e.type==='hit'?(e.n?'-'+e.n:'Guard'):e.type==='heal'?'+'+e.n:e.type==='block'?'+'+e.n:'';
       if(!label)return;
-      const ch=e.type==='hit'&&e.n>=55?10:8,shift=(e.type==='block'?-10:e.type==='heal'?7:0)+(slot%2?5:slot?-5:0);
-      y-=slot*9;
+      const height=e.type==='hit'&&e.n>=55?10:8,shift=(e.type==='block'?-9:e.type==='heal'?7:0);
+      const drift=time*1.1,rose=to.barY-5-slot*10-drift;
       const tint=e.type==='hit'?(e.n?'#ffbc98':'#a7def2'):kind==='heal'?'#d9f0ad':'#b4e1ef';
       d.save();d.globalAlpha=limit(1-(time-5)/5);
-      d.font='bold '+ch+'px monospace';d.textAlign='center';
-      d.fillStyle='#19232e';d.fillText(label,Math.round(x+shift+1),Math.round(y-11-time*1.66+1));
-      d.fillStyle=tint;d.fillText(label,Math.round(x+shift),Math.round(y-11-time*1.66));
+      d.font='bold '+height+'px monospace';d.textAlign='center';
+      const half=d.measureText(label).width/2,fieldWidth=A.W*A.ARENA_SIZE.unit;
+      // Near the back wall, stack to the side so the text stays inside the arena.
+      const spill=limit((height+4-rose)/8);
+      const outboard=(x<fieldWidth/2?1:-1)*(18+half+slot*5);
+      const nx=Math.round(limit(x+lerp(shift,outboard,spill),half+2,fieldWidth-half-2));
+      const ny=Math.round(Math.max(height+2,lerp(rose,to.barY+slot*10-drift,spill)));
+      d.fillStyle='#19232e';d.fillText(label,nx+1,ny+1);
+      d.fillStyle=tint;d.fillText(label,nx,ny);
       d.restore();
     }
   }
@@ -393,7 +399,10 @@
           phaseColumn=A.enemyMotion.clips.phase+Math.min(2,Math.floor(item.age/2.2));
         if(acting && item.clip) {
           const phase=actionPhase(a,item.release);
-          if(phase!=null) result.action={clip:item.clip,phase};
+          if(phase!=null) {
+            result.action={clip:item.clip,phase};
+            if(phase===2&&['bolt','arc'].includes(item.clip.style)) releasing=true;
+          }
         }
         if(acting && item.to!==unit && item.launch) {
           const phase=bowPhase(a,item.launch,reedBow(unit));
@@ -414,7 +423,7 @@
         result.monster=phaseColumn;
         result.cel=null;
         result.freeze=true;
-      } else if(releasing||(reedBow(unit)&&result.bow>=3)) {
+      } else if(releasing||result.bow>=3) {
         result.cel=null;
         result.freeze=false;
       }

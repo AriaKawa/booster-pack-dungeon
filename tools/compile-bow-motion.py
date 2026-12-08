@@ -216,27 +216,32 @@ def pose(frame, view, shape, palette, offset, phase, bone):
     return frame, arrow_tip
 
 
-def build(assets, reed_only=False):
+def build(assets, reed_only=False, run_only=False):
     rangers = Image.open(assets/"ranger-motion.webp").convert("RGBA")
     bonebow = Image.open(assets/"enemies-motion.webp").convert("RGBA")
     rows = len(ARCHERS)*5
     anchors = rows*CELL
     output = Image.new("RGBA", (REED_PHASES*COLUMNS*CELL, anchors+rows))
     atlas_path = assets/"bow-motion.webp"
-    if reed_only:
+    if reed_only or run_only:
         output.paste(Image.open(atlas_path).convert('RGBA'), (0, 0))
         soften = runpy.run_path(str(Path(__file__).with_name('apply-arena-outlines.py')))['soften']
-        output.paste((0, 0, 0, 0), (0, 0, output.width, 5*CELL))
+        if reed_only:
+            output.paste((0, 0, 0, 0), (0, 0, output.width, 5*CELL))
     for actor, (index, shapes, palette) in enumerate(ARCHERS):
         if reed_only and actor != 0:
             break
         bone = actor == len(ARCHERS)-1
+        if run_only and bone:
+            break
         sheet = bonebow if bone else rangers
         for view in range(5):
+            if run_only and view==2:
+                continue
             y = (index*5+view)*CELL
             row = (actor*5+view)*CELL
             base = np.array(sheet.crop((0, y, CELL, y+CELL)))
-            for column in range(COLUMNS):
+            for column in range(9 if run_only else 0,COLUMNS):
                 x = column*CELL
                 current = sheet.crop((x, y, x+CELL, y+CELL))
                 offset = register(base, np.array(current))
@@ -247,7 +252,7 @@ def build(assets, reed_only=False):
                         cel, tip = back_bow(current.copy(), view, actor, palette, offset, phase)
                     else:
                         cel, tip = pose(current.copy(), view, shapes[view], palette, offset, phase, bone)
-                    if reed_only:
+                    if reed_only or run_only:
                         pixels = np.array(cel)
                         painted = np.any(pixels != np.array(current), axis=2)
                         pixels[painted] = soften(pixels)[painted]
@@ -261,5 +266,8 @@ def build(assets, reed_only=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--reed-only', action='store_true', help="Update Reed while preserving the other shipped cels.")
-    build(Path(__file__).resolve().parents[1]/"assets"/"arena", parser.parse_args().reed_only)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--reed-only', action='store_true', help="Update Reed while preserving the other shipped cels.")
+    modes.add_argument('--run-only', action='store_true', help="Update the compact running angles for player bows.")
+    args = parser.parse_args()
+    build(Path(__file__).resolve().parents[1]/"assets"/"arena", args.reed_only, args.run_only)

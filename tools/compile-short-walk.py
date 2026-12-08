@@ -134,8 +134,6 @@ def connect_ankle(canvas, limb, cutoff, offset, torso_offset):
 def small_step(frame, view, phase, carry, running=False):
     alpha,top,base,center = figure_geometry(frame)
     # Bow and crossbow poses counter the stepping motion; heavy gear settles vertically.
-    if running and (view != 2 or not 0 <= phase < 8):
-        raise ValueError("The compact run is authored for the south-facing row.")
     beat=phase//2 if running else phase
     x_bob = (0,0,1,0)[beat] if carry not in BRACED and view in (0,1,4) else 0
     bob = (0,-1,-2,-1,0,-1,-2,-1)[phase] if running else (0,-1,0,-1)[beat]
@@ -161,10 +159,19 @@ def small_step(frame, view, phase, carry, running=False):
             step=(phase+4*i)%8
             # The contact foot projects a little toward the camera. The
             # opposite boot lifts as one piece, keeping its native length.
-            advance=(2,1,-1,-3,-2,-1,0,1)[step]
-            if carry in ROBES or carry in BRACED:
-                advance=max(-2,min(2,advance))
-            motion=(0,advance)
+            along_x,along_y=VIEWS[view]
+            if view == 2:
+                advance=(2,1,-1,-3,-2,-1,0,1)[step]
+                if carry in ROBES or carry in BRACED:
+                    advance=max(-2,min(2,advance))
+                motion=(0,advance)
+            else:
+                planted=(3,2,0,-2,-3,-2,0,2)[step]
+                lift=(0,0,0,0,-1,-2,-3,-2)[step]
+                if carry in ROBES or carry in BRACED:
+                    planted=max(-2,min(2,planted))
+                    lift=max(-2,lift)
+                motion=(round(along_x*planted/2),round(along_y*planted/2)+lift)
         else:
             motion = foot_motion(view,phase,i==0,carry)
         if carry not in ROBES:
@@ -246,17 +253,17 @@ def reed_bow_offset(frame,base):
     return max(offsets,key=score)
 
 
-def update_atlas(role, source, output, reed, front_run_only=False):
+def update_atlas(role, source, output, reed, front_run_only=False, run_only=False):
     atlas=Image.open(source/f"{role}-motion.webp").convert("RGBA")
     assert atlas.size==(19*CELL,len(CARRIES[role])*5*CELL), (role,atlas.size)
     for index,carry in enumerate(CARRIES[role]):
         for view in range(5):
             y=(index*5+view)*CELL
             base=np.array(atlas.crop((0,y,CELL,y+CELL)))
-            if view==2:
+            if (run_only and view!=2) or (view==2 and not run_only):
                 for phase in range(8):
                     atlas.paste(small_step(base,view,phase,carry,running=True),((9+phase)*CELL,y))
-            if front_run_only:
+            if front_run_only or run_only:
                 continue
             if role=="ranger" and index==0 and view==0:
                 atlas.paste(Image.fromarray(corrected_reed_east(base)),(0,y))
@@ -277,7 +284,7 @@ def update_atlas(role, source, output, reed, front_run_only=False):
                 for hold in range(2):
                     atlas.paste(pose,((i*2+hold+1)*CELL,y))
     atlas.save(output/f"{role}-motion.webp",lossless=True,method=5)
-    detail="eight south-facing run cels" if front_run_only else "five walk angles and south-facing run cels"
+    detail="compact run cels" if run_only else "eight south-facing run cels" if front_run_only else "five walk angles and south-facing run cels"
     print(f"{role}: {len(CARRIES[role])} characters, {detail}",flush=True)
 
 def main():
@@ -285,14 +292,17 @@ def main():
     parser.add_argument("source",type=Path)
     parser.add_argument("output",type=Path)
     parser.add_argument("reed",type=Path)
-    parser.add_argument("--front-run-only",action="store_true")
+    modes=parser.add_mutually_exclusive_group()
+    modes.add_argument("--front-run-only",action="store_true")
+    modes.add_argument("--run-only",action="store_true",help="Refresh the four longer run angles in the shipped hero sheets.")
     args=parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
     with Image.open(args.reed) as source:
         reed=source.convert("RGBA")
     assert reed.size==(4*CELL,CELL)
     for role in CARRIES:
-        update_atlas(role,args.source,args.output,reed,args.front_run_only)
+        if not args.run_only or role!="enemies":
+            update_atlas(role,args.source,args.output,reed,args.front_run_only,args.run_only)
 
 if __name__=="__main__":
     main()
