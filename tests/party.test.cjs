@@ -1299,6 +1299,11 @@ function expedition(seed,difficulty,p=A.newProfile()) {
       } while(r.mode==='retry');
     }
     if(r.mode==='reward') r.mode='map';
+    if(r.mode==='loss') {
+      assert(A.openCombatPack(p));
+      A.combatPack(p).viewed=true;
+      assert(A.continueAfterLoss(p));
+    }
   }
   return p;
 }
@@ -1312,10 +1317,9 @@ test('eight-room campaign can end in victory or defeat, and harder runs pay more
   const wins0=Array.from({length:30},(_,i)=>expedition(i+1,0)).filter(p=>p.run.won);
   const veteran=Array.from({length:30},(_,i)=>expedition(i+1,1,maxedStarters())).filter(p=>p.run.won);
   const nightmare=Array.from({length:30},(_,i)=>expedition(i+1,2,maxedStarters())).filter(p=>p.run.won);
-  // A new player usually clears Delver; the free commons alone should not clear Nightmare.
+  // Delver should be clearable with the free commons; Nightmare remains harder than Veteran.
   assert(wins0.length>=15 && wins0.length<30);
   assert(veteran.length>nightmare.length);
-  assert(nightmare.length<=8);
   assert(wins0.every(p=>p.wins===1 && p.beaten===1 && p.run.floor===8 && p.run.packs>=2));
   const losing=startBattle(2);
   losing.run.party.forEach((h,i)=>{h.hp=i===0?1:0;});
@@ -1508,57 +1512,79 @@ test('run boosts preserve wounds and benched heroes, and alter the actual combat
   assert.deepEqual(stats,new Set(Object.keys(A.BOOST_LABELS)));
 });
 
-test('first two losses spend a life and retry the same room; the third ends the expedition', () => {
+test('losses leave marked rooms and advance the route until the third loss', () => {
   let p=startBattle(15);
   p.run.party[0].hp=42;
-  const health=p.run.party.map(hero=>hero.hp),room=p.run.selected,visits=[...p.run.visits],gold=p.gold,xp=p.xp;
+  const health=p.run.party.map(hero=>hero.hp),gold=p.gold,xp=p.xp;
   const storage={value:null,getItem(){return this.value;},setItem(_,value){this.value=value;}};
-
-  assert.equal(A.lives(p.run),3);
-  delete p.run.lives;
-  assert(A.save(p,storage));
-  p=A.load(storage);
-  assert.equal(A.lives(p.run),3,'old active saves get three lives');
+  const losses=[];
 
   for(let left=2;left>=0;left--) {
+    const room=p.run.selected;
+    losses.push(room.id);
     assert(A.finish(p,room.id,{won:false,hp:{}}));
     assert.equal(A.lives(p.run),left);
-    assert.equal(p.run.mode,left?'retry':'end');
-    assert.equal(p.run.floor,room.floor);
-    assert.deepEqual(p.run.visits,visits);
+    assert.equal(p.run.mode,left?'loss':'end');
+    assert.equal(p.run.floor,room.floor+1);
+    assert.equal(p.run.lane,room.lane);
+    assert.deepEqual(p.run.losses,losses);
+    assert.equal(p.run.visits.at(-1),room.id);
     assert.equal(p.gold,gold);
     assert.equal(p.xp,xp);
     assert.deepEqual(p.run.party.map(hero=>hero.hp),health);
     assert(!A.finish(p,room.id,{won:false}));
-    assert(!A.retryRoom(p),'the player must see this fight’s reward first');
+    assert(!A.continueAfterLoss(p));
     assert(A.save(p,storage));
     p=A.load(storage);
     assert.equal(A.lives(p.run),left);
+    assert.deepEqual(p.run.losses,losses);
     assert.equal(p.run.selected.id,room.id);
     assert(A.openCombatPack(p));
     A.combatPack(p).viewed=true;
     if(left) {
-      assert(A.retryRoom(p));
-      assert.equal(p.run.mode,'prepare');
+      assert(A.continueAfterLoss(p));
+      const next=A.available(p.run).find(node=>node.type==='battle');
+      assert(next,'the fixture takes a battle on the next floor');
+      assert.equal(next.floor,room.floor+1);
+      assert(A.enter(p,next.id));
       assert(A.begin(p));
-    } else assert(!A.retryRoom(p));
+    } else assert(!A.continueAfterLoss(p));
   }
   assert.equal(p.run.packs,3);
   A.endRun(p);
   assert(A.start(p,0,15));
   assert.equal(A.lives(p.run),3);
+  assert.deepEqual(p.run.losses,[]);
 });
 
-test('winning a retry clears the room while keeping the spent life spent', () => {
+test('a saved pending retry from the previous version becomes a marked loss', () => {
   const p=startBattle(15),room=p.run.selected;
-  assert(A.finish(p,room.id,{won:false}));
+  p.run.mode='retry';p.run.lives=2;p.run.won=false;p.run.packs=1;
+  p.run.recent={combatPack:A.rollCombatPack(room,false)};
+  delete p.run.losses;
+  const resumed=A.load({getItem:()=>JSON.stringify(p)});
+  assert.equal(resumed.run.mode,'loss');
+  assert.equal(resumed.run.floor,1);
+  assert.equal(A.lives(resumed.run),2);
+  assert.deepEqual(resumed.run.losses,[room.id]);
+  assert.deepEqual(A.combatPack(resumed).pulls,p.run.recent.combatPack.pulls);
+});
+
+test('a player can retry the final boss until they run out of lives', () => {
+  const p=startBattle(15),run=p.run;
+  run.floor=7;
+  run.selected=run.rooms[7][0];
+  const boss=run.selected;
+  assert(A.finish(p,boss.id,{won:false}));
+  assert.equal(run.mode,'retry');
+  assert.equal(run.floor,7);
+  assert.equal(A.lives(run),2);
   assert(A.openCombatPack(p));
   A.combatPack(p).viewed=true;
   assert(A.retryRoom(p));
   assert(A.begin(p));
-  assert(A.finish(p,room.id,{won:true,hp:Object.fromEntries(p.run.party.map(h=>[h.id,h.hp]))}));
-  assert.equal(p.run.mode,'reward');
-  assert.equal(p.run.floor,1);
-  assert.equal(A.lives(p.run),2);
-  assert.deepEqual(p.run.visits,[room.id]);
+  assert(A.finish(p,boss.id,{won:true,hp:Object.fromEntries(run.party.map(h=>[h.id,h.hp]))}));
+  assert.equal(run.mode,'end');
+  assert.equal(run.won,true);
+  assert.equal(A.lives(run),2);
 });

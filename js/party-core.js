@@ -76,8 +76,17 @@
       }));
     return {layout:room.layout,units:[...new Map(units.map(u=>[u.id,u])).values()]};
   }
+  const isCombat=room=>['battle','elite','boss'].includes(room?.type);
+  function markLostRoom(run,room) {
+    run.visits.push(room.id);
+    (run.losses??=[]).push(room.id);
+    run.lane=room.lane;
+    run.floor=room.floor+1;
+  }
   function settleRoom(r,p) {
     r.visits=Array.isArray(r.visits)?r.visits.filter(id=>typeof id==='string'):[];
+    const combatRooms=new Set(r.rooms.flat().filter(isCombat).map(room=>room.id));
+    r.losses=Array.isArray(r.losses)?[...new Set(r.losses)].filter(id=>combatRooms.has(id)&&r.visits.includes(id)):[];
     r.lane=Number.isInteger(r.lane)&&r.lane>=-1&&r.lane<=2?r.lane:-1;
     for(const key of ['gold','xp','packs','ward','trained','campPoints']) r[key]=safeInt(r[key]);
     r.lives=A.lives(r);
@@ -86,15 +95,20 @@
       const room=r.rooms[r.floor]?.find(n=>n.id===r.selected?.id);
       if(!room) r.mode='map';
       r.selected=room||null;
+      // Old saves may be waiting to retry a room before losses advanced the route.
+      if(r.mode==='retry'&&isCombat(room)&&room.type!=='boss') {
+        markLostRoom(r,room);r.mode='loss';
+      }
     }
+    if(r.mode==='loss'&&!r.lives) r.mode='end';
     if(r.mode==='reward' && !(r.recent && typeof r.recent==='object' && Array.isArray(r.recent.packs))) r.mode='map';
     if(r.recent && typeof r.recent==='object') {
       const options=Array.isArray(r.recent.relicOptions)?r.recent.relicOptions.filter(id=>Object.hasOwn(A.RELICS,id) && !p.relics[id]):[];
       r.recent.relicOptions=options.length?[...new Set(options)].slice(0,3):null;
       r.recent.battlefield=clearedBattlefield(r,r.recent.battlefield);
-      const rewardFloor=r.floor-(r.mode==='reward'||r.won?1:0);
+      const rewardFloor=r.floor-(r.mode==='reward'||r.won||r.losses.includes(r.selected?.id)?1:0);
       const room=r.rooms[rewardFloor]?.find(node=>node.id===r.selected?.id);
-      r.recent.combatPack=['reward','retry','end'].includes(r.mode)?A.validCombatPack(r.recent.combatPack,room):null;
+      r.recent.combatPack=['reward','loss','retry','end'].includes(r.mode)?A.validCombatPack(r.recent.combatPack,room):null;
     }
     if(r.report && !Array.isArray(r.report)) r.report=null;
     if(r.mode==='map' && r.floor>=8) r.mode='end';
@@ -151,7 +165,7 @@
       for (const type of ['hero','gear']) p.pity[type]=safeInt(raw.pity?.[type],7);
       const r=raw.run, starter=A.validStarter(p,r?.starter);
       if (r && validRoute(r) && Number.isInteger(r.floor) && r.floor>=0 && r.floor<=8 && A.DIFFICULTY[r.difficulty] &&
-          ['map','prepare','battle','event','reward','retry','end'].includes(r.mode) && Array.isArray(r.party) &&
+          ['map','prepare','battle','event','reward','loss','retry','end'].includes(r.mode) && Array.isArray(r.party) &&
           r.party.length>=(starter?1:MAX_PARTY) && r.party.length<=MAX_PARTY &&
           r.party.every(h=>A.HEROES[h?.id] && (p.heroes[h.id]||A.isRunStarter(starter,h.id)) && A.PLANS[h.plan] && Array.isArray(h.gear)) &&
           new Set(r.party.map(h=>h.id)).size===r.party.length && settleRoom(r,p)) {
@@ -462,7 +476,7 @@
     return A.stats(hero,member.gear,member.talents,relic,A.boostStats(run,member.id,A.campBonus(camp,hero,{},revision))).hp;
   };
   A.runMaxHP=(run,member)=>maxHP(member,run.relic,run.camp,run.campRevision,run);
-  A.combatPack=p=>['reward','retry','end'].includes(p.run?.mode)?p.run.recent?.combatPack:null;
+  A.combatPack=p=>['reward','loss','retry','end'].includes(p.run?.mode)?p.run.recent?.combatPack:null;
   A.openCombatPack=p=>{
     const pack=A.combatPack(p);
     if(!pack||pack.opened) return false;
@@ -484,7 +498,7 @@
   };
   A.applyBoost=(p,index,id)=>{
     const run=p.run,card=run?.boosts?.stash[index];
-    if(!['map','prepare','reward','event','retry'].includes(run?.mode)||!Number.isInteger(index)||index<0||!card) return false;
+    if(!['map','prepare','reward','event','loss','retry'].includes(run?.mode)||!Number.isInteger(index)||index<0||!card) return false;
     const hero=run.party.find(member=>member.id===id);
     if(!hero) return false;
     const before=A.runMaxHP(run,hero);
@@ -571,7 +585,7 @@
       return {...member,spot:spots[i],hp:maxHP(member,p.relic,camp)};
     });
     p.party=[...ids];
-    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,starter,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],reserve:{},boosts:{stash:[],applied:{}},lives:A.MAX_LIVES,relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
+    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,starter,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],losses:[],reserve:{},boosts:{stash:[],applied:{}},lives:A.MAX_LIVES,relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
     return true;
   };
   A.endRun=p=>{
@@ -742,9 +756,15 @@
     p.run.mode='battle';
     return true;
   };
+  A.continueAfterLoss=p=>{
+    const run=p.run,pack=A.combatPack(p);
+    if(run?.mode!=='loss'||!A.lives(run)||run.floor>=run.rooms.length||(pack&&!pack.viewed)) return false;
+    run.mode='map';
+    return true;
+  };
   A.retryRoom=p=>{
     const run=p.run,pack=A.combatPack(p);
-    if(run?.mode!=='retry'||!A.lives(run)||!run.selected||(pack&&!pack.viewed)) return false;
+    if(run?.mode!=='retry'||!A.lives(run)||run.selected?.type!=='boss'||(pack&&!pack.viewed)) return false;
     run.mode='prepare';
     run.recent=null;run.report=null;
     return true;
@@ -756,7 +776,12 @@
     const combatPack=A.rollCombatPack(r.selected,result.won,A.MAX_LIVES-A.lives(r));
     if(!result.won) {
       r.lives=Math.max(0,A.lives(r)-1);
-      p.acquired=emptyAcquisitions();r.won=false;r.mode=r.lives?'retry':'end';
+      p.acquired=emptyAcquisitions();r.won=false;
+      if(r.lives&&r.selected.type==='boss') r.mode='retry';
+      else {
+        markLostRoom(r,r.selected);
+        r.mode=r.lives?'loss':'end';
+      }
       r.recent={combatPack};r.packs++;
       return true;
     }

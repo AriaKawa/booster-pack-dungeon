@@ -51,7 +51,7 @@
   function music() {
     if(!sfx.ctx()) return;
     const tracks={hub:'title',difficulty:'title',packs:'hub',merchant:'hub',party:'hub',opening:'hub',starterDraft:'hub',combatReward:'dungeon',roster:'hub',gear:'hub',talents:'hub',relics:'hub',
-      map:'dungeon',prepare:'dungeon',event:'dungeon',reward:'dungeon',retry:'dungeon',battle:p.run?.selected?.type==='boss'?'boss':'battle',end:p.run?.won?'hub':null};
+      map:'dungeon',prepare:'dungeon',event:'dungeon',reward:'dungeon',loss:'dungeon',retry:'dungeon',battle:p.run?.selected?.type==='boss'?'boss':'battle',end:p.run?.won?'hub':null};
     B.music.play(p.settings.music && !p.settings.muted ? tracks[state.screen]||null : null);
   }
   function awake(event) { if(event.isTrusted && sfx.unlock()) music(); }
@@ -384,7 +384,7 @@
     modal('How to play',`<div class="guide">
       <p><b>Recruit.</b> Click the seated hero at camp to choose an unlocked starter. Equip them in the Armory, or choose a Common item from the free Starter Equipment Pack. The Starter Recruit Pack in the shop unlocks more starting heroes. You can add recruited allies at deployment. Use Upgrades to unlock more recruit packs and separate packs for Weapons, Armor and Charms. Standard recruit and equipment packs contain one Rare-or-better reward each. Common recruits and equipment can be crafted with shards.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
-      <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage. You have three lives. A loss costs one life and sends you back to this room’s deployment. The third loss ends the expedition.</p>
+      <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage. You have three lives. A loss costs one life, marks the room on your map, and advances the route. You can retry the final boss while you still have lives. The third loss ends the expedition.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Every two cleared rooms and each boss win earn a Camp Point. Spend them between expeditions. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicate recruits grant XP to that hero. Duplicates also award shards you can spend to craft a hero or item or to study.</p>
       <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
     </div>`);
@@ -943,6 +943,9 @@
     if(pack&&!pack.viewed){show('combatReward');return;}
     p.run.mode='map';save();show('map',{drawRouteClear:true});
   }
+  function continueAfterLoss() {
+    if(A.continueAfterLoss(p)){save();show('map',{drawRouteClear:true});}
+  }
   function combatPackButton() {
     const pack=A.combatPack(p);
     return pack&&!pack.viewed?button('combatPack',pack.opened?'View rewards':'Open '+A.COMBAT_PACKS[pack.kind].name,'primary clear-continue'):'';
@@ -1421,6 +1424,10 @@
     const i=MAP_ICONS[name];
     return `<i class="${cls}" style="background-position:${(i%4)/3*100}% ${Math.floor(i/4)*100}%" aria-hidden="true"></i>`;
   };
+  function defeatMark(fresh=false,legend=false) {
+    return `<span class="route-defeat-mark${fresh?' fresh':''}${legend?' defeat-legend':''}" aria-hidden="true">
+      ${icon('heart','defeat-half left')}${icon('heart','defeat-half right')}</span>`;
+  }
   // Coordinates are percentages of the writing area, left to right across the scroll.
   function roomSpot(room,layer) {
     const random=A.rng(room.seed^0x2f6b);
@@ -1462,7 +1469,7 @@
   function map(drawClear=false) {
     const r=p.run, reachable=new Set(A.available(r).map(n=>n.id)), spots=new Map();
     r.rooms.forEach(layer=>layer.forEach(room=>spots.set(room.id,roomSpot(room,layer))));
-    const here=r.visits.at(-1), start=[3.8,50];
+    const here=r.visits.at(-1), start=[3.8,50],losses=new Set(r.losses);
     const fresh=drawClear&&!reduced.matches&&spots.has(here)?here:null;
     const visitedFrom=new Map(r.visits.map((id,i)=>[id,r.visits[i-1]??null]));
     const paths=[],trail=[];
@@ -1485,11 +1492,12 @@
     })));
     const nodes=r.rooms.flat().map(room=>{
       const item=A.ROOMS[room.type],[x,y]=spots.get(room.id),ok=reachable.has(room.id),done=visitedFrom.has(room.id);
-      const state=ok?'reachable':done?'visited':room.floor<r.floor?'skipped':'ahead';
-      const mark=done?`<svg class="route-scribble${room.id===fresh?' fresh':''}" viewBox="0 0 56 56" aria-hidden="true">
+      const lost=losses.has(room.id),newMark=room.id===fresh;
+      const state=ok?'reachable':lost?'lost':done?'visited':room.floor<r.floor?'skipped':'ahead';
+      const mark=lost?defeatMark(newMark):done?`<svg class="route-scribble${room.id===fresh?' fresh':''}" viewBox="0 0 56 56" aria-hidden="true">
         <path pathLength="1" d="${routeScribbles[(room.seed>>>0)%routeScribbles.length]}"/></svg>`:'';
       return `<button class="route-node ${room.type} ${state}" data-act="room" data-id="${room.id}" style="--x:${x}%;--y:${y}%" ${ok&&!fresh?'':'disabled'}
-        ${tipAttrs(item.name,'Room '+(room.floor+1)+(ok?' · Reachable':done?' · Cleared':''))}>${mapIcon(room.type)}${mark}
+        ${tipAttrs(lost?item.name+' · Defeat':item.name,'Room '+(room.floor+1)+(ok?' · Reachable':lost?' · Life lost':done?' · Cleared':''))}>${mapIcon(room.type)}${mark}
         ${ok?`<span class="route-label">${item.name}</span>`:''}</button>`;
     }).join('');
     const entrance=`<span class="route-entrance" style="--x:${start[0]}%;--y:${start[1]}%">${mapIcon('entrance','map-seal')}</span>`;
@@ -1502,7 +1510,7 @@
           <svg class="route-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths.join('')+trail.join('')}</svg>
           ${entrance}${nodes}
         </div>
-        <ul class="route-key" aria-label="Map legend">${legend}</ul>
+        <ul class="route-key" aria-label="Map legend">${legend}${losses.size?'<li>'+defeatMark(false,true)+'<span>Defeat</span></li>':''}</ul>
       </div></section></div>
       <footer class="route-status">
         <details class="route-status-menu">
@@ -1524,7 +1532,7 @@
     });
     const viewport=root.querySelector('.route-viewport');
     const plot=viewport.querySelector('.route-plot');
-    const next=fresh?plot.querySelector('.route-scribble.fresh').closest('button'):plot.querySelector('.route-node.reachable');
+    const next=fresh?plot.querySelector('.route-scribble.fresh,.route-defeat-mark.fresh')?.closest('button'):plot.querySelector('.route-node.reachable');
     if(next&&viewport.scrollWidth>viewport.clientWidth) {
       const room=next.getBoundingClientRect(),frame=viewport.getBoundingClientRect();
       viewport.scrollLeft=room.left-frame.left+(room.width-frame.width)/2;
@@ -1534,7 +1542,7 @@
       plot.removeAttribute('data-drawing');
       plot.removeAttribute('aria-busy');
       for(const node of plot.querySelectorAll('.route-node.reachable')) node.disabled=false;
-      for(const ink of plot.querySelectorAll('.fresh-ink,.fresh-pressure,.route-scribble.fresh'))
+      for(const ink of plot.querySelectorAll('.fresh-ink,.fresh-pressure,.route-scribble.fresh,.route-defeat-mark.fresh'))
         ink.classList.remove('fresh-ink','fresh-pressure','fresh');
     },routeInkTime.line+routeInkTime.scribble+routeInkTime.hold);
   }
@@ -1857,7 +1865,7 @@
   function battleWorker() {
     if(worker||workerFailed||typeof Worker!=='function') return worker;
     try {
-      worker=new Worker('js/party-sim-worker.js?v=three-lives1');
+      worker=new Worker('js/party-sim-worker.js?v=defeat-map1');
       const stop=()=>{
         workerFailed=true;
         worker?.terminate();worker=null;
@@ -2197,15 +2205,15 @@
       <div class="row">${combatPackButton()||(pending?'':button('nextRoom','Continue','primary'))}</div></div>`,'dungeon-page result-page clear-summary');
   }
   function endView() {
-    const r=p.run,retrying=r.mode==='retry';
+    const r=p.run,retrying=r.mode==='retry',movingOn=r.mode==='loss',lifeLost=retrying||movingOn;
     const found=(r.relicDrops||[]).map(id=>A.RELICS[id]).filter(Boolean);
     const pack=combatPackButton();
-    const actions=retrying?button('retryRoom','Retry room','primary'):button('collect','Return to camp','primary',A.relicPending(p)?'disabled':'')+
+    const actions=movingOn?button('continueAfterLoss','Continue to map','primary'):retrying?button('retryRoom','Retry boss','primary'):button('collect','Return to camp','primary',A.relicPending(p)?'disabled':'')+
       button('collectPacks','Open packs','',A.relicPending(p)?'disabled':'');
-    set(`${top(retrying?'Battle report':'Expedition report')}<div class="panel result ${r.won?'victory':'defeat'}${r.report?' detailed':''}">
+    set(`${top(lifeLost?'Battle report':'Expedition report')}<div class="panel result ${r.won?'victory':'defeat'}${r.report?' detailed':''}">
       ${scene(r.won?'victory':'defeat')}
-      <h1>${retrying?'Life lost':r.won?'Dungeon cleared':'Party defeated'}</h1>
-      <p>${retrying?(A.lives(r)===1?'1 life remaining.':A.lives(r)+' lives remaining.')+' Retry the room with your pre-fight health.':r.won?'Boss packs added to your stash.':'No lives remaining. Rewards from cleared rooms are kept.'}</p>
+      <h1>${lifeLost?'Life lost':r.won?'Dungeon cleared':'Party defeated'}</h1>
+      <p>${lifeLost?(A.lives(r)===1?'1 life remaining.':A.lives(r)+' lives remaining.')+(movingOn?' The next floor is open.':' Retry the boss with your pre-fight health.'): r.won?'Boss packs added to your stash.':'No lives remaining. Rewards from cleared rooms are kept.'}</p>
       ${found.length?'<div class="row gains">'+found.map(relic=>badge(icon(relic.icon,'icon inline-icon')+html(relic.name),'gold')).join('')+'</div>':''}
       <div class="row gains">${badge(r.floor+' / 8 rooms')}${badge(icon('gold','icon inline-icon')+'+'+r.gold+' gold','gold')}${badge('+'+r.xp+' XP')}${badge(plural(r.packs,'pack'))}${r.campPoints?badge('+'+plural(r.campPoints,'Camp Point'),'gold'):''}</div>
       ${battleReport(r.report)}${pack?'':relicChoice(r)}
@@ -2233,7 +2241,7 @@
     if(accepted) afterStarterChoice();
     else cue('deny');
   }
-  const screens={hub,difficulty,packs:shop,merchant,party,opening,starterDraft,combatReward,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,retry:endView,end:endView};
+  const screens={hub,difficulty,packs:shop,merchant,party,opening,starterDraft,combatReward,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,loss:endView,retry:endView,end:endView};
   function refreshManagement() {
     const name=state.screen;
     if(name==='roster'||name==='gear') screens[name](true);
@@ -2497,7 +2505,8 @@
       const pack=A.combatPack(p);
       if(!pack?.opened) return;
       pack.viewed=true;save();
-      if(p.run.mode==='reward'&&!A.relicPending(p)) nextRoom();
+      if(p.run.mode==='loss') continueAfterLoss();
+      else if(p.run.mode==='reward'&&!A.relicPending(p)) nextRoom();
       else runScreen();
     },
     boosts:()=>boostModal(),
@@ -2516,6 +2525,7 @@
       if(state.screen==='prepare') state.previewDraw?.();
       boostModal(index);
     },
+    continueAfterLoss,
     retryRoom:()=>{if(A.retryRoom(p)){save();runScreen();}},
     collect:()=>{if(p.run?.mode==='end'&&!A.relicPending(p)){A.endRun(p);resetPartySelection();save();show('hub');}},
     collectPacks:()=>{if(p.run?.mode==='end'&&!A.relicPending(p)){A.endRun(p);resetPartySelection();save();show('packs');}},

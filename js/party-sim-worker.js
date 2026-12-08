@@ -7,7 +7,7 @@ importScripts(
   'party-talents.js?v=tavern-mana1',
   'party-arenas.js?v=hand-built1',
   'party-combat-rewards.js?v=three-lives1',
-  'party-core.js?v=three-lives1',
+  'party-core.js?v=defeat-map1',
   'party-movement.js?v=perf1',
   'party-locomotion.js?v=short-walk1',
   'party-battle.js?v=reward-packs1',
