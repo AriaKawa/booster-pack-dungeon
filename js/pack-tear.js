@@ -81,6 +81,12 @@
       }
       frame = requestAnimationFrame(tick);
     }
+    function advanceRip(amount, rip) {
+      render(amount, 0);
+      if (amount >= .985 || amount - rip.spark < .15) return;
+      rip.spark = amount;
+      sfx.play('foilPull', amount);
+    }
     function snap() {
       if (!onOpen()) return;
       button.classList.add('snapped');
@@ -100,8 +106,9 @@
       running = true;
       button.classList.add('working');
       sfx.unlock();
-      sfx.play(cinematic ? 'sealWindup' : 'foilPull');
-      animate(cinematic ? 385 : 275, (t) => render(t * t * (3 - 2 * t), 0), snap);
+      sfx.play('sealWindup');
+      const rip = { spark: 0 };
+      animate(cinematic ? 385 : 275, (t) => advanceRip(t * t * (3 - 2 * t), rip), snap);
     }
     function point(e) {
       const box = button.getBoundingClientRect();
@@ -127,11 +134,7 @@
       const edge = direction > 0 ? width - 2 : 2;
       const distance = Math.max(18, (edge - g.x) * direction);
       const amount = Math.max(0, Math.min(1, (x - g.x) * direction / distance));
-      render(amount, 0);
-      if (amount - g.spark > .15) {
-        g.spark = amount;
-        if (amount < .985) sfx.play('foilPull');
-      }
+      advanceRip(amount, g);
       if (amount >= .985) {
         gesture = null;
         running = true;

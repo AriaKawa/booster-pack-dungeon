@@ -37,7 +37,7 @@
   const rarity=(n)=>`style="--rarity:${A.RARITIES[n].color}"`;
   const currency=(name,value,cls)=>`<span class="${cls}" title="${name}">${icon(name==='Gold'?'gold':'shard','icon inline-icon')} <b>${value}</b></span>`;
   const permanentPacks=Object.values(A.PACKS).filter(pack=>pack.starter);
-  const cue=(name)=>sfx.play(name);
+  const cue=(name,variant)=>sfx.play(name,variant);
   const save=()=>A.save(p);
   const button=(action,label,extra='',opts='')=>`<button type="button" class="button ${extra}" data-act="${action}" ${opts}>${label}</button>`;
   const heading=(title,sub)=>`<header class="page-heading"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</header>`;
@@ -2013,7 +2013,7 @@
       replay.finished=true;
       if(!A.finish(p,room.id,record)) return;
       save();
-      cue(record.won?(room.type==='boss'?'victory':'coin'):'defeat');
+      cue(record.won?(room.type==='boss'?'victory':'roomClear'):'defeat');
       if(p.run.mode==='reward'&&p.run.recent.battlefield) {
         state.battle=null;
         state.screen=B.UI.state.screen=p.run.mode;
@@ -2192,14 +2192,14 @@
     state.gearHero=p.run?p.party[0]:A.selectedStarter(p);
   }
   function afterStarterChoice() {
-    cue('packPick');save();
+    save();
     if(p.draft){show('starterDraft');return;}
     resetPartySelection();
     show('map');
   }
   function confirmStarter() {
     const accepted=A.pickDraft(p,A.selectedStarter(p));
-    if(accepted) afterStarterChoice();
+    if(accepted){cue('packPick');afterStarterChoice();}
     else cue('deny');
   }
   const screens={hub,difficulty,packs:shop,merchant,party,opening,starterDraft,combatReward,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,loss:endView,retry:endView,end:endView};
@@ -2208,7 +2208,7 @@
     if(name==='roster'||name==='gear') screens[name](true);
     else if(currentTab(name)) screens[name]();
   }
-  const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','choosePackReward','chooseCombatReward','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another','equipCampItem']);
+  const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','quickCombatReward','choosePackReward','chooseCombatReward','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another','equipCampItem']);
   const commands={
     partyDetailed:el=>{
       p.settings.partyDetailed=!p.settings.partyDetailed;
@@ -2221,7 +2221,7 @@
     },
     chooseDraft:el=>{
       if(!A.pickDraft(p,el.dataset.id)){cue('deny');return;}
-      afterStarterChoice();
+      cue('cardSelect',Number(el.dataset.tier));afterStarterChoice();
     },
     selectStarter:el=>{
       const id=el.dataset.id,restore=el.matches(':focus-visible');
@@ -2314,7 +2314,7 @@
     quickOpen:()=>{if(p.reveal)return;openPack(state.pack,true);},
     choosePackReward:el=>{
       if(!A.pickPackReward(p,Number(el.dataset.i))){cue('deny');return;}
-      cue('packPick');save();opening();
+      cue('cardSelect',Number(el.dataset.tier));save();opening();
     },
     donePack:()=>closePack(state.packReturn),
     another:el=>{state.pack=el.dataset.id;closePack('opening');},
@@ -2443,7 +2443,7 @@
     combatRewardBack:()=>runScreen(),
     chooseCombatReward:el=>{
       if(!A.pickCombatReward(p,el.dataset.id)){cue('deny');return;}
-      cue('packPick');save();combatReward();
+      cue('cardSelect',Number(el.dataset.tier));save();combatReward();
     },
     finishCombatReward:()=>{
       const pack=A.combatPack(p);
@@ -2499,8 +2499,16 @@
     }
   });
   dialog.addEventListener('dragstart',event=>event.preventDefault());
-  let treeTick=0;
+  let treeTick=0,cardHoverTime=-Infinity;
+  function cardHover(target,from) {
+    const card=target.closest('.draft-option.shown:not(.turning):enabled');
+    const now=performance.now();
+    if(!card||card.contains(from)||now-cardHoverTime<80) return;
+    cardHoverTime=now;
+    cue('cardHover',Number(card.dataset.tier));
+  }
   function pointerTip(event) {
+    if(event.pointerType!=='touch') cardHover(event.target,event.relatedTarget);
     const target=event.target.closest('[data-tip]');
     if(target && target!==tipTarget && target.classList.contains('talent-node') && performance.now()-treeTick>70) {
       treeTick=performance.now();cue('treeHover');
@@ -2509,7 +2517,10 @@
   }
   for(const host of [root,campDialog]) {
     host.addEventListener('pointerover',pointerTip);
-    host.addEventListener('focusin',event=>showTip(event.target.closest('[data-tip]')));
+    host.addEventListener('focusin',event=>{
+      if(event.target.matches(':focus-visible')) cardHover(event.target,event.relatedTarget);
+      showTip(event.target.closest('[data-tip]'));
+    });
     host.addEventListener('pointerout',event=>{
       if(tipTarget&&!tipTarget.contains(event.relatedTarget)&&!tipTarget.matches(':focus-visible')) hideTip();
     });

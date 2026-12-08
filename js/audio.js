@@ -43,13 +43,14 @@
     }
   };
 
-  function start(source, at, until) {
+  function start(source, at, until, offset) {
     voices.add(source);
     source.onended = () => {
       voices.delete(source);
       source.disconnect();
     };
-    source.start(at);
+    if (offset === undefined) source.start(at);
+    else source.start(at, offset);
     source.stop(until);
   }
 
@@ -72,7 +73,7 @@
     start(oscillator, at, at + duration + 0.01);
   }
 
-  function noise(duration, { delay = 0, filter = 'lowpass', freq = 1200, end = freq, vol = 0.2 } = {}) {
+  function noise(duration, { delay = 0, filter = 'lowpass', freq = 1200, end = freq, vol = 0.2, q = 1, offset = 0 } = {}) {
     const at = ctx.currentTime + delay;
     if (!whiteNoise) {
       whiteNoise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -83,15 +84,21 @@
     source.buffer = whiteNoise;
     const band = ctx.createBiquadFilter();
     band.type = filter;
+    band.Q.value = q;
     band.frequency.setValueAtTime(freq, at);
     if (end !== freq) band.frequency.exponentialRampToValueAtTime(end, at + duration);
     source.connect(band);
     band.connect(envelope(at, duration, vol));
-    start(source, at, at + duration);
+    start(source, at, at + duration, offset);
   }
 
   function arp(notes, step, { dur = 0.12, delay = 0, ...voice } = {}) {
     notes.forEach((n, i) => tone(n, dur, { ...voice, delay: delay + i * step }));
+  }
+
+  function bell(freq, duration, delay, vol) {
+    tone(freq, duration, { delay, vol, type: 'sine' });
+    tone(freq * 2.01, duration * 0.58, { delay, vol: vol * 0.32, type: 'sine' });
   }
 
   const SOUNDS = {
@@ -128,24 +135,48 @@
       noise(0.085, { filter: 'bandpass', freq: 2500, vol: 0.34 });
       tone(534, 0.10, { end: 685, vol: 0.12 });
     },
-    foilPull: () => noise(0.057, { filter: 'bandpass', freq: 4800, end: 2900, vol: 0.37 }),
+    cardHover(tier) {
+      const pitch = [420, 446, 472, 500][tier] || 420;
+      noise(0.041, { filter: 'bandpass', freq: 3400, end: 2250, vol: 0.16, q: 0.8, offset: 0.43 });
+      tone(pitch, 0.047, { end: pitch * 1.26, vol: 0.082, delay: 0.005, type: 'sine' });
+    },
+    cardSelect(tier) {
+      const pitch = [392, 415.3, 440, 466.16][tier] || 392;
+      noise(0.062, { filter: 'bandpass', freq: 2300, end: 920, vol: 0.21, q: 0.65, offset: 0.38 });
+      tone(156, 0.072, { end: 71, vol: 0.15, type: 'sine' });
+      bell(pitch, 0.13, 0.026, 0.13);
+      bell(pitch * 1.5, 0.19, 0.079, 0.12);
+      if (tier >= 2) bell(pitch * 2, 0.27, 0.13, 0.1);
+    },
+    foilPull(progress = 0.5) {
+      const bite = 2300 + 1900 * progress;
+      noise(0.064, { filter: 'bandpass', freq: bite, end: bite * 0.62, vol: 0.22, q: 0.75, offset: 0.54 * progress });
+      noise(0.036, { filter: 'highpass', freq: 4300, end: 6500, vol: 0.12, delay: 0.019, offset: 0.11 });
+    },
     foilReset: () => noise(0.085, { filter: 'bandpass', freq: 3400, end: 1650, vol: 0.28 }),
     tear() {
-      noise(0.125, { filter: 'highpass', freq: 2600, end: 3900, vol: 0.53 });
-      noise(0.15, { filter: 'bandpass', freq: 3100, end: 1300, delay: 0.062, vol: 0.6 });
-      tone(285, 0.088, { end: 148, delay: 0.086, vol: 0.23 });
-      noise(0.12, { filter: 'highpass', freq: 4700, delay: 0.144, vol: 0.18 });
+      noise(0.082, { filter: 'bandpass', freq: 1630, end: 2840, vol: 0.37, q: 0.76, offset: 0.33 });
+      noise(0.115, { filter: 'highpass', freq: 4200, end: 7100, vol: 0.31, delay: 0.022, offset: 0.15 });
+      noise(0.088, { filter: 'bandpass', freq: 2350, end: 1120, vol: 0.46, q: 0.8, delay: 0.078, offset: 0.49 });
+      noise(0.025, { filter: 'highpass', freq: 2900, vol: 0.31, delay: 0.112, offset: 0.57 });
+      tone(166, 0.095, { end: 61, delay: 0.105, vol: 0.16, type: 'sine' });
+      noise(0.18, { filter: 'bandpass', freq: 1320, end: 470, vol: 0.12, q: 0.6, delay: 0.132, offset: 0.21 });
     },
     sealWindup() {
-      noise(0.31, { filter: 'bandpass', freq: 1800, end: 6300, vol: 0.26 });
-      tone(155, 0.32, { end: 350, type: 'sine', vol: 0.18 });
+      noise(0.14, { filter: 'bandpass', freq: 1300, end: 2200, vol: 0.16, q: 0.7, offset: 0.42 });
+      noise(0.078, { filter: 'highpass', freq: 3800, end: 5500, vol: 0.12, delay: 0.058, offset: 0.62 });
     },
     sealBurst() {
-      tone(88, 0.31, { end: 38, type: 'sine', vol: 0.27 });
-      arp([294, 440, 587], 0.045, { delay: 0.05, vol: 0.12, dur: 0.17 });
-      noise(0.22, { filter: 'highpass', freq: 7100, end: 3900, vol: 0.18 });
+      bell(440, 0.21, 0.17, 0.078);
+      bell(659.25, 0.32, 0.225, 0.075);
+      noise(0.14, { filter: 'highpass', freq: 5200, end: 8300, vol: 0.075, delay: 0.193, offset: 0.46 });
     },
-    packOpen: () => arp([392, 523, 784], 0.045, { vol: 0.13, dur: 0.1 }),
+    packOpen() {
+      noise(0.09, { filter: 'bandpass', freq: 1970, end: 3000, vol: 0.17, offset: 0.29 });
+      bell(392, 0.14, 0.024, 0.1);
+      bell(523.25, 0.18, 0.081, 0.1);
+      bell(783.99, 0.23, 0.137, 0.092);
+    },
     packCharge() {
       tone(117,.41,{end:205,type:'sine',vol:.13});
       tone(330,.27,{end:554,type:'sine',vol:.075,delay:.09});
@@ -271,7 +302,25 @@
     camp: () => arp([330, 392, 495], 0.075, { vol: 0.135, dur: 0.19 }),
     mystery: () => arp([294, 415, 369], 0.074, { vol: 0.14, dur: 0.16, type: 'sine' }),
     levelup: () => arp([523, 659, 784, 1046, 1319], 0.086, { vol: 0.16, dur: 0.22 }),
-    victory: () => arp([392, 523, 523, 784, 1046], 0.11, { vol: 0.175, dur: 0.24 }),
+    roomClear() {
+      tone(128, 0.18, { end: 57, vol: 0.18, type: 'sine' });
+      arp([392, 493.88, 587.33], 0.054, { delay: 0.025, vol: 0.12, dur: 0.16 });
+      tone(196, 0.36, { delay: 0.13, type: 'sine', vol: 0.15 });
+      bell(783.99, 0.42, 0.17, 0.15);
+      bell(987.77, 0.34, 0.19, 0.065);
+    },
+    victory() {
+      tone(118, 0.28, { end: 45, vol: 0.23, type: 'sine' });
+      noise(0.21, { filter: 'bandpass', freq: 1160, end: 400, vol: 0.16, q: 0.65, offset: 0.31 });
+      arp([293.66, 392, 493.88, 587.33], 0.089, { delay: 0.04, vol: 0.16, dur: 0.22 });
+      arp([146.83, 196, 293.66], 0.089, { delay: 0.04, type: 'sine', vol: 0.11, dur: 0.25 });
+      for (const note of [98, 146.83, 196, 246.94]) {
+        tone(note, 0.85, { delay: 0.4, type: 'sine', vol: 0.115 });
+      }
+      bell(783.99, 0.82, 0.4, 0.19);
+      bell(987.77, 0.56, 0.47, 0.095);
+      bell(1174.66, 0.6, 0.57, 0.082);
+    },
     defeat: () => arp([392, 349, 311, 196], 0.175, { vol: 0.16, dur: 0.34 }),
     turn: () => arp([392, 587], 0.055, { vol: 0.125, dur: 0.115 }),
     enemyturn: () => arp([277, 185], 0.071, { vol: 0.145, dur: 0.14 }),
@@ -282,8 +331,8 @@
     summon: () => arp([200, 150, 260], 0.066, { vol: 0.15, type: 'sawtooth', dur: 0.12 }),
   };
 
-  sfx.play = (name) => {
+  sfx.play = (name, variant) => {
     if (!effects || muted || !Object.hasOwn(SOUNDS, name)) return;
-    SOUNDS[name]();
+    SOUNDS[name](variant);
   };
 })(typeof window !== 'undefined' ? window : globalThis);
