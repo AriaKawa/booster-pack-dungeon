@@ -12,6 +12,15 @@ function openAndPickFirst(profile,id,random) {
   return A.pickPackReward(profile,0);
 }
 
+function enterShop(profile,seed=10) {
+  if(!profile.run) assert(A.start(profile,0,seed));
+  const run=profile.run;
+  run.floor=run.rooms.findIndex(layer=>layer.some(room=>room.type==='shop'));
+  const room=A.available(run).find(node=>node.type==='shop');
+  assert(room&&A.enter(profile,room.id));
+  return room;
+}
+
 test('twenty hero abilities charge Mana or Energy from damage and spend it on cast', () => {
   const charged=Object.values(A.HEROES).filter(hero=>hero.resource);
   assert.equal(charged.length,20);
@@ -338,15 +347,21 @@ test('56 heroes each have an Ability, a Passive or both, and 120 distinct items'
 test('camp unlocks gate new packs while legacy stock remains usable', () => {
   const p=A.newProfile(), db=new Map(),driver={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
   assert.deepEqual(Object.entries(p.packs).filter(([,stock])=>stock),[]);
-  assert.deepEqual(Object.keys(A.PACKS).filter(id=>A.packUnlocked(p,id)),['vanguard','pathfinders']);
+  assert.deepEqual(A.unlockedPackThemes(p).map(pack=>pack.id),['vanguard']);
+  assert(A.packUnlocked(p,'vanguard-rare')&&A.packUnlocked(p,'vanguard-super-rare'));
   assert(!A.learnCamp(p,'weapons') && !A.buy(p,'weapons'));
   p.cleared=10;
   p.gold=400;
-  for(const id of ['arcana','wilds','weapons','armor','charms']) {
+  const unlocked=['arcana','wilds','weapons','armor','charms'];
+  for(const id of unlocked) {
     assert(A.learnCamp(p,id));
     assert(A.packUnlocked(p,id));
-    assert(A.buy(p,id));
   }
+  enterShop(p);
+  const shelf=Object.keys(A.shopStock(p).packs);
+  assert.equal(shelf.length,3);
+  assert(shelf.every(id=>A.packUnlocked(p,id)&&!A.PACKS[id].starter));
+  for(const id of unlocked) p.packs[id]=1;
   assert.equal(A.campPoints(p),0);
   assert(!A.learnCamp(p,'weapons'));
   for(const [pack,slot] of [['weapons','Weapon'],['armor','Armor'],['charms','Charm']]) {
@@ -451,8 +466,10 @@ test('linear Camp tracks gate later ranks and apply trade and recovery upgrades'
   assert(A.learnCamp(p,'focusRanger'));
   assert(A.learnCamp(p,'provisioner'));
   assert.equal(A.packPrice(p,'vanguard'),60);
+  enterShop(p);
   assert(A.buy(p,'vanguard'));
   assert.equal(p.gold,40);
+  A.endRun(p);
   assert(A.learnCamp(p,'hardening'));
   assert(A.learnCamp(p,'focusTank'));
   assert(A.learnCamp(p,'fieldMedicine'));
@@ -502,10 +519,10 @@ test('cleared rooms and bosses earn Camp Points and drop unlocked packs only', (
       assert(A.begin(p));
       const hp=Object.fromEntries(r.party.map(member=>[member.id,member.hp]));
       assert(A.finish(p,room.id,{won:true,hp}));
-    } else assert(A.utility(p,{treasure:'open',event:'leave',camp:'heal'}[room.type]));
+    } else assert(A.utility(p,{treasure:'open',event:'leave',camp:'heal',shop:'leave'}[room.type]));
     if(r.recent.chest) assert(A.pickChestReward(p,'relic'));
     assert.equal(A.campPoints(p),Math.floor((i+1)/2)+(room.type==='boss'?1:0));
-    assert(r.recent.packs.every(id=>id==='vanguard'));
+    assert(r.recent.packs.every(id=>(A.PACKS[id].theme||id)==='vanguard'||room.type==='boss'&&id==='pathfinders'));
     if(r.mode==='reward') r.mode='map';
   }
   assert.equal(p.run.mode,'end');
@@ -659,7 +676,7 @@ test('changing the starter resets both recruit and gear choices', () => {
   assert.deepEqual(p.party,['cinder',recruit]);
 });
 
-test('owned heroes of any rarity can lead the party and paid packs prioritize new Common heroes', () => {
+test('owned heroes of any rarity can lead the party and starter packs prioritize new Common heroes', () => {
   const p=A.newProfile(),record=new Map(), storage={getItem:k=>record.get(k),setItem:(k,v)=>record.set(k,v)};
   const [common,first,second]=A.starterPool(p),rare='tide',pack='pathfinders';
   p.heroes[common]=p.heroes[rare]=true;
@@ -668,10 +685,12 @@ test('owned heroes of any rarity can lead the party and paid packs prioritize ne
   assert(!A.chooseStarter(p,first));
   p.pity.hero=7;
   p.gold=1000;
+  enterShop(p);
+  assert(!A.buy(p,pack));
+  A.endRun(p);
+  p.packs[pack]=2;
   assert(A.beginDraft(p,0,8));
   assert(A.pickDraft(p,rare));
-  assert(A.buy(p,pack)&&A.buy(p,pack));
-  assert.equal(p.gold,1000-2*A.packPrice(p,pack));
   const pending=A.open(p,pack,()=>0);
   assert.equal(pending.pulls.length,3);
   assert(!p.starters[first]);
@@ -706,12 +725,13 @@ test('owned heroes of any rarity can lead the party and paid packs prioritize ne
   assert(A.heroProgress(active,rare).xp>0);
   A.endRun(active);
 
-  // A previously purchased pack still opens if another reward fills the remaining pool.
+  // A stashed pack still opens if another reward fills the remaining pool.
   const remaining=A.starterPool(active);
   for(const hero of remaining.slice(0,-1)) active.heroes[hero]=true;
   assert.equal(A.starterPool(active).length,1);
-  assert(A.buy(active,pack));
+  enterShop(active);
   assert(!A.buy(active,pack));
+  active.packs[pack]=1;
   active.heroes[remaining.at(-1)]=true;
   assert.equal(A.starterPool(active).length,0);
   const duplicate=openAndPickFirst(active,pack,()=>0);
@@ -749,7 +769,7 @@ test('shop packs offer three distinct cards and grant only the picked option', (
     assert.equal(p.packed,1);
     assert.equal(new Set(draft.pulls.map(card=>card.id)).size,3);
     assert(draft.pulls.every(card=>pack.pool.includes(card.id)));
-    assert(draft.pulls.some(card=>card.rarity>=1));
+    assert(draft.pulls.some(card=>card.rarity>=(pack.tier===2?2:1)));
     assert.deepEqual(owned,before);
     assert.equal(p.shards,0);
     assert.equal(A.pickPackReward(p,3),null);
@@ -760,6 +780,56 @@ test('shop packs offer three distinct cards and grant only the picked option', (
     assert.equal(A.pickPackReward(p,(row+1)%3),null);
     assert.equal(A.open(p,id,A.rng(seed)),null);
   }
+});
+
+test('premium packs cost more, follow theme unlocks, and drop more often on later floors', () => {
+  const qualities=['vanguard','vanguard-rare','vanguard-super-rare'];
+  for(const [tier,seed] of [10,1,2].entries()) {
+    const p=A.newProfile();p.gold=1000;
+    enterShop(p,seed);
+    assert(!A.buy(p,'pathfinders'));
+    assert(!A.buy(p,'arcana-rare')&&!A.buy(p,'arcana-super-rare'));
+    const id=qualities[tier],price=A.packPrice(p,id),gold=p.gold;
+    if(tier) assert(price>A.packPrice(p,qualities[tier-1]));
+    assert(A.buy(p,id));
+    assert.equal(p.gold,gold-price);
+    const saved=A.load({getItem:()=>JSON.stringify(p)});
+    assert.equal(saved.packs[id],1);
+    const roll=A.open(p,id,()=>0);
+    assert.equal(roll.pulls[0].rarity,tier===2?2:1);
+    if(tier===2) assert.equal(p.pity.hero,0);
+    p.reveal=null;
+  }
+  assert(A.packOdds(1)[0][3]>A.packOdds(0)[0][3]);
+  assert(A.packOdds(2)[0][3]>A.packOdds(1)[0][3]);
+  for(let floor=2;floor<=6;floor+=2) {
+    assert(A.packLootOdds(floor)[1]>A.packLootOdds(floor-2)[1]);
+    assert(A.packLootOdds(floor)[2]>A.packLootOdds(floor-2)[2]);
+  }
+  const samples=[[],[]];
+  for(let seed=1;seed<=90;seed++) for(const [i,floor] of [1,6].entries()) {
+    const q=A.newProfile();
+    assert(A.start(q,0,seed));
+    q.xp=A.xpAt(2)-1;
+    q.run.floor=floor;
+    const room=A.available(q.run).find(node=>node.type==='battle');
+    assert(A.enter(q,room.id)&&A.begin(q));
+    const hp=Object.fromEntries(q.run.party.map(member=>[member.id,member.hp]));
+    assert(A.finish(q,room.id,{won:true,hp}));
+    samples[i].push(...q.run.recent.packs.map(id=>A.PACKS[id].tier||0));
+  }
+  const share=sample=>sample.filter(Boolean).length/sample.length;
+  assert(share(samples[1])>share(samples[0])+.2);
+  assert(samples[1].includes(2));
+  const boss=A.newProfile();
+  assert(A.start(boss,0,9));
+  boss.run.floor=7;
+  const final=A.available(boss.run)[0];
+  assert(A.enter(boss,final.id)&&A.begin(boss));
+  const hp=Object.fromEntries(boss.run.party.map(member=>[member.id,member.hp]));
+  assert(A.finish(boss,final.id,{won:true,hp}));
+  assert.equal(boss.packs.pathfinders,1);
+  assert(boss.run.recent.packs.includes('pathfinders'));
 });
 
 test('each eighth unlucky pack guarantees Epic+ and duplicates award shards once', () => {
@@ -836,6 +906,7 @@ test('new recruits, forged gear and bought packs stay marked until the encounter
   const p=A.newProfile();
   assert.deepEqual(p.acquired,{hero:{},gear:{},pack:{}});
   p.gold=300;p.shards=800;
+  enterShop(p);
   assert(A.buy(p,'vanguard'));
   assert(A.buy(p,'vanguard'));
   assert(!A.buy(p,'missing'));
@@ -852,6 +923,7 @@ test('new recruits, forged gear and bought packs stay marked until the encounter
   assert.equal(duplicate.newItem,false);
   assert(!p.acquired.gear[duplicate.id]);
   p.reveal=null;
+  A.endRun(p);
   assert(A.assignParty(p,1,recruit.id));
   assert(A.start(p,0,1));
   assert(A.enter(p,A.available(p.run)[0].id));
@@ -1486,6 +1558,102 @@ test('one relic affects every hero, survives a reload, and new ones drop after e
   assert.deepEqual(loaded.run.relicDrops,[drop]);
 });
 
+test('Pack Shops appear on the route, stock unlocked packs, and persist purchases and a single paid reroll', () => {
+  const p=A.newProfile(),reload=profile=>A.load({getItem:()=>JSON.stringify(profile)});
+  p.gold=1250;
+  assert(!A.buy(p,'vanguard')&&!A.buyShopOffer(p,'gear','g0_0')&&!A.rerollShop(p));
+  for(let seed=1;seed<=25;seed++) {
+    const route=A.route(seed);
+    assert.deepEqual(route.map(row=>row.filter(room=>room.type==='shop').length),[0,1,0,0,0,1,0,0]);
+    assert(route[1].some(room=>room.type==='battle')&&route[5].some(room=>room.type==='battle'));
+  }
+  const legacy=A.newProfile();
+  assert(A.start(legacy,0,10));
+  legacy.run.rooms.flat().filter(room=>room.type==='shop').forEach(room=>{room.type='battle';});
+  legacy.run.floor=1;
+  const midFight=A.available(legacy.run).find(room=>room.type==='battle');
+  assert(A.enter(legacy,midFight.id)&&A.begin(legacy));
+  const continued=reload(legacy);
+  assert.equal(continued.run.selected.type,'battle');
+  assert.deepEqual(continued.run.rooms[1],legacy.run.rooms[1]);
+  assert(continued.run.rooms[5].some(room=>room.type==='shop'));
+
+  const room=enterShop(p),initial=A.shopStock(p),startGold=p.gold;
+  assert.equal(room.floor,1);
+  assert(!A.buy(p,'arcana'));
+  assert(A.buy(p,'vanguard'));
+  assert.equal(p.gold,startGold-A.packPrice(p,'vanguard'));
+  assert.equal(p.packs.vanguard,1);
+  assert.equal(initial.packs.vanguard,2);
+  assert(!A.buy(p,'vanguard-rare'));
+  assert(A.buy(p,'vanguard')&&A.buy(p,'vanguard'));
+  assert.equal(initial.packs.vanguard,0);
+  const soldOutGold=p.gold;
+  assert(!A.buy(p,'vanguard'));
+  assert.equal(p.gold,soldOutGold);
+  const {offers}=initial;
+  const boughtGold=p.gold;
+  assert(A.buyShopOffer(p,'gear',offers.gear));
+  assert.equal(p.gold,boughtGold-A.shopPrice('gear',offers.gear));
+  assert(p.gear[offers.gear]&&!A.buyShopOffer(p,'gear',offers.gear));
+  assert(A.buyShopOffer(p,'boost',offers.boost));
+  assert.deepEqual(p.run.boosts.stash,[offers.boost]);
+  assert(A.buyShopOffer(p,'relic',offers.relic));
+  assert(p.relics[offers.relic]&&A.activeRelics(p.run).includes(offers.relic));
+  const q=reload(p);
+  assert.deepEqual(A.shopStock(q),initial);
+  assert.deepEqual(q.run.boosts.stash,[offers.boost]);
+  assert(A.activeRelics(q.run).includes(offers.relic));
+  assert(!A.buyShopOffer(q,'gear',offers.gear));
+  const beforeReroll=q.gold;
+  q.gold=A.SHOP_REROLL_COST-1;
+  assert(!A.rerollShop(q)&&!A.buy(q,'vanguard'));
+  assert.deepEqual(A.shopStock(q),initial);
+  q.gold=beforeReroll;
+  assert(A.rerollShop(q));
+  assert.equal(q.gold,beforeReroll-A.SHOP_REROLL_COST);
+  const restocked=A.shopStock(q);
+  assert.equal(Object.values(restocked.packs).reduce((sum,count)=>sum+count,0),3);
+  const oldShop=structuredClone(q);
+  delete oldShop.run.shop.packs;
+  const migrated=A.shopStock(reload(oldShop));
+  assert.deepEqual(migrated,restocked);
+  for(const kind of ['gear','boost','relic']) assert.notEqual(restocked.offers[kind],offers[kind]);
+  assert.deepEqual(restocked.sold,[]);
+  const restored=reload(q),beforeLeave=restored.gold;
+  assert.deepEqual(A.shopStock(restored),restocked);
+  assert(!A.rerollShop(restored)&&!A.buyShopOffer(restored,'gear',offers.gear));
+  assert(A.utility(restored,'leave'));
+  assert.equal(restored.gold,beforeLeave);
+  assert(restored.run.visits.includes(room.id)&&restored.run.floor===2);
+  assert(!A.shopStock(restored)&&!A.buy(restored,'vanguard'));
+  assert(A.open(restored,'vanguard',()=>0));
+  restored.run.mode='map';
+  restored.run.floor=5;
+  const later=A.available(restored.run).find(node=>node.type==='shop');
+  assert(A.enter(restored,later.id));
+  assert(A.rerollShop(restored));
+});
+
+test('random shop stock favors Standard packs and improves on later floors', () => {
+  const sample=[[0,0,0],[0,0,0]];
+  for(let seed=1;seed<=160;seed++) for(const [i,floor] of [1,5].entries()) {
+    const p=A.newProfile();
+    assert(A.start(p,0,seed));
+    p.run.floor=floor;
+    const shop=A.available(p.run).find(room=>room.type==='shop');
+    assert(A.enter(p,shop.id));
+    const {packs}=A.shopStock(p);
+    assert.equal(Object.values(packs).reduce((sum,count)=>sum+count,0),3);
+    for(const [id,count] of Object.entries(packs)) {
+      assert(A.packUnlocked(p,id)&&!A.PACKS[id].starter);
+      sample[i][A.PACKS[id].tier||0]+=count;
+    }
+  }
+  for(const [standard,rare,superRare] of sample) assert(standard>rare&&rare>superRare&&superRare>0);
+  assert(sample[1][1]>sample[0][1]&&sample[1][2]>sample[0][2]);
+});
+
 test('a chest offers equipment, a relic, and sometimes a boost, and pays only the selected card', () => {
   const reload=p=>A.load({getItem:()=>JSON.stringify(p)});
   function enterChest(ownGear=false) {
@@ -1604,7 +1772,7 @@ function expedition(seed,difficulty,p=A.newProfile()) {
     const chosen=order.map(type=>available.find(node=>node.type===type)).find(Boolean)||available[0];
     assert(A.enter(p,chosen.id));
     if(r.mode==='event') {
-      assert(A.utility(p,{camp:share<.7?'heal':'train',treasure:'open',event:share<.6?'leave':'offer'}[chosen.type]));
+      assert(A.utility(p,{camp:share<.7?'heal':'train',treasure:'open',event:share<.6?'leave':'offer',shop:'leave'}[chosen.type]));
       if(r.recent.chest) assert(A.pickChestReward(p,'relic'));
     } else {
       do {

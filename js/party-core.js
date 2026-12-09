@@ -192,6 +192,11 @@
         r.relic=r.mode==='battle'?(Object.hasOwn(p.relics,r.relic)?r.relic:null):p.relic;
         r.relicDrops=Array.isArray(r.relicDrops)?[...new Set(r.relicDrops.filter(id=>Object.hasOwn(p.relics,id)))]:[];
         r.foundRelics=Array.isArray(r.foundRelics)?[...new Set(r.foundRelics.filter(id=>r.relicDrops.includes(id)))]:[];
+        if(r.routeVersion===2&&r.mode!=='end') {
+          const nextFloor=['map','reward','loss'].includes(r.mode)?r.floor:r.floor+1;
+          addShopRooms(r.rooms,r.seed,nextFloor);
+        }
+        r.shop=r.mode==='event'&&r.selected?.type==='shop'?restoreShop(p,r):null;
         // Runs saved before the HP multiplier existed hold HP on the old scale; bring them up to it.
         const vitality=Number.isFinite(r.vitality)&&r.vitality>0?r.vitality:1;
         if(vitality!==A.VITALITY) {
@@ -233,14 +238,26 @@
     try { storage.setItem(A.SAVE,JSON.stringify(profile)); return true; } catch (_) { return false; }
   };
 
-  const odds = [[0,.83,.15,.02],[0,0,.90,.10]];
+  // Each row gives the featured card, its pity replacement, then the two other cards.
+  const packOdds=[
+    [[0,.83,.15,.02],[0,0,.90,.10],[1,0,0,0],[.70,.30,0,0]],
+    [[0,.64,.28,.08],[0,0,.78,.22],[.45,.44,.10,.01],[.33,.52,.13,.02]],
+    [[0,0,.74,.26],[0,0,.58,.42],[.12,.64,.21,.03],[.08,.60,.27,.05]],
+  ];
+  A.packOdds=(tier=0,pity=false)=>{
+    const [normal,forced,second,third]=packOdds[tier];
+    return [pity?forced:normal,second,third];
+  };
+  const packLootOdds=[
+    [.90,.09,.01],[.80,.16,.04],[.65,.26,.09],[.44,.38,.18],
+  ];
+  A.packLootOdds=floor=>packLootOdds[Math.min(3,Math.max(0,Math.floor(floor/2)))];
   A.DUPLICATE_RECRUIT_XP = Object.freeze([90,180,300,480]);
   function grantHeroXP(p,id,amount,growth=A.heroProgress(p,id)) {
     const xp=Math.min(A.heroXPMax,growth.xp+amount);
     p.heroGrowth[id]={xp,talents:growth.talents};
     return xp;
   }
-  A.ODDS = odds;
   function rarity(table,random) {
     let roll=random();
     for(let i=0;i<table.length-1;i++) {
@@ -279,7 +296,7 @@
         chances[role]=(chances[role]||0)+probability*focusedWeight(p,key)/total;
       }
     }
-    odds[p.pity.hero===7?1:0].forEach((chance,tier)=>{
+    A.packOdds(pack.tier,p.pity.hero===7)[0].forEach((chance,tier)=>{
       if(!chance) return;
       const candidates=pack.pool.filter(key=>A.HEROES[key].rarity===tier);
       const fresh=candidates.filter(key=>!p.heroes[key]);
@@ -290,11 +307,12 @@
     return chances;
   };
   A.buy = (p,id) => {
-    if(!A.canManage(p)||!A.packUnlocked(p,id)) return false;
-    if(A.PACKS[id].starter&&p.packs[id]>=A.starterPool(p).length) return false;
+    const stock=A.shopStock(p);
+    if(!stock||!A.packUnlocked(p,id)||A.PACKS[id].starter||!stock.packs[id]) return false;
     const price=A.packPrice(p,id);
     if(p.gold<price) return false;
     p.gold-=price;
+    stock.packs[id]--;
     p.packs[id]++;
     p.acquired.pack[id]=(p.acquired.pack[id]||0)+1;
     return true;
@@ -328,19 +346,19 @@
         offers.push(A.select(fresh.length?fresh:available,random));
       }
     } else {
-      const featured=rarity(odds[pity?1:0],random);
+      const [featured,second,third]=A.packOdds(pack.tier,pity);
       const offer=tier=>{
         const available=pack.pool.filter(key=>!offers.includes(key));
         const matches=available.filter(key=>catalog[key].rarity===tier);
-        const candidates=matches.length?matches:available.filter(key=>catalog[key].rarity<=1);
+        const candidates=matches.length?matches:available;
         const fresh=candidates.filter(key=>!owned[key]);
         const pool=fresh.length&&random()<freshChance?fresh:candidates;
         offers.push(kind==='hero'?recruitPick(p,pool,random):A.select(pool,random));
       };
-      offer(featured);
-      offer(0);
-      offer(random()<.7?0:1);
-      p.pity[kind]=featured>=2?0:p.pity[kind]+1;
+      offer(rarity(featured,random));
+      offer(pack.tier?rarity(second,random):0);
+      offer(rarity(third,random));
+      p.pity[kind]=offers.some(id=>catalog[id].rarity>=2)?0:p.pity[kind]+1;
     }
     p.packs[id]--;
     if(p.acquired.pack[id]>1) p.acquired.pack[id]--;
@@ -588,13 +606,21 @@
   A.ROOMS = {
     battle:{name:'Skirmish',icon:'blade'}, elite:{name:'Elite',icon:'shield'},
     treasure:{name:'Treasure chest',icon:'chest'}, camp:{name:'Campfire',icon:'flame'},
-    event:{name:'Strange shrine',icon:'spell'}, boss:{name:'Boss',icon:'crown'},
+    event:{name:'Strange shrine',icon:'spell'}, shop:{name:'Pack Shop',icon:'gold'}, boss:{name:'Boss',icon:'crown'},
   };
   const templates = [
     ['battle','battle'], ['battle','treasure','battle'], ['event','battle','treasure'],
     ['elite','elite'], ['camp','camp','treasure'], ['battle','event','battle'],
     ['elite','battle','battle'], ['boss'],
   ];
+  function addShopRooms(floors,seed,firstOpenFloor=0) {
+    const random=A.rng(seed^0x19e73c4a);
+    for(const floor of [1,5]) {
+      const layer=floors[floor];
+      const room=A.select(layer.filter(node=>node.type==='battle'),random);
+      if(room&&floor>=firstOpenFloor&&!layer.some(node=>node.type==='shop')) room.type='shop';
+    }
+  }
   A.route = (seed) => {
     const random=A.rng(seed);
     const floors=templates.map((types,floor)=>A.shuffle(types,random).map((type,i,layer)=>{
@@ -611,6 +637,7 @@
     const finalists=A.shuffle(Object.keys(A.bosses.catalog).filter(id=>!gatekeepers.includes(id)),branches).slice(0,3);
     floors[7]=[extra(7,0,'boss'),floors[7][0],extra(7,2,'boss')]
       .map((room,lane)=>({...room,bossId:finalists[lane]}));
+    addShopRooms(floors,seed);
     return floors;
   };
   A.available = (run) => {
@@ -648,7 +675,8 @@
     r.selected=room;
     // The encounter stays on this revision through the replay and all retries.
     if(room.bossId||room.type==='boss') r.bossRevision=room.bossId?2:1;
-    r.mode=['battle','elite','boss'].includes(room.type)?'prepare':'event';
+    r.mode=isCombat(room)?'prepare':'event';
+    r.shop=room.type==='shop'?rollShop(p,r):null;
     return true;
   };
   A.runDeploy = (run,id,x,y) => {
@@ -714,15 +742,15 @@
         healthScale:health*(mid?.76:1)*hpFactor};
     });
   };
-  const rewardAmounts={battle:[25,30],elite:[46,46],boss:[110,100],treasure:[46,23],camp:[10,19],event:[29,24]};
+  const rewardAmounts={battle:[25,30],elite:[46,46],boss:[110,100],treasure:[46,23],camp:[10,19],event:[29,24],shop:[0,0]};
   function finishRoom(p,description) {
-    p.acquired=emptyAcquisitions();
     const r=p.run, room=r.selected, multiplier=A.DIFFICULTY[r.difficulty].reward;
+    if(room.type!=='shop') p.acquired=emptyAcquisitions();
     const [baseGold,baseXp]=rewardAmounts[room.type];
     // A hero with a gold passive (the Goblin King) raises every room's payout while in the party.
     const greed=Math.max(0,...r.party.map(h=>A.HEROES[h.id]?.passive?.gold||0));
     const effects=A.relicEffects(r),elite=room.type==='elite'||room.type==='boss';
-    const gold=Math.round((baseGold+room.floor*2)*multiplier*(1+greed))+A.relicTotal(effects,'roomGold')+
+    const gold=room.type==='shop'?0:Math.round((baseGold+room.floor*2)*multiplier*(1+greed))+A.relicTotal(effects,'roomGold')+
       (elite?A.relicTotal(effects,'eliteGold'):0),xp=Math.round(baseXp*multiplier);
     const previous=A.level(p),previousCampPoints=A.campPoints(p);
     p.gold+=gold; p.xp+=xp; p.cleared++; r.gold+=gold; r.xp+=xp;
@@ -733,15 +761,20 @@
       if(A.heroLevel(total)>before.level) heroLevels.push(member.id);
     }
     const packs=[];
-    const unlocked=Object.values(A.PACKS).filter(pack=>!pack.starter&&A.packUnlocked(p,pack.id));
+    const unlocked=A.unlockedPackThemes(p);
+    const packRandom=A.rng(room.seed^0x7643af0b);
+    const dropPack=id=>A.packVariant(id,rarity(A.packLootOdds(room.floor),packRandom));
     const recruits=unlocked.filter(pack=>pack.kind==='hero');
     const equipment=unlocked.filter(pack=>pack.kind==='gear');
-    const bonusPack=pool=>pool[room.seed%pool.length].id;
+    const bonusPack=pool=>dropPack(pool[room.seed%pool.length].id);
     const supplies=equipment.length?equipment:recruits;
-    if(room.type==='elite') packs.push(bonusPack(unlocked));
+    if(room.type==='elite'||(room.type==='battle'&&room.floor>=4&&packRandom()<.12+.07*(room.floor-4))) {
+      packs.push(bonusPack(unlocked));
+    }
     if(room.type==='boss') {
       packs.push(bonusPack(supplies),bonusPack(recruits));
       if(r.difficulty) packs.push(bonusPack(supplies));
+      if(p.packs.pathfinders<A.starterPool(p).length) packs.push('pathfinders');
       p.wins++;
       p.beaten=Math.max(p.beaten,r.difficulty+1);
     }
@@ -750,7 +783,7 @@
       const unowned=Object.keys(A.RELICS).filter(id=>!p.relics[id]);
       if(unowned.length) relicOptions=A.shuffle(unowned,A.rng(room.seed)).slice(0,3);
     }
-    if(A.level(p)>previous) packs.push(unlocked[(A.level(p)+room.seed)%unlocked.length].id);
+    if(A.level(p)>previous) packs.push(dropPack(unlocked[(A.level(p)+room.seed)%unlocked.length].id));
     for(const id of packs) p.packs[id]++;
     const campPoints=A.campPoints(p)-previousCampPoints;
     r.campPoints=(r.campPoints||0)+campPoints;
@@ -778,13 +811,81 @@
     if(!drops.includes(id)) drops.push(id);
     if(!A.activeRelics(r).includes(id)) (r.foundRelics??=[]).push(id);
     r.party.forEach((member,i)=>{member.hp=rescale(member.hp,before[i],A.runMaxHP(r,member));});
-    r.recent.relic=id;
   }
   A.chooseRelic=(p,id)=>{
     const recent=p.run?.recent;
     if(!recent?.relicOptions?.includes(id) || p.relics[id]) return false;
     awardRelic(p,id);
+    recent.relic=id;
     recent.relicOptions=null;
+    return true;
+  };
+  const shopCatalog={gear:A.GEAR,boost:A.BOOST_CARDS,relic:A.RELICS};
+  const shopKinds=Object.keys(shopCatalog);
+  const shopPrices={gear:[39,58,78,108],boost:[32,46,64,85],relic:[65,85,110,145]};
+  A.SHOP_REROLL_COST=25;
+  A.shopPrice=(kind,id)=>shopPrices[kind]?.[shopCatalog[kind]?.[id]?.rarity];
+  A.shopStock=p=>p.run?.mode==='event'&&p.run.selected?.type==='shop'?p.run.shop:null;
+  const shopPackSlots=3;
+  function rollShopPacks(p,room,rerolled) {
+    const random=A.rng(room.seed^(rerolled?0x3d01b6f9:0x407ca5ed));
+    const themes=A.unlockedPackThemes(p);
+    const odds=A.packLootOdds(room.floor);
+    const packs={};
+    let available=[];
+    for(let i=0;i<shopPackSlots;i++) {
+      if(!available.length) available=[...themes];
+      const theme=available.splice(Math.floor(random()*available.length),1)[0].id;
+      const id=A.packVariant(theme,rarity(odds,random));
+      packs[id]=(packs[id]||0)+1;
+    }
+    return packs;
+  }
+  function rollShop(p,run,previous=null) {
+    const random=A.rng(run.selected.seed^(previous?0x1f6a3c9b:0x5e741fbc));
+    const active=A.activeRelics(run);
+    const offers={};
+    for(const kind of shopKinds) {
+      const pool=Object.keys(shopCatalog[kind]).filter(id=>id!==previous?.offers[kind]&&
+        (kind!=='relic'||!active.includes(id)));
+      const fresh=pool.filter(id=>kind==='gear'?!p.gear[id]:kind==='relic'?!p.relics[id]:true);
+      offers[kind]=A.select(fresh.length?fresh:pool,random)||null;
+    }
+    return {offers,sold:[],packs:rollShopPacks(p,run.selected,!!previous),rerolled:!!previous};
+  }
+  function restoreShop(p,run) {
+    const {shop}=run;
+    if(!shop?.offers||!shopKinds.every(kind=>shop.offers[kind]===null||Object.hasOwn(shopCatalog[kind],shop.offers[kind]))) {
+      return rollShop(p,run);
+    }
+    const offers=Object.fromEntries(shopKinds.map(kind=>[kind,shop.offers[kind]]));
+    const sold=Array.isArray(shop.sold)?shopKinds.filter(kind=>offers[kind]&&shop.sold.includes(kind)):[];
+    const rerolled=shop.rerolled===true;
+    const entries=Object.entries(shop.packs||{});
+    const valid=entries.length>0&&entries.length<=shopPackSlots&&entries.every(([id,count])=>
+      A.packUnlocked(p,id)&&!A.PACKS[id].starter&&Number.isInteger(count)&&count>=0)&&
+      entries.reduce((sum,[,count])=>sum+count,0)<=shopPackSlots;
+    const packs=valid?Object.fromEntries(entries):rollShopPacks(p,run.selected,rerolled);
+    return {offers,sold,packs,rerolled};
+  }
+  A.rerollShop=p=>{
+    const stock=A.shopStock(p);
+    if(!stock||stock.rerolled||p.gold<A.SHOP_REROLL_COST) return false;
+    p.run.shop=rollShop(p,p.run,stock);
+    p.gold-=A.SHOP_REROLL_COST;
+    return true;
+  };
+  A.buyShopOffer=(p,kind,id)=>{
+    const stock=A.shopStock(p);
+    if(!stock||!shopKinds.includes(kind)||!id||stock.offers[kind]!==id||stock.sold.includes(kind)||
+      kind==='relic'&&A.activeRelics(p.run).includes(id)) return false;
+    const price=A.shopPrice(kind,id);
+    if(!Number.isFinite(price)||p.gold<price) return false;
+    if(kind==='gear') grantPackReward(p,'gear',id);
+    else if(kind==='relic') awardRelic(p,id);
+    else p.run.boosts.stash.push(id);
+    p.gold-=price;
+    stock.sold.push(kind);
     return true;
   };
   A.study=(p,id)=>{
@@ -809,6 +910,10 @@
       description='+'+e.train+' attack for each hero for the rest of this run.';
       const heal=A.relicTotal(effects,'trainHeal');
       if(heal) {restore(r,heal);description+=' Recovered up to '+pct(heal)+' max HP.';}
+    } else if(type==='shop' && choice==='leave') {
+      if(!A.shopStock(p)) return false;
+      r.shop=null;
+      description='Visited the Pack Shop.';
     } else if(type==='treasure' && choice==='open') {
       const chest=A.rollChest(r,p.gear,p.relics);
       finishRoom(p,'Treasure found.');
@@ -835,8 +940,10 @@
     if(chest.chooseOne) {
       const id=chest[kind];
       if(kind==='gear') chest.shards=grantPackReward(p,'gear',id).shards;
-      else if(kind==='relic') awardRelic(p,id);
-      else run.boosts.stash.push(id);
+      else if(kind==='relic') {
+        awardRelic(p,id);
+        run.recent.relic=id;
+      } else run.boosts.stash.push(id);
     }
     chest.viewed=true;
     return true;

@@ -904,6 +904,8 @@ html,body{background:#120c08}
 .map-icon,.map-seal,.legend-icon{display:block;background:url('assets/ui/map-icons.png') 0 0/400% 200% no-repeat;image-rendering:pixelated}
 .route-node{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;aspect-ratio:1;padding:0;
   border:0;background:none;cursor:default;display:grid;place-items:center;width:clamp(32px,5.1%,57px)}
+img.map-shop-icon{object-fit:contain;background:none;image-rendering:pixelated}
+.route-node .map-shop-icon{padding:12%}
 .route-node .map-icon{width:100%;height:100%;opacity:.78}
 .route-node.boss{width:clamp(38px,6.4%,67px)}
 .route-node.boss .map-icon{opacity:.9}
@@ -1101,12 +1103,8 @@ html,body{background:#120c08}
 }
 #game.management-page :is(.bestiary-family.current,.bestiary-family:hover){border-color:var(--menu-edge);background:var(--menu-hover);color:var(--t-text)}
 #game.management-page .bestiary-family{border-color:var(--menu-edge)}
-/* Shop and its wallet */
+/* Pack stash and collection */
 #game .pack-shop-header h2{font:400 30px/1 'Vault Small',sans-serif;color:var(--t-parchment);letter-spacing:.04em}
-.shop-wallet{display:flex;gap:10px;margin:-8px 0 14px}
-.shop-wallet span{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;background:rgba(0,0,0,.3);box-shadow:var(--t-edge);font:400 20px/1 'Vault Small',sans-serif}
-.shop-wallet .gold{color:#f0c96e}.shop-wallet .shards{color:#e2c7f0}
-.shop-wallet img{width:16px;height:16px}
 /* Upgrade points for the hero in focus */
 .points-badge{display:flex;align-items:center;gap:8px;padding:3px 12px 3px 4px;border:0;border-radius:10px;cursor:pointer;
   background:rgba(0,0,0,.3);box-shadow:var(--t-edge);color:var(--t-muted)}
@@ -1823,13 +1821,64 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
   #game.party-management .starter-slot-loadout small{display:none}
 }
 
-#game .starter-booster .manage-foil{grid-template-rows:minmax(0,1fr) auto;gap:3px}
-#game .starter-booster .manage-foil img{max-height:100%;object-fit:contain}
-#game .starter-pack-name{
-  padding:0 2px 4px;color:#bce1bf;font:400 clamp(14px,1.6vw,18px)/1 'Vault Small',sans-serif
+#game .labeled-booster .manage-foil{grid-template-rows:minmax(0,1fr) auto;gap:3px}
+#game .labeled-booster .manage-foil img{max-height:100%;object-fit:contain}
+#game .stash-pack-label{
+  padding:0 2px 4px;color:var(--pack-light,#bce1bf);font:400 clamp(14px,1.6vw,18px)/1 'Vault Small',sans-serif
 }
-#game .starter-booster .pack-stock{bottom:auto;top:5px}
-/* The camp merchant sells permanent unlock packs. */
+#game .labeled-booster .pack-stock{bottom:auto;top:5px}
+#game.dungeon-shop{
+  min-height:100dvh;color:#f2ecdf;
+  background:linear-gradient(180deg,#14121a69 0%,#18151b83 45%,#151219a3 100%),
+    url('assets/ui/packs-tent.webp') center/cover no-repeat fixed;
+}
+#game.dungeon-shop .top{background:#18151ee8;border-color:#755b6d}
+.dungeon-shop-stock{
+  width:min(1200px,calc(100% - 32px));min-height:calc(100dvh - 55px);margin:auto;
+  display:grid;align-content:center;gap:clamp(13px,2.7dvh,30px);padding:clamp(12px,3dvh,30px) 0;
+}
+.dungeon-shop-packs,.dungeon-shop-specials{display:flex;justify-content:center;align-items:stretch;flex-wrap:wrap;gap:clamp(8px,1.5vw,20px)}
+#game.dungeon-shop .shop-odds{
+  min-height:29px;padding:4px 7px;background:none;box-shadow:none;color:#e8cfba;font-size:14px;
+  text-shadow:0 1px 3px #18121a
+}
+#game.dungeon-shop .shop-odds:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:.22em}
+.shop-pack-quantity{color:#e6cfae;font-size:12px;text-shadow:0 2px 3px #141016}
+.dungeon-shop-pack,.dungeon-shop-loot{
+  position:relative;text-align:center;display:flex;flex-direction:column;align-items:center;
+  color:#f6ebdd;min-width:0;
+}
+.dungeon-shop-pack{width:clamp(112px,12vw,145px);gap:5px;min-height:180px}
+.dungeon-shop-pack h3,.dungeon-shop-loot h3{margin:0;font:400 20px/1.1 'Vault Small',sans-serif;color:#f7ead4}
+.dungeon-shop-pack h3{min-height:2.15em;display:grid;place-items:center;color:var(--pack-light);text-shadow:0 2px #181219}
+.dungeon-shop-foil{
+  width:clamp(54px,7.5dvh,78px);height:clamp(73px,11dvh,105px);object-fit:contain;image-rendering:pixelated;
+  filter:drop-shadow(0 8px 9px #110d137f)
+}
+.dungeon-shop-pack[data-quality="1"] .dungeon-shop-foil{filter:drop-shadow(0 0 8px #74b8e15c) drop-shadow(0 8px 8px #110d137f)}
+.dungeon-shop-pack[data-quality="2"] .dungeon-shop-foil{filter:drop-shadow(0 0 12px #ba78fa99) drop-shadow(0 8px 8px #110d137f)}
+.dungeon-shop-loot{
+  flex:0 1 235px;min-width:155px;min-height:158px;padding:4px 10px;gap:6px;
+  text-shadow:0 2px 3px #141016,0 0 9px #141016
+}
+.dungeon-shop-loot.sold{opacity:.65}
+.shop-loot-art{width:clamp(36px,6dvh,66px);height:clamp(36px,6dvh,66px);object-fit:contain;image-rendering:pixelated}
+.shop-type{color:var(--rarity,#e4c8ad);font:400 15px/1 'Vault Small',sans-serif;letter-spacing:.04em}
+.shop-item-effect{display:grid;gap:2px;margin-bottom:5px;font:13px/1.33 'Segoe UI',sans-serif;color:#e7dce5}
+.dungeon-shop-loot .shop-price{margin-top:auto}
+#game.dungeon-shop .shop-price,#game.dungeon-shop .shop-reroll{
+  color:#f5d8a0;background:none;box-shadow:none;text-shadow:0 2px 3px #141016;
+  padding:5px 12px;min-height:32px;min-width:72px
+}
+#game.dungeon-shop .shop-open{padding:3px 8px;min-height:0;background:none;box-shadow:none;color:#eaddce}
+#game.dungeon-shop .shop-leave{color:#2a202b;background:#e7d1a9;padding:7px 19px}
+#game.dungeon-shop :is(.shop-price,.shop-reroll,.shop-open):not([aria-disabled="true"],:disabled):is(:hover,:focus-visible){background:none;color:#fff0cd;text-decoration:underline;text-underline-offset:.22em}
+#game.dungeon-shop :is(.shop-price,.shop-reroll)[aria-disabled="true"]{opacity:.52;cursor:default}
+.dungeon-shop-controls{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:750px;width:100%;margin:auto}
+@media(max-width:590px){
+  .dungeon-shop-loot{flex:1 1 142px}
+  .dungeon-shop-pack{min-height:155px}
+}
 /* Camp shop popups */
 #camp-starter-dialog:is(.camp-packs,.camp-armory){
   width:min(88vw,820px);padding:clamp(8px,1.1vw,16px);color:#f1e7cf
@@ -1854,13 +1903,6 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
     url('assets/ui/packs-tent.webp') center/cover no-repeat #19171a;
   color:var(--merchant-text)
 }
-.camp-packs .merchant-gold{
-  position:absolute;left:0;top:10px;
-  font:400 clamp(19px,2vw,26px)/1 'Vault Small',sans-serif;
-  text-shadow:0 2px 3px #141015
-}
-.camp-packs .merchant-gold .gold{color:var(--merchant-accent)}
-.camp-packs .merchant-gold .icon{width:15px;height:15px}
 .camp-packs .merchant-stock{
   display:grid;align-content:center;justify-items:center;gap:12px;
   padding:clamp(18px,5dvh,46px) 4px clamp(12px,3dvh,26px);margin:0 auto
@@ -1874,18 +1916,11 @@ body:has(#game.party-management) #party-tooltip[data-tone=available] em{color:#e
   font:400 clamp(23px,3.1vw,36px)/1 'Vault Small',sans-serif;color:#f7efe2
 }
 .camp-packs .merchant-offer p{color:#e4d9d1;margin:0;font:15px/1.4 'Segoe UI',sans-serif}
-.camp-packs .merchant-price{display:flex;min-height:38px;align-items:center;gap:10px;margin-top:4px}
-.camp-packs .merchant-price>span{color:#e4d9d1;font-size:13px}
-.camp-packs :is(.merchant-buy,.merchant-seal){
+.camp-packs .merchant-seal{
   border:0;background:none;box-shadow:none;clip-path:none;padding:5px 9px;
   color:var(--merchant-text);text-shadow:0 2px #171219,0 0 8px #19121a;
   font:400 clamp(19px,2vw,25px)/1.05 'Vault Small',sans-serif
 }
-.camp-packs .merchant-buy:not([aria-disabled=true]):is(:hover,:focus-visible){
-  color:var(--merchant-accent);text-decoration:underline;text-underline-offset:.18em
-}
-.camp-packs .merchant-buy{color:var(--merchant-accent)}
-.camp-packs .merchant-buy[aria-disabled=true]{color:#d2c8bb;cursor:default}
 .camp-packs .merchant-seal{
   position:relative;display:grid;justify-items:center;align-content:center;gap:8px;
   width:min(210px,100%);height:clamp(148px,31dvh,243px);padding:8px 10px 26px

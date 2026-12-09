@@ -51,7 +51,7 @@
   function music() {
     if(!sfx.ctx()) return;
     const tracks={hub:'title',difficulty:'title',packs:'hub',merchant:'hub',party:'hub',opening:'hub',starterDraft:'hub',combatReward:'dungeon',roster:'hub',gear:'hub',talents:'hub',relics:'hub',
-      map:'dungeon',prepare:'dungeon',event:'dungeon',reward:'dungeon',loss:'dungeon',retry:'dungeon',battle:p.run?.selected?.type==='boss'?'boss':'battle',end:p.run?.won?'hub':null};
+      map:'dungeon',prepare:'dungeon',event:'dungeon',dungeonShop:'hub',reward:'dungeon',loss:'dungeon',retry:'dungeon',battle:p.run?.selected?.type==='boss'?'boss':'battle',end:p.run?.won?'hub':null};
     B.music.play(p.settings.music && !p.settings.muted ? tracks[state.screen]||null : null);
   }
   function awake(event) { if(event.isTrusted && sfx.unlock()) music(); }
@@ -111,7 +111,7 @@
   const managementTabs={roster:'collection',gear:'collection',bestiary:'collection',packs:'packs',party:'party',talents:'upgrade',
     relics:'relics'};
   const currentTab=name=>Object.hasOwn(managementTabs,name)?managementTabs[name]:null;
-  const packShopRoute=name=>name==='merchant'||!!currentTab(name);
+  const packShopRoute=name=>name==='merchant'||(name==='dungeonShop'&&!!A.shopStock(p))||!!currentTab(name);
   function partyStrip() {
     return '<div class="manage-party" aria-label="Active party">'+p.party.map((id,i)=>{
       const hero=A.HEROES[id],g=A.heroProgress(p,id),member=p.run?.party[i];
@@ -200,7 +200,7 @@
   function show(name,options) {
     const request=++campOverlayRequest;
     if(['difficulty','party','starterDraft'].includes(name)) routeArtURLs.forEach(prepareCampArt);
-    const pending=pendingCampArt(name==='difficulty'?[difficultyBackdropURL]:name==='map'?routeArtURLs:[]);
+    const pending=pendingCampArt(name==='difficulty'?[difficultyBackdropURL]:name==='map'?routeArtURLs:name==='dungeonShop'?[campPacksURL]:[]);
     if(pending.length) {
       Promise.all(pending.map(asset=>asset.loaded)).then(()=>{
         if(request===campOverlayRequest) showScreen(name,options);
@@ -226,6 +226,7 @@
     };
     if(name==='hub') A.media.retainMonsters([]);
     if(name==='map') {
+      prepareCampArt(campPacksURL);
       A.media.retainMonsters([]);
       const run=p.run;
       A.media.warmParty(run).catch(()=>{});
@@ -382,7 +383,7 @@
   applyDisplay();
   function help() {
     modal('How to play',`<div class="guide">
-      <p><b>Recruit.</b> Click the seated hero at camp to choose an unlocked starter. Equip them in the Armory, or choose a Common item from the free Starter Equipment Pack. The Starter Recruit Pack in the shop unlocks more starting heroes. You can add recruited allies at deployment. Use Upgrades to unlock more recruit packs and separate packs for Weapons, Armor and Charms. Each pack shows three cards. Choose one to keep. Standard recruit and equipment packs include a Rare-or-better option. Common recruits and equipment can be crafted with shards.</p>
+      <p><b>Recruit.</b> Click the seated hero at camp to choose an unlocked starter. Equip them in the Armory, or choose a Common item from the free Starter Equipment Pack. Win Starter Recruit Packs from expedition bosses to unlock more starting heroes. Buy themed packs and supplies at Pack Shop rooms on the dungeon map. You can add recruited allies at deployment. Use Upgrades to unlock more recruit packs and separate packs for Weapons, Armor and Charms. Each pack shows three cards. Choose one to keep. Standard recruit and equipment packs include a Rare-or-better option. Common recruits and equipment can be crafted with shards.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
       <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage. You have three lives. A loss costs one life, marks the room on your map, and advances the route. You can retry the final boss while you still have lives. The third loss ends the expedition.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Every two cleared rooms and each boss win earn a Camp Point. Spend them between expeditions. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicate recruits grant XP to that hero. Duplicates also award shards you can spend to craft a hero or item or to study.</p>
@@ -581,46 +582,31 @@
     set(`${top('Expedition')}${heading('Choose difficulty','Eight rooms. Rewards from cleared rooms are kept.')}
       <div class="difficulty-grid">${options}</div>`,'camp-page');
   }
-  const wallet=()=>currency('Gold',p.gold,'gold')+currency('Shards',p.shards,'shards');
-  function packOffer(pack,merchant=false) {
-    const {id}=pack,available=p.packs[id],locked=!A.canManage(p),unlocked=A.packUnlocked(p,id),price=A.packPrice(p,id);
-    const startersLeft=pack.starter?A.starterPool(p).length:null;
-    const starterFull=pack.starter&&available>=startersLeft;
-    const openingThisPack=merchant&&p.reveal?.pack===id;
-    const title=openingThisPack?'Continue opening '+pack.name:available?'Open '+pack.name:pack.name;
-    const summary=pack.starter?pack.caption+' · '+startersLeft+' remaining.':
-      available?available+' unopened · '+pack.caption+'.':pack.caption+' · Buy for '+price+' gold.';
+  function packStashTile(pack,permanent=false) {
+    const {id}=pack,stock=p.packs[id],pending=p.reveal?.pack===id;
+    const title=(pending?'Continue opening ':'Open ')+packTitle(pack);
+    const attrs=tipAttrs(title,pack.caption,acquired('pack',id))+' data-id="'+id+'" '+
+      (!A.canManage(p)||(!stock&&!pending)||p.reveal&&!pending?'aria-disabled="true"':'');
     const art='<img class="foil" src="'+A.packURL(id)+'" alt="">';
-    const priceLabel=pack.starter&&startersLeft===0?'All unlocked':
-      (merchant?'Buy ':'')+icon('gold','icon inline-icon')+price;
-    const buy=unlocked?button('buy',priceLabel,merchant?'merchant-buy':'manage-icon pack-buy',
-      tipAttrs('Buy '+pack.name,starterFull?'All remaining starters are accounted for.':price+' gold · '+summary)+' data-id="'+id+'" '+
-      (locked||p.gold<price||starterFull?'aria-disabled="true"':'')):'<span class="pack-buy pack-stashed">Stash only</span>';
-    const otherPending=merchant&&p.reveal&&!openingThisPack;
-    const openAttrs=tipAttrs(title,summary,acquired('pack',id))+' data-id="'+id+'" '+
-      (locked||(!available&&!openingThisPack)||otherPending?'aria-disabled="true"':'');
-    if(merchant) {
-      const display=available||openingThisPack?button('open',art+'<span class="merchant-open-label">'+
-        (openingThisPack?'Continue opening':'Open pack')+'</span>','merchant-seal',openAttrs):
+    if(permanent) {
+      const label=pending?'Continue opening':'Open pack';
+      const cover=stock||pending?button('open',art+'<span class="merchant-open-label">'+label+'</span>','merchant-seal',attrs):
         '<div class="merchant-seal">'+art+'</div>';
-      return `<article class="merchant-offer" data-pack="${id}">
-        ${display}<h2>${pack.name}</h2>
-        <p>Choose one Common starter to unlock permanently.</p>
-        <div class="merchant-price">${buy}${available?`<span>${available} unopened</span>`:''}</div>
-      </article>`;
+      return `<article class="merchant-offer" data-pack="${id}">${cover}<h2>${pack.name}</h2>
+        <p>${stock?plural(stock,'unopened pack'):'Earn Starter Recruit Packs by defeating expedition bosses.'}</p></article>`;
     }
-    const foil=art+(pack.starter?'<span class="starter-pack-name">Starter Recruit</span>':'')+
-      (available?'<span class="pack-stock" aria-hidden="true">'+available+'</span>':'');
-    return '<article class="manage-booster'+(pack.starter?' starter-booster':'')+'">'+buy+
-      button('open',foil,'manage-icon manage-foil',openAttrs)+'</article>';
+    const label=pack.starter?'Starter Recruit':pack.tier?A.PACK_TIERS[pack.tier]:'';
+    const foil=art+(label?'<span class="stash-pack-label">'+label+'</span>':'')+
+      (stock?'<span class="pack-stock" aria-hidden="true">'+stock+'</span>':'');
+    return '<article class="manage-booster'+(label?' labeled-booster':'')+'" '+packPalette(pack)+'>'+
+      button('open',foil,'manage-icon manage-foil',attrs)+'</article>';
   }
-  function packShop() {
-    const packs=Object.values(A.PACKS).filter(pack=>A.packUnlocked(p,pack.id)||p.packs[pack.id]).map(pack=>packOffer(pack)).join('');
-    return '<div class="pack-shop-header"><h2>Shop</h2>'+
+  function packStash() {
+    const packs=Object.values(A.PACKS).filter(pack=>p.packs[pack.id]||p.reveal?.pack===pack.id);
+    return '<div class="pack-shop-header"><h2>Pack stash</h2>'+
       symbol('odds','idol','Pack odds','Recruit pity '+p.pity.hero+'/7 · Equipment pity '+p.pity.gear+'/7.')+'</div>'+
-      '<div class="shop-wallet">'+wallet()+'</div>'+
-      '<div class="manage-booster-grid">'+packs+'</div>'+
-      button('campUpgrades','Upgrades','small shop-camp-tree','aria-haspopup="dialog" aria-controls="camp-starter-dialog" aria-expanded="false"')+
+      (packs.length?'<div class="manage-booster-grid">'+packs.map(pack=>packStashTile(pack)).join('')+'</div>':
+        '<p>Buy packs at a Pack Shop during an expedition.</p>')+
       (p.reveal?'<div class="manage-pack-tools">'+symbol('resumePack','cards','Continue pack reveal')+'</div>':'');
   }
   const plural=(n,word)=>n+' '+word+(n===1?'':'s');
@@ -709,22 +695,21 @@
     const add=A.canAddHero(p)?button('addSlot','<span aria-hidden="true">+</span>','manage-icon add-hero',tipAttrs('Add hero')):'';
     manageScreen('party','<div class="party-board"><div class="hero-slots">'+slots+'</div>'+add+boostButton()+'</div>');
   }
-  const shop=()=>manageScreen('packs','<section class="pack-shop pack-market" aria-label="Pack shop">'+packShop()+'</section>');
+  const shop=()=>manageScreen('packs','<section class="pack-shop pack-market" aria-label="Pack stash">'+packStash()+'</section>');
   const permanentPackCount=()=>permanentPacks.reduce((count,pack)=>count+p.packs[pack.id],0);
-  const merchantGold=()=>currency('Gold',p.gold,'gold');
   function merchantStock() {
     const pending=p.reveal&&!A.PACKS[p.reveal.pack]?.starter?
       '<p class="merchant-pending">Finish your open pack in Party before opening another.</p>':'';
-    return '<div class="merchant-offers">'+permanentPacks.map(pack=>packOffer(pack,true)).join('')+'</div>'+pending;
+    return '<div class="merchant-offers">'+permanentPacks.map(pack=>packStashTile(pack,true)).join('')+'</div>'+pending;
   }
-  function campShopHeader(id,title,tools='') {
-    return `<header class="camp-shop-header"><h2 id="${id}">${title}</h2>${tools}
+  function campShopHeader(id,title) {
+    return `<header class="camp-shop-header"><h2 id="${id}">${title}</h2>
       <button type="button" class="camp-starter-close" data-act="closeCampOverlay" aria-label="Close ${title.toLowerCase()}" autofocus>×</button></header>`;
   }
   function openCampPacks(trigger) {
     campOverlayMode('camp-packs');
     campDialog.innerHTML=`<div class="camp-shop-surface">
-      ${campShopHeader('camp-packs-title','Packs',`<div class="merchant-gold">${merchantGold()}</div>`)}
+      ${campShopHeader('camp-packs-title','Packs')}
       <section class="merchant-stock" aria-label="Permanent unlock packs">${merchantStock()}</section></div>`;
     showCampOverlay(trigger,'camp-packs-title',[campPacksURL,...permanentPacks.map(pack=>A.packURL(pack.id))]);
     prepareCampArt('assets/ui/pack-vault.webp');
@@ -734,43 +719,34 @@
     openCampPacks(root.querySelector('[data-act="campPacks"]'));
   }
   const inCampPacks=()=>campDialog.open&&campDialog.classList.contains('camp-packs');
-  function refreshCampWallet() {
-    root.querySelector('.hub-stats .gold b').textContent=p.gold;
-    const count=root.querySelector('[data-act="campPacks"] .bubble');
-    const stock=permanentPackCount();
-    count.textContent=stock;
-    count.hidden=!stock;
-  }
-  function refreshShop(control) {
-    const inTent=inCampPacks();
-    const rail=inTent?campDialog.querySelector('.merchant-stock'):root.querySelector('.pack-shop');
-    const restore=control.matches(':focus-visible');
-    hideTip();
-    rail.innerHTML=inTent?merchantStock():packShop();
-    if(inTent) {
-      campDialog.querySelector('.merchant-gold').innerHTML=merchantGold();
-      refreshCampWallet();
-    }
-    if(restore) rail.querySelector('[data-act="buy"][data-id="'+control.dataset.id+'"]')?.focus({preventScroll:true});
-  }
   function odds() {
     const roles=Object.keys(A.ROLES);
-    const rows=Object.values(A.PACKS).filter(pack=>pack.kind==='hero'&&!pack.starter&&(A.packUnlocked(p,pack.id)||p.packs[pack.id])).map(pack=>{
+    const inShop=state.screen==='dungeonShop'&&A.shopStock(p);
+    const tierNumbers=[0,1,2];
+    const percent=value=>Math.round(value*1000)/10+'%';
+    const rows=Object.values(A.PACKS).filter(pack=>pack.kind==='hero'&&!pack.starter&&
+      (!inShop||Object.hasOwn(inShop.packs,pack.id))&&(A.packUnlocked(p,pack.id)||p.packs[pack.id])).map(pack=>{
       const chances=A.recruitOdds(p,pack.id);
-      return '<tr><th>'+pack.name+'</th>'+roles.map(role=>{
-        const pct=(chances[role]||0)*100;
-        return '<td>'+(pct?Math.round(pct*10)/10+'%':'—')+'</td>';
-      }).join('')+'</tr>';
+      return '<tr><th>'+html(pack.name)+'</th>'+roles.map(role=>'<td>'+(chances[role]?percent(chances[role]):'—')+'</td>').join('')+'</tr>';
     }).join('');
-    modal('Pack odds',`<p>Choose one of three cards. The featured card uses the odds below. The other two are Common or Rare. Recruit and equipment packs track pity separately. After seven packs of one kind without an Epic or Legendary option, the eighth guarantees one.</p>
-    <table><thead><tr><th>Rarity</th><th>Featured</th><th>Featured with pity</th><th>Duplicate shards</th><th>Duplicate recruit XP</th></tr></thead><tbody>
-    ${A.RARITIES.map((r,i)=>`<tr><th style="color:${r.color}">${r.name}</th>${A.ODDS.map(t=>`<td>${Math.round(t[i]*1000)/10}%</td>`).join('')}<td>${r.shards}</td><td>${A.DUPLICATE_RECRUIT_XP[i]}</td></tr>`).join('')}</tbody></table>
-    <p>Each Starter Recruit Pack offers Common heroes, prioritizing starters you haven’t unlocked. Recruit pity ${p.pity.hero}/7 · Equipment pity ${p.pity.gear}/7</p>
-    <h3>Featured recruit by role</h3><p>Featured recruit odds reflect your collection, pity and Camp focus. ${p.campFocus?'Active focus · '+html(p.campFocus):'No active focus.'}</p>
-    <div class="pack-role-odds"><table><thead><tr><th>Pack</th>${roles.map(role=>'<th>'+role+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>`);
+    const slots=['Featured','Second','Third','Featured with pity'];
+    const tiers=tierNumbers.map(tier=>{
+      const tables=[...A.packOdds(tier),A.packOdds(tier,true)[0]];
+      return `<h3>${A.PACK_TIERS[tier]}</h3><table><thead><tr><th>Card</th>${A.RARITIES.map(r=>`<th style="color:${r.color}">${r.name}</th>`).join('')}</tr></thead>
+        <tbody>${tables.map((table,i)=>`<tr><th>${slots[i]}</th>${table.map(chance=>`<td>${percent(chance)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    }).join('');
+    const stockOdds=inShop?A.packLootOdds(p.run.selected.floor):null;
+    modal('Pack odds',`${stockOdds?`<p>Each shop slot · ${stockOdds.map((chance,tier)=>A.PACK_TIERS[tier]+' '+percent(chance)).join(' · ')}</p>`:''}
+    <p>Choose one of three cards. Recruit and equipment packs track pity separately. Seven packs without an Epic or Legendary option guarantee one on the eighth.</p>
+    ${tiers}
+    <p>Recruit pity ${p.pity.hero}/7 · Equipment pity ${p.pity.gear}/7</p>
+    <h3>Featured recruit by role</h3><p>Featured odds reflect your collection, pity and Camp focus. ${p.campFocus?'Active focus · '+html(p.campFocus):'No active focus.'}</p>
+    <div class="pack-role-odds"><table><thead><tr><th>Pack</th>${roles.map(role=>'<th>'+role+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    <h3>Duplicates</h3><table><thead><tr><th>Rarity</th><th>Shards</th><th>Recruit XP</th></tr></thead>
+      <tbody>${A.RARITIES.map((r,i)=>`<tr><th style="color:${r.color}">${r.name}</th><td>${r.shards}</td><td>${A.DUPLICATE_RECRUIT_XP[i]}</td></tr>`).join('')}</tbody></table>`);
   }
   const reducePackMotion=matchMedia('(prefers-reduced-motion: reduce)');
-  const packTitle=pack=>pack.starter?pack.name:pack.name+' pack';
+  const packTitle=pack=>pack.starter?pack.name:pack.name+' Pack';
   const packPalette=pack=>`style="--pack-light:${pack.light};--pack-color:${pack.color}"`;
   function opening(source=null) {
     const pending=p.reveal, pack=A.PACKS[pending?.pack||state.pack];
@@ -782,7 +758,7 @@
       return;
     }
     sealedPack(pack,packTitle(pack),'Open pack',
-      button('go',state.packReturn==='merchant'?'Back to packs':'Back to shop','small return-packs','data-to="'+state.packReturn+'"'),'quickOpen',
+      button('go',state.packReturn==='dungeonShop'?'Back to shop':'Back to packs','small return-packs','data-to="'+state.packReturn+'"'),'quickOpen',
       ()=>openReward(pack),tear=>opening(tear));
   }
   function sealedPack(pack,label,title,back,quick,open,deal) {
@@ -1067,7 +1043,7 @@
     }).join('');
     const gains=chosen?[chosen.shards?'+'+chosen.shards+' shards':'',chosen.heroXP?'+'+chosen.heroXP+' XP':''].filter(Boolean).join(' · '):'';
     const fromTent=state.packReturn==='merchant';
-    const back=fromTent?'packs':state.packReturn==='packs'?'shop':state.packReturn==='gear'?'equipment':currentTab(state.packReturn);
+    const back=state.packReturn==='dungeonShop'?'shop':fromTent||state.packReturn==='packs'?'packs':state.packReturn==='gear'?'equipment':currentTab(state.packReturn);
     const actions=choosing?'':button('donePack','Back to '+back,'primary')+
       (p.packs[pack.id]?button('another','Open another','',`data-id="${pack.id}"`):'')+
       (fromTent?'':button('finds',hero?'View recruits':'View armory'));
@@ -1401,7 +1377,7 @@
       return;
     }
     const pack=A.combatPack(p);
-    show(pack?.opened&&!pack.viewed?'combatReward':r.mode==='map'?'party':r.mode);
+    show(pack?.opened&&!pack.viewed?'combatReward':r.mode==='map'?'party':A.shopStock(p)?'dungeonShop':r.mode);
   }
   const routeLink=(a,b,layer)=>Math.abs(a.lane-b.lane)<=1 || b.type==='boss' || !layer.some(q=>Math.abs(q.lane-a.lane)<=1);
   // Map icon cells in assets/ui/map-icons.png (4 x 2).
@@ -1414,6 +1390,7 @@
     'M6 11 Q27 11 49 16 Q53 17 47 19 L8 22 Q3 23 8 24 L46 25 Q52 25 49 28 L7 35 Q3 36 9 37 L49 38 L31 45',
   ];
   const mapIcon=(name,cls='map-icon')=>{
+    if(name==='shop') return icon('gold',cls+' map-shop-icon');
     const i=MAP_ICONS[name];
     return `<i class="${cls}" style="background-position:${(i%4)/3*100}% ${Math.floor(i/4)*100}%" aria-hidden="true"></i>`;
   };
@@ -1498,7 +1475,7 @@
         ${ok||bossId?`<span class="route-label">${html(name)}</span>`:''}</button>`;
     }).join('');
     const entrance=`<span class="route-entrance" style="--x:${start[0]}%;--y:${start[1]}%">${mapIcon('entrance','map-seal')}</span>`;
-    const legend=['battle','elite','treasure','camp','event','boss'].map(type=>`<li>${mapIcon(type,'legend-icon')}<span>${A.ROOMS[type].name}</span></li>`).join('');
+    const legend=['battle','elite','treasure','camp','event','shop','boss'].filter(type=>type!=='shop'||r.rooms.some(layer=>layer.some(room=>room.type==='shop'))).map(type=>`<li>${mapIcon(type,'legend-icon')}<span>${A.ROOMS[type].name}</span></li>`).join('');
     const relicCount=A.activeRelics(r).length;
     const boons=[relicCount&&plural(relicCount,'active relic'),r.ward&&'Ward +'+r.ward+' Shield',r.trained&&'Trained +'+r.trained*A.ROOM_EFFECTS.train+' attack'].filter(Boolean);
     const floor='Floor '+Math.min(r.rooms.length,r.floor+1)+' of '+r.rooms.length;
@@ -1872,7 +1849,7 @@
   function battleWorker() {
     if(worker||workerFailed||typeof Worker!=='function') return worker;
     try {
-      worker=new Worker('js/party-sim-worker.js?v=treasure1');
+      worker=new Worker('js/party-sim-worker.js?v=rolled-shop1');
       const stop=()=>{
         workerFailed=true;
         worker?.terminate();worker=null;
@@ -2147,6 +2124,7 @@
   function supportRoom() {
     const room=p.run.selected, t=room.type;
     if(t==='treasure'){treasureRoom();return;}
+    if(t==='shop'){expeditionShop();return;}
     const e=A.ROOM_EFFECTS,pct=n=>Math.round(n*100)+'%';
     const effects=A.relicEffects(p.run),heal=key=>A.relicTotal(effects,key);
     const messages={
@@ -2162,6 +2140,64 @@
       ${scene({camp:'camp',event:'shrine',treasure:'cache'}[t])}<h1>${name}</h1>
       <div class="choice-list">${choices.map(([id,label,detail])=>`<button class="choice" data-act="utility" data-id="${id}"><b>${label}</b><span>${detail}</span></button>`).join('')}</div>
       </div>`,'dungeon-page result-page');
+  }
+
+  const shopCoin=price=>icon('gold','icon inline-icon')+' '+price;
+  function shopPackTile(pack,quantity) {
+    const {id}=pack,price=A.packPrice(p,id),stock=p.packs[id];
+    const name=packTitle(pack),buyName=quantity?'Buy '+name+' for '+price+' gold':name+' sold out';
+    const opening=p.reveal?.pack===id;
+    return `<article class="dungeon-shop-pack" data-pack="${id}" data-quality="${pack.tier||0}" ${packPalette(pack)}>
+      <img class="dungeon-shop-foil" src="${A.packURL(id)}" alt="">
+      <h3>${html(name)}</h3>
+      ${button('buy',quantity?shopCoin(price):'Sold out','shop-price',tipAttrs(buyName,pack.caption+' · '+(pack.tier===2?'Epic or better guaranteed':'Rare or better guaranteed'))+
+        ' data-id="'+id+'" '+(!quantity||p.gold<price?'aria-disabled="true"':''))}
+      ${quantity>1?`<small class="shop-pack-quantity">${quantity} left</small>`:''}
+      ${stock||opening?button('open',opening?'Continue opening':'Open ('+stock+')','shop-open',
+        'data-id="'+id+'" '+(p.reveal&&!opening?'disabled':'')):''}
+    </article>`;
+  }
+  function shopLootTile(kind,name,stock) {
+    const id=stock.offers[kind];
+    if(!id) return `<article class="dungeon-shop-loot sold"><span class="shop-type">${name}</span><p>Sold out</p></article>`;
+    const item=(kind==='gear'?A.GEAR:kind==='boost'?A.BOOST_CARDS:A.RELICS)[id];
+    const price=A.shopPrice(kind,id),sold=stock.sold.includes(kind)||(kind==='relic'&&A.activeRelics(p.run).includes(id));
+    const art=kind==='gear'?itemArt(id,'gear','shop-loot-art'):icon(item.icon,'shop-loot-art');
+    const shards=kind==='gear'&&p.gear[id]&&A.RARITIES[item.rarity].shards;
+    const details=kind==='gear'?html(gearText(item))+(item.trigger?'<span>'+html(A.TRIGGERS[item.trigger])+'</span>':'')+
+      (shards?'<span>Duplicate · +'+shards+' shards</span>':''):
+      kind==='boost'?boostLines(item):'';
+    const tooltip=kind==='relic'?` data-tip="${attr(item.name)}" data-explain="${attr(item.text)}"`:'';
+    const purchase=sold?item.name+' sold out':'Buy '+item.name+' for '+price+' gold';
+    return `<article class="dungeon-shop-loot${sold?' sold':''}" ${rarity(item.rarity)}${tooltip}>
+      <span class="shop-type">${A.RARITIES[item.rarity].name} · ${name}</span>${art}
+      <h3>${html(item.name)}</h3>${details?`<div class="shop-item-effect">${details}</div>`:''}
+      ${button('buyShopOffer',sold?'Sold out':shopCoin(price),'shop-price',
+        `data-kind="${kind}" data-id="${id}" aria-label="${attr(purchase)}"${tooltip} ${sold||p.gold<price?'aria-disabled="true"':''}`)}
+    </article>`;
+  }
+  function expeditionShop(control) {
+    const stock=A.shopStock(p);
+    if(!stock){runScreen();return;}
+    const restore=control?.matches?.(':focus-visible');
+    const items=[['gear','Equipment'],['boost','Stat Boost'],['relic','Relic']];
+    const packs=Object.entries(stock.packs).map(([id,quantity])=>shopPackTile(A.PACKS[id],quantity)).join('');
+    set(`${top('Pack Shop','hub',true)}
+      <div class="dungeon-shop-stock">
+        <section aria-label="Booster packs" class="dungeon-shop-packs">${packs}</section>
+        <section aria-label="Special stock" class="dungeon-shop-specials">${items.map(([kind,name])=>shopLootTile(kind,name,stock)).join('')}</section>
+        <footer class="dungeon-shop-controls">
+          ${button('rerollShop',stock.rerolled?'Reroll used':'Reroll '+shopCoin(A.SHOP_REROLL_COST),'shop-reroll',
+            tipAttrs('Reroll shop stock','Once per visit. Refresh packs, equipment, stat boost, and relic.')+
+            ' '+(stock.rerolled||p.gold<A.SHOP_REROLL_COST?'aria-disabled="true"':''))}
+          ${button('odds','Odds','shop-odds')}
+          ${button('leaveShop','Leave Shop','primary shop-leave')}
+        </footer>
+      </div>`,'dungeon-page dungeon-shop');
+    if(restore) {
+      const {act,id,kind}=control.dataset;
+      root.querySelector(`[data-act="${act}"]${kind?'[data-kind="'+kind+'"]':id?'[data-id="'+id+'"]':''}`)?.focus({preventScroll:true});
+    }
   }
   function chestRewards(chest,opening=false) {
     const loot=(id,item,kind,glyph,detail)=>`<button type="button" class="chest-drop" data-act="pickChestReward"
@@ -2301,8 +2337,9 @@
     }).join('')}</div>`;
   }
   function clearLoot(recent) {
+    const premium=recent.packs.map(id=>A.PACKS[id]).filter(pack=>pack?.tier);
     return `<p class="clear-loot">${icon('gold','icon inline-icon')}<b>+${recent.gold} gold</b><span>+${recent.xp} XP</span>
-      ${recent.packs.length?'<span>+'+plural(recent.packs.length,'pack')+'</span>':''}
+      ${recent.packs.length?'<span>'+html(premium.length?premium.map(packTitle).join(' · '):'+'+plural(recent.packs.length,'pack'))+'</span>':''}
       ${recent.campPoints?'<span>+'+plural(recent.campPoints,'Camp Point')+'</span>':''}</p>`;
   }
   function clearedArena(keepCanvas=false) {
@@ -2338,7 +2375,7 @@
     set(`${top('Cleared · '+r.floor+'/8','hub',true)}<div class="panel result${r.report||pending?' detailed':''}${pending?' choosing':''}">
       ${scene('cleared')}<h1>Room cleared</h1><p>${html(recent.description)}</p>
       <div class="row gains">${badge(icon('gold','icon inline-icon')+'+'+recent.gold+' gold','gold')}${badge('+'+recent.xp+' player XP')}${badge('+'+recent.xp+' hero XP each')}${recent.campPoints?badge('+'+plural(recent.campPoints,'Camp Point'),'gold'):''}${recent.level?badge('Level '+A.level(p),'gold'):''}</div>
-      ${recent.packs.length?`<p>${recent.packs.map(id=>A.PACKS[id].name+' pack').join(' · ')} added to your stash.</p>`:''}
+      ${recent.packs.length?`<p>${recent.packs.map(id=>packTitle(A.PACKS[id])).join(' · ')} added to your stash.</p>`:''}
       ${relic?'<div class="row gains">'+icon(relic.icon)+badge(html(relic.name),'gold')+'</div>':''}
       ${recent.heroLevels?.length?'<p class="hero-levels">'+recent.heroLevels.map(id=>html(A.HEROES[id].name)).join(' · ')+' leveled up.</p>':''}
       ${battleReport(r.report)}${combatPackButton()?'':relicChoice(r)}
@@ -2347,13 +2384,14 @@
   function endView() {
     const r=p.run,retrying=r.mode==='retry',movingOn=r.mode==='loss',lifeLost=retrying||movingOn;
     const found=(r.relicDrops||[]).map(id=>A.RELICS[id]).filter(Boolean);
+    const bossPacks=r.won?(r.recent?.packs||[]).filter(id=>Object.hasOwn(A.PACKS,id)).map(id=>packTitle(A.PACKS[id])).join(' · '):'';
     const pack=combatPackButton();
     const actions=movingOn?button('continueAfterLoss','Continue to map','primary'):retrying?button('retryRoom','Retry boss','primary'):button('collect','Return to camp','primary',A.relicPending(p)?'disabled':'')+
       button('collectPacks','Open packs','',A.relicPending(p)?'disabled':'');
     set(`${top(lifeLost?'Battle report':'Expedition report')}<div class="panel result ${r.won?'victory':'defeat'}${r.report?' detailed':''}">
       ${scene(r.won?'victory':'defeat')}
       <h1>${lifeLost?'Life lost':r.won?'Dungeon cleared':'Party defeated'}</h1>
-      <p>${lifeLost?(A.lives(r)===1?'1 life remaining.':A.lives(r)+' lives remaining.')+(movingOn?' The next floor is open.':' Retry the boss with your pre-fight health.'): r.won?'Boss packs added to your stash.':'No lives remaining. Rewards from cleared rooms are kept.'}</p>
+      <p>${lifeLost?(A.lives(r)===1?'1 life remaining.':A.lives(r)+' lives remaining.')+(movingOn?' The next floor is open.':' Retry the boss with your pre-fight health.'): r.won?(bossPacks?html(bossPacks)+' added to your stash.':'Boss rewards added to your stash.'):'No lives remaining. Rewards from cleared rooms are kept.'}</p>
       ${found.length?'<div class="row gains">'+found.map(relic=>badge(icon(relic.icon,'icon inline-icon')+html(relic.name),'gold')).join('')+'</div>':''}
       <div class="row gains">${badge(r.floor+' / 8 rooms')}${badge(icon('gold','icon inline-icon')+'+'+r.gold+' gold','gold')}${badge('+'+r.xp+' XP')}${badge(plural(r.packs,'pack'))}${r.campPoints?badge('+'+plural(r.campPoints,'Camp Point'),'gold'):''}</div>
       ${battleReport(r.report)}${pack?'':relicChoice(r)}
@@ -2381,7 +2419,7 @@
     if(accepted){cue('packPick');afterStarterChoice();}
     else cue('deny');
   }
-  const screens={hub,difficulty,packs:shop,merchant,party,opening,starterDraft,combatReward,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,reward,loss:endView,retry:endView,end:endView};
+  const screens={hub,difficulty,packs:shop,merchant,party,opening,starterDraft,combatReward,roster,gear,bestiary,talents,relics,map,prepare,battle:fightView,event:supportRoom,dungeonShop:expeditionShop,reward,loss:endView,retry:endView,end:endView};
   function refreshManagement() {
     const name=state.screen;
     if(name==='roster'||name==='gear') screens[name](true);
@@ -2487,7 +2525,18 @@
         confirmStarter();
       }else{cue('deny');flash('This expedition is locked.',true);}
     },
-    buy:el=>{if(A.buy(p,el.dataset.id)){cue('coin');save();refreshShop(el);}else cue('deny');},
+    buy:el=>{if(A.buy(p,el.dataset.id)){cue('coin');save();expeditionShop(el);}else cue('deny');},
+    buyShopOffer:el=>{
+      if(!A.buyShopOffer(p,el.dataset.kind,el.dataset.id)){cue('deny');return;}
+      cue('coin');save();expeditionShop(el);
+    },
+    rerollShop:el=>{
+      if(!A.rerollShop(p)){cue('deny');return;}
+      cue('packPick');save();expeditionShop(el);
+    },
+    leaveShop:()=>{
+      if(A.utility(p,'leave')) nextRoom();
+    },
     open:el=>openPack(el.dataset.id),
     resumePack:()=>{if(p.reveal) openPack(p.reveal.pack);},
     quickOpen:()=>{if(p.reveal)return;openPack(state.pack,true);},

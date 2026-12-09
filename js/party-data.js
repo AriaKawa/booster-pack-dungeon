@@ -202,6 +202,15 @@
     charms:{id:'charms',name:'Charms',kind:'gear',color:'#b77ace',light:'#ffccfe',shape:'ring',price:80,
       caption:'Rings, lanterns, idols and compasses',pool:bySlot('Charm'),art:'assets/packs/charms-foil.png'},
   });
+  A.PACK_TIERS=['Standard','Rare','Super Rare'];
+  A.packVariant=(theme,tier)=>tier===0?theme:theme+(tier===1?'-rare':'-super-rare');
+  for(const theme of Object.values(A.PACKS).filter(pack=>!pack.starter)) {
+    for(const tier of [1,2]) {
+      const id=A.packVariant(theme.id,tier);
+      A.PACKS[id]={...theme,id,tier,theme:theme.id,name:A.PACK_TIERS[tier]+' '+theme.name,
+        light:tier===1?'#a9dcf5':'#dfbdff',price:theme.price+(tier===1?45:95)};
+    }
+  }
   A.RELICS={
     hearth:{name:'Hearthstone',icon:'flame',stats:{opening:22},text:'Every hero starts each battle with 22 Shield.'},
     prism:{name:'Flintglass Prism',icon:'shard',stats:{skill:6},text:'Every hero gains 6 skill power.'},

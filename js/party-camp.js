@@ -74,6 +74,11 @@
     for(const [key,amount] of Object.entries(flat)) total[key]=(total[key]||0)+amount;
     return total;
   };
-  A.packUnlocked=(p,id)=>id==='vanguard'||id==='pathfinders'||(Object.hasOwn(A.PACKS,id)&&p.camp.some(node=>A.CAMP_NODES[node].pack===id));
+  A.packUnlocked=(p,id)=>{
+    if(!Object.hasOwn(A.PACKS,id)) return false;
+    const theme=A.PACKS[id].theme||id;
+    return theme==='vanguard'||theme==='pathfinders'||p.camp.some(node=>A.CAMP_NODES[node].pack===theme);
+  };
+  A.unlockedPackThemes=p=>Object.values(A.PACKS).filter(pack=>!pack.starter&&!pack.tier&&A.packUnlocked(p,pack.id));
   A.packPrice=(p,id)=>A.PACKS[id].price-(p.camp.includes('provisioner')?10:0);
 })(globalThis.ArenaParty);

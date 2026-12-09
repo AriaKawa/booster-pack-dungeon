@@ -268,6 +268,9 @@
       const [columns,,height]=sheets.gear;
       return {src:images.gear.src,columns,rows:images.gear.naturalHeight/height};
     },
-    packURL(id) { return (A.PACKS[id]||A.STARTER_PACKS[id])?.art||this.url('packs',packs.indexOf(id)); },
+    packURL(id) {
+      const pack=A.PACKS[id]||A.STARTER_PACKS[id];
+      return pack?.art||this.url('packs',packs.indexOf(pack?.theme||id));
+    },
   };
 })(globalThis.ArenaParty);
