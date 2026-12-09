@@ -35,12 +35,28 @@
   const healing=new Set(['heal','healTeam','healSelf','revive']);
   const defending=new Set(['shield','shieldTeam','guardWeak','stance','taunt','thorns']);
   const summoning=new Set(['summon','raise']);
+  const bossPitches={
+    'jelly-sovereign':127,hollowheart:171,'veil-knight':277,'velvet-temptress-boss':466,'dawn-seraph':588,
+    'muck-warlord':91,'ossuary-regent':247,'winter-lich':523,'gloam-manticore':149,'caldera-atlas':103,
+    'ashen-duchess':196,'spore-monarch':206,'clockwork-titan':116,'cinder-wyrm':137,queen:223,stag:157,
+  };
+  const bossBasic={ 'jelly-sovereign':'slime','velvet-temptress-boss':'charm','dawn-seraph':'holy','slime-bud':'droplet' };
+  const reinforcement={
+    'crypt-spearman':'bones','bone-duelist':'bones',bonebow:'bones',
+    'charmed-soldier':'charm','valkyrie-knight':'holy',
+    'lime-slime':'slime','glass-ooze':'slime',
+    'hobgoblin-banner':'armor','gutter-goblin':'armor',
+    'candle-fiend':'fire','soot-imp':'fire','wick-wisp':'fire',emberling:'fire',
+    'spore-puffer':'spores','button-cap':'spores',
+  };
 
   const kit=unit=>unit?.look?.enemy?A.ENEMIES[unit.look.id]:
     unit?.side==='enemy'?A.ENEMIES[unit.id]:A.HEROES[unit?.id]||A.CREATURES[unit?.id];
 
   function attackVoice(unit,type,clip,enemyAction) {
     if(!unit) return {release:'blade',impact:'cut'};
+    const voice=unit.side==='enemy'&&type==='attack'?bossBasic[unit.id]:null;
+    if(voice) return {release:voice,impact:voice==='droplet'?'splash':voice};
     const profile=A.vfx.profile(unit);
     const action=enemyAction||A.enemyMotion.sequence(unit,type);
     const heroClip=clip||(!action&&A.vfx.actionClip(unit,type));
@@ -77,6 +93,18 @@
     return {release,impact:impact||physicalImpacts[release]||release};
   }
 
+  function bossVoice(unit,event={}) {
+    const kit=A.bosses.catalog[unit?.id];
+    const phase=unit?.bossPhase===2?2:1;
+    const move=kit?.moves.find(move=>move.name===event.name)||kit?.moves[phase-1];
+    return {
+      family:unit?.id==='jelly-sovereign'?'slime':event.element||move?.element||'arcane',
+      pitch:bossPitches[unit?.id]||187,
+      pattern:move?.pattern||'circle',
+      phase,
+    };
+  }
+
   function cues(item,from,to) {
     const {event:e,start,release,windup,impact,clip,enemyAction,impactAction}=item;
     const at=start+(release?windup+release:impact);
@@ -89,12 +117,9 @@
         const {release:family}=attackVoice(from,e.type,clip,enemyAction);
         return [cue('combatRelease','release',e.type==='skill'?2:1,{family,strong:e.type==='skill'})];
       }
-      case 'bossTell': return [cue('bossWindup','detail',5,e.element)];
-      case 'bossSplit': return [cue('combatImpact','impact',6,{family:'splash',strong:true})];
-      case 'bossStrike': {
-        const family={nature:'grit',spectral:'rake',charm:'arcane',holy:'blast'}[e.element]||e.element;
-        return [cue('combatImpact','impact',6,{family,strong:true,party:true})];
-      }
+      case 'bossTell': return [cue('bossWindup','encounter',5,bossVoice(from,e))];
+      case 'bossSplit': return [cue('bossSplit','encounter',7,{stage:e.stage})];
+      case 'bossStrike': return [cue('bossImpact','impact',6,bossVoice(from,e))];
       case 'hit': {
         const sounds=[];
         if(e.blocked) sounds.push(texture('metal',e.n?1:3));
@@ -108,30 +133,41 @@
       }
       case 'block': return [texture('ward',1)];
       case 'heal': return [texture('restoration',1)];
-      case 'phase': return [cue('phase','detail',4)];
-      case 'death': return [cue('death','detail',2)];
-      case 'summon': return [cue('summon','detail',3)];
+      case 'phase': return from?.boss?[cue('bossPhase','encounter',6,bossVoice(from))]:[cue('phase','detail',4)];
+      case 'death':
+        if(to?.boss) return [cue('bossFall','encounter',4,bossVoice(to))];
+        if(to?.minion) return [cue('minionFall','detail',2,to.splitStage?'slime':reinforcement[to.id]||'armor')];
+        return [cue('death','detail',2)];
+      case 'summon':
+        if(to?.splitStage) return []; // The wet split cue covers both offspring.
+        if(to?.minion) return [cue('bossSummon','encounter',3,reinforcement[to.id]||'armor')];
+        return [cue('summon','detail',3)];
       case 'status': return statusSounds[e.status]?[detail(statusSounds[e.status])]:[];
       default: return [];
     }
   }
 
   function due(queue,position,play) {
-    const groups={release:new Map(),impact:new Map(),detail:new Map()};
+    const groups={release:new Map(),impact:new Map(),detail:new Map(),encounter:new Map()};
     const pending=[];
     for(const sound of queue) {
       if(sound.at>position) {pending.push(sound);continue;}
       const group=groups[sound.group];
-      const key=sound.variant?.family||sound.variant||sound.name;
+      const key=[sound.name,sound.variant?.family||sound.variant?.stage||sound.variant].join(':');
       if(!group.has(key)||group.get(key).rank<sound.rank) group.set(key,sound);
     }
     const top=(group,n)=>[...groups[group].values()].sort((a,b)=>b.rank-a.rank||a.at-b.at).slice(0,n);
+    const encounter=top('encounter',2),releases=top('release',2);
     const [detail]=top('detail',1);
-    const selected=[...top('release',2),...top('impact',detail?.rank>=3?1:2)];
-    if(detail&&selected.length<4) selected.push(detail);
+    const impacts=top('impact',detail?.rank>=3?1:2);
+    const selected=encounter.length?
+      [...encounter,...impacts.slice(0,1),...releases.slice(0,1)]:
+      [...releases,...impacts];
+    const extras=encounter.length?[...releases.slice(1),...impacts.slice(1),detail]:[detail];
+    selected.push(...extras.filter(Boolean).slice(0,4-selected.length));
     selected.sort((a,b)=>a.at-b.at).forEach(({name,variant})=>play(name,variant));
     return pending;
   }
 
-  A.combatAudio={attackVoice,cues,due};
+  A.combatAudio={attackVoice,bossVoice,cues,due};
 })(globalThis.ArenaParty);

@@ -178,6 +178,24 @@
       drop(271,143,.067,.094*g,'sine',.045);
       sweep(1350,390,.09,.20*g,0,2.4);
     },
+    slime(g) {
+      drop(118,203,.119,.19*g,'triangle');
+      drop(265,130,.091,.12*g,'sine',.054);
+      sweep(1160,475,.132,.24*g,0,2.4);
+    },
+    droplet(g) {
+      drop(472,216,.057,.17*g);
+      sweep(1630,800,.043,.19*g,0,2);
+    },
+    charm(g) {
+      drop(382,595,.09,.12*g);
+      bell(897,.126,.025,.103*g);
+    },
+    holy(g) {
+      bell(783.99,.13,0,.123*g);
+      bell(1174.66,.128,.039,.094*g);
+      sweep(1880,3650,.079,.123*g,.011,1.7);
+    },
     thorn(g) {
       sweep(1840,4400,.063,.23*g,0,2);
       drop(527,260,.045,.088*g,'triangle');
@@ -263,6 +281,20 @@
       drop(296,129,.086,.15*g,'sine',.012);
       sweep(1710,930,.078,.22*g);
     },
+    slime(g) {
+      drop(202,83,.097,.17*g,'triangle');
+      drop(328,146,.075,.12*g,'sine',.046);
+      sweep(1240,630,.12,.28*g,.01,1.8);
+    },
+    charm(g) {
+      bell(698.46,.145,0,.126*g);
+      drop(418,256,.104,.14*g,'triangle');
+    },
+    holy(g) {
+      bell(1046.5,.17,0,.15*g);
+      drop(236,111,.109,.13*g);
+      sweep(3850,2160,.098,.22*g,0,1.6);
+    },
     metal(g) {
       drop(1430,962,.091,.112*g,'triangle');
       drop(730,473,.061,.105*g,'triangle');
@@ -324,6 +356,46 @@
     taunt:()=>drop(211,119,.07,.071,'triangle'),
     thorns:()=>sweep(2800,1550,.044,.091),
     metal:()=>drop(672,467,.07,.051,'triangle'),
+  };
+
+  const bossResonance={
+    fire:[600,2550,'triangle','fire'],ice:[2700,5100,'sine','ice'],
+    venom:[1150,540,'sine','venom'],arcane:[1450,2700,'sine','arcane'],
+    crush:[440,1380,'triangle','crush'],nature:[760,420,'triangle','grit'],
+    spectral:[3600,1250,'sine','rake'],charm:[820,1950,'sine','charm'],
+    holy:[1930,3610,'sine','holy'],slime:[1140,520,'triangle','slime'],
+  };
+  const summonTimbres={
+    bones(g) {
+      for(const delay of [0,.032,.067]) sweep(2690,1080,.048,.28*g,delay,1.75);
+    },
+    charm(g) {
+      bell(523,.135,0,.12*g);
+      bell(740,.142,.05,.105*g);
+      sweep(1190,2120,.102,.17*g,0,1.8);
+    },
+    holy(g) {
+      bell(659.25,.159,0,.135*g);
+      bell(987.77,.172,.054,.12*g);
+      bell(1318.5,.146,.095,.079*g);
+    },
+    slime(g) {
+      drop(219,376,.071,.155*g);
+      drop(326,155,.096,.139*g,'sine',.043);
+      sweep(1500,605,.117,.22*g);
+    },
+    armor(g) {
+      sweep(3440,1120,.084,.19*g);
+      drop(797,510,.13,.13*g,'triangle',.032);
+    },
+    fire(g) {
+      sweep(590,2500,.15,.25*g,0,1.05);
+      sweep(3690,1800,.043,.17*g,.075);
+    },
+    spores(g) {
+      sweep(1560,660,.154,.25*g,0,1.35);
+      drop(288,205,.094,.13*g,'sine',.042);
+    },
   };
 
   const SOUNDS = {
@@ -436,11 +508,65 @@
     combatDetail(family) {
       details[family]();
     },
-    bossWindup(family) {
-      const pitch={fire:155,ice:540,venom:218,arcane:360,crush:96,nature:185,spectral:293,charm:466,holy:622}[family];
-      drop(106,63,.21,.135,'triangle');
-      drop(pitch,pitch*1.48,.24,.116,family==='crush'?'triangle':'sine',.024);
-      sweep(380,1290,.22,.16,.075,1.35);
+    bossWindup({ family, pitch, pattern, phase }) {
+      const [low,high,type]=bossResonance[family];
+      const power=phase===2?1.17:1;
+      drop(107,72,.21,.14*power,'triangle');
+      drop(pitch,pitch*(phase===2?1.62:1.37),.24,.142*power,type,.024);
+      sweep(low,high,.24,.23*power,.045,1.24);
+      if(pattern==='marks'||pattern==='cross') {
+        bell(pitch*2,.12,.084,.093*power);
+        bell(pitch*2.5,.105,.143,.08*power);
+      } else if(pattern==='rings'||pattern==='nova') {
+        drop(pitch*.75,pitch*1.3,.17,.105*power,type,.116);
+      } else {
+        sweep(low*1.5,high*1.7,.108,.12*power,.114,1.6);
+      }
+    },
+    bossImpact({ family, pitch, pattern, phase }) {
+      const [low,high,type,impact]=bossResonance[family];
+      const power=phase===2?1.22:1;
+      impacts[impact](power);
+      drop(104,45,.16,.18*power,'triangle');
+      drop(pitch*1.56,pitch*.77,.183,.145*power,type,.019);
+      if(pattern==='marks') {
+        for(const delay of [.04,.095,.15]) sweep(high,low,.06,.16*power,delay,1.45);
+      } else if(pattern==='rings'||pattern==='nova') {
+        sweep(high,low,.21,.24*power,.07,.73);
+      } else if(pattern==='beam'||pattern==='cross'||pattern==='fan') {
+        sweep(low,high,.143,.25*power,.019,1.15);
+        if(pattern==='cross') sweep(high,low,.10,.18*power,.077,1.25);
+      }
+    },
+    bossPhase({ family, pitch }) {
+      const [low,high,type]=bossResonance[family];
+      drop(127,52,.43,.23,'triangle');
+      sweep(low,high,.31,.24,.06,1.27);
+      arp([pitch*.75,pitch,pitch*1.48],.087,{delay:.055,type,dur:.235,vol:.145});
+    },
+    bossSummon(family) {
+      summonTimbres[family](1);
+    },
+    bossSplit({ stage }) {
+      const pitch=stage===1?162:283;
+      const power=stage===1?1:.8;
+      impacts.slime(.97*power);
+      drop(pitch,pitch*.6,.12,.19*power,'triangle');
+      for(const delay of [.048,.086,.135]) {
+        drop(pitch*2.35,pitch*1.12,.083,.137*power,'sine',delay);
+      }
+    },
+    bossFall({ family, pitch }) {
+      const [low,high,type]=bossResonance[family];
+      drop(112,43,.37,.212,'triangle');
+      sweep(high,low*.68,.27,.22,0,.82);
+      drop(pitch,pitch*.46,.32,.145,type,.058);
+    },
+    minionFall(family) {
+      const [noisePitch,body]={bones:[2580,410],charm:[1600,498],holy:[2340,659],slime:[1110,219],
+        armor:[3050,565],fire:[1870,158],spores:[1440,243]}[family];
+      sweep(noisePitch,noisePitch*.49,.075,.17,0,1.35);
+      drop(body,body*.53,.104,.09,'triangle',.013);
     },
     strike() {
       noise(0.1, { filter: 'bandpass', freq: 1700, end: 3900, vol: 0.37 });
@@ -507,9 +633,14 @@
     },
     battleStart: () => arp([294, 392, 587], 0.049, { vol: 0.123, dur: 0.14 }),
     eliteIntro: () => arp([220, 261, 294, 440], 0.069, { vol: 0.16, dur: 0.17 }),
-    bossIntro() {
+    bossIntro(voice) {
       tone(73, 0.45, { type: 'sawtooth', end: 62, vol: 0.20 });
-      arp([146, 196, 293], 0.13, { vol: 0.19, dur: 0.22 });
+      if(voice) {
+        const {family,pitch}=voice;
+        const [low,high,type]=bossResonance[family];
+        arp([pitch*.68,pitch,pitch*1.5],.105,{type,vol:.15,dur:.25});
+        sweep(low,high,.32,.17,.08,.88);
+      } else arp([146,196,293],.13,{vol:.19,dur:.22});
     },
     camp: () => arp([330, 392, 495], 0.075, { vol: 0.135, dur: 0.19 }),
     mystery: () => arp([294, 415, 369], 0.074, { vol: 0.14, dur: 0.16, type: 'sine' }),

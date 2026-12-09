@@ -181,6 +181,38 @@ test('boss attack areas preserve their safe gaps and original aim', () => {
   assert.equal(marks.length,3);
 });
 
+test('every boss has an audible event route and reinforcements keep their cue during a phase change', () => {
+  const {bossVoice,cues,due}=A.combatAudio;
+  const cueFor=(event,from,to)=>cues({event,start:12,impact:0},from,to);
+  const pitches=new Set();
+  for(const [id,kit] of Object.entries(A.bosses.catalog)) {
+    const boss={id,side:'enemy',role:A.ENEMIES[id].role,boss:true,bossPhase:1};
+    pitches.add(bossVoice(boss).pitch);
+    for(const [index,move] of kit.moves.entries()) {
+      boss.bossPhase=index+1;
+      const [windup]=cueFor({type:'bossTell',name:move.name,element:move.element},boss);
+      const [impact]=cueFor({type:'bossStrike',name:move.name,element:move.element},boss);
+      assert.deepEqual([windup.name,impact.name],['bossWindup','bossImpact'],id);
+      assert.equal(windup.variant.pattern,move.pattern,id);
+      assert.equal(impact.variant.phase,index+1,id);
+    }
+    const [phase]=cueFor({type:'phase'},boss);
+    assert.equal(phase.name,'bossPhase',id);
+    assert.equal(cueFor({type:'death'},null,boss)[0].name,'bossFall',id);
+    for(const id of kit.adds||[]) {
+      const add={id,minion:true};
+      const sounds=cueFor({type:'summon'},boss,add);
+      const played=[];
+      due([phase,...sounds],12,(name)=>played.push(name));
+      assert.deepEqual(played,['bossPhase','bossSummon'],id);
+    }
+  }
+  assert.equal(pitches.size,Object.keys(A.bosses.catalog).length);
+  assert.equal(cueFor({type:'bossSplit',stage:1})[0].variant.stage,1);
+  assert.equal(cueFor({type:'bossSplit',stage:2})[0].variant.stage,2);
+  assert.deepEqual(cueFor({type:'summon'},null,{id:'slime-bud',minion:true,splitStage:2}),[]);
+});
+
 test('boss replay and formation survive reload on their saved encounter version', () => {
   for(const legacy of [false,true]) {
     const p=A.newProfile();

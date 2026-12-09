@@ -2115,7 +2115,8 @@
     const count=document.getElementById('fight-count');
     const go=()=>{
       count.textContent='';count.className='fight-count';replay.hold=false;replay.last=0;
-      cue(boss||room.type==='boss'?'bossIntro':room.type==='elite'?'eliteIntro':'battleStart');
+      if(boss) cue('bossIntro',A.combatAudio.bossVoice(boss));
+      else cue(room.type==='boss'?'bossIntro':room.type==='elite'?'eliteIntro':'battleStart');
       replay.wake();
     };
     if(launchCanvas) go();
