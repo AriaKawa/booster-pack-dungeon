@@ -87,7 +87,8 @@
       target:null,retarget:0,blocked:0,holdUntil:0,anchored:false,
     };
     if(meta.bossKit) Object.assign(unit,{bossKit:meta.bossKit,bossAt:32,size:meta.size});
-    if(meta.minion) Object.assign(unit,{minion:true,echo:true,size:meta.size});
+    if(meta.minion) Object.assign(unit,{minion:true,echo:!meta.splitStage,size:meta.size});
+    if(meta.splitStage) Object.assign(unit,{splitStage:meta.splitStage,splitPlan:meta.splitPlan,splitScale:meta.splitScale});
     if(kit.stances) setStance(unit,'guard');
     return unit;
   }
@@ -115,7 +116,7 @@
     return units.map(u=>({
       id:u.id,uid:u.uid,x:u.x,y:u.y,hp:u.hp,max:u.max,side:u.side,role:u.role,shield:u.shield,boss:!!u.def.boss,
       echo:!!u.echo,look:u.look||null,size:u.size||null,stance:u.stance,heading:u.heading,travelHeading:u.travelHeading,gait:u.gait,stride:u.stride,status:Object.keys(u.status),castAt:u.castAt,charge:u.def.charge,
-      ...(u.bossKit?{bossPhase:u.phased?2:1}:u.minion?{minion:true}:{}),
+      ...(u.bossKit?{bossPhase:u.phased?2:1}:u.minion?{minion:true,...(u.splitStage?{splitStage:u.splitStage}:{})}:{}),
       ...(u.resource?{resource:{type:u.resource.type,value:u.resource.value,cost:u.resource.cost}}:{}),
     }));
   }
@@ -288,6 +289,7 @@
           return loss;
         }
         emit('death',{from:a?.uid,to:b.uid,kind});
+        if(b.bossKit?.split||b.splitPlan) splitSlime(b);
         if(a&&a.hp>0) a.hooks?.filter(h=>h.on==='kill').forEach(h=>fire(a,h,b));
         if(!b.echo) {
           for(const v of living(units,b.side)) v.hooks?.filter(h=>h.on==='allyDeath').forEach(h=>fire(v,h));
@@ -453,6 +455,33 @@
         count++;
       }
     }
+    function splitSpot(u) {
+      const occupied=blockers(null);
+      for(let radius=.85;radius<=Math.max(W,H);radius+=.65) {
+        for(let i=0;i<16;i++) {
+          const angle=(i*5%16)*Math.PI/8;
+          const spot={x:u.x+Math.cos(angle)*radius,y:u.y+Math.sin(angle)*radius};
+          if(motion.spotFree(spot,board,occupied)) return spot;
+        }
+      }
+      // The grid has ample room, but keep a split alive even if a future arena is densely packed.
+      return {x:u.x,y:u.y};
+    }
+    function splitSlime(u) {
+      const plan=u.splitPlan||u.bossKit.split;
+      const index=u.splitStage||0,stage=plan[index];
+      if(!stage) return;
+      const scale=u.splitScale||u.scale;
+      emit('bossSplit',{from:u.uid,to:u.uid,stage:index+1,name:stage.name});
+      for(let i=0;i<2;i++) {
+        const spot=splitSpot(u);
+        const child=pawn({id:stage.id,uid:u.uid+'-'+i,side:'enemy',spot:[spot.x,spot.y],size:stage.size,
+          scale:scale*stage.scale,minion:true,splitStage:index+1,splitPlan:plan,splitScale:scale},A.ENEMIES[stage.id]);
+        child.attackAt=t+5;
+        units.push(child);
+        emit('summon',{from:u.uid,to:child.uid,label:stage.name});
+      }
+    }
     function bossAct(u,target,targets) {
       if(threat?.host===u) {
         if(t>=threat.end) {
@@ -468,6 +497,12 @@
             if(move.push) relocate(foe,u,move.push,false);
           }
           if(move.leech&&damage) heal(u,int(damage*move.leech),u);
+          if(move.rally) {
+            for(const ally of allies(u).filter(v=>v.minion)) {
+              shield(ally,int(move.rally[0]*u.scale),u);
+              status(ally,'fury',move.rally[1],29);
+            }
+          }
           if(move.dash) relocate(u,{x:data.aim[0],y:data.aim[1]},move.dash,true,'run');
           u.bossAt=t+(u.phased?26:39);
         }

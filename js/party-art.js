@@ -153,7 +153,7 @@
     };
     // Echoes are tinted copies of their owner; raised dead borrow enemy art, tinted so they read as allies.
     const shade=u.look?.enemy?'hue-rotate(150deg) saturate(.55) brightness(1.15)':
-      u.echo&&!u.look?'hue-rotate(42deg) saturate(.69) brightness(1.04)':'none';
+      u.echo&&!u.look&&!u.minion?'hue-rotate(42deg) saturate(.69) brightness(1.04)':'none';
     const baseline=ground/cell*scale;
     d.save();
     d.globalAlpha=fade;
@@ -310,7 +310,10 @@
         d.beginPath();d.ellipse(x,y+7.5,13*UNIT,6.5*UNIT,0,0,Math.PI*2);
         d.lineWidth=1.15;d.strokeStyle='#f5d99acc';d.stroke();
       }
-      unitSprite(d,u,pose);
+      if(u.id==='charmed-soldier') ellipse(d,'#ef66ad64',x,y+9,12,4);
+      if(u.id==='valkyrie-knight') ellipse(d,'#f4d48554',x,y+9,11,3.5);
+      const hover=u.id==='dawn-seraph'?5+(reduced.matches?0:Math.sin((idleTick??0)*.22)*2):0;
+      unitSprite(d,u,pose,-hover);
       vitals.push({u,hp,shield});
     }
     drawCoverThrough(Infinity);

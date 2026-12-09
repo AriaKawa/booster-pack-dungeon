@@ -6,7 +6,7 @@
   const classic=["crawler","guardian","bonebow","emberling","warden","hound","knight","queen","stag"];
   const guarding=new Set(['shield','shieldTeam','guardWeak','heal','healTeam','healSelf','haste','hasteTeam',
     'cleanse','taunt','thorns','fury','furyTeam','summon','revive']);
-  const ids=[...classic,...A.MONSTER_FAMILIES.flatMap(f=>f.members.map(m=>m.id))];
+  const ids=[...classic,...A.MONSTER_FAMILIES.flatMap(f=>f.members.map(m=>m.id)),...Object.keys(A.bosses.custom)];
   const art=Object.fromEntries(ids.map((id,portrait)=>{
     const enemy=A.ENEMIES[id];
     return [id,{family:enemy.family||'classic',row:enemy.family?enemy.index:portrait,portrait}];

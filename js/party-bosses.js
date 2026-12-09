@@ -1,12 +1,43 @@
 // The final room uses authored formations and two signature moves per boss.
 (function(A) {
   const move=(name,pattern,size,damage,element,detail,extra={})=>({name,pattern,size,damage,element,detail,...extra});
+  const jellyMoves=[
+    move('Royal Spill','marks',1.75,70,'venom','Two pools erupt under the party.',{status:['poison',5,35],marks:2}),
+    move('The Floor Is Jelly','rings',3.9,88,'venom','A wide wave rolls out, leaving the space beside the Sovereign safe.',{status:['slow',0,25],inner:1.25}),
+  ];
   const bosses={
     'jelly-sovereign':{
-      phase:'Divide the Crown',adds:['lime-slime','glass-ooze'],
+      phase:'Overflow',size:76,healthScale:.91,moves:jellyMoves,
+      split:[{id:'slime-half',name:'Slime Half',size:47,scale:.69},{id:'slime-bud',name:'Mini Slime',size:29,scale:.50}],
+      legacy:{phase:'Divide the Crown',adds:['lime-slime','glass-ooze'],moves:jellyMoves},
+    },
+    hollowheart:{
+      phase:'Roots Beneath',size:77,
       moves:[
-        move('Royal Spill','marks',1.75,70,'venom','Two pools erupt under the party.',{status:['poison',5,35],marks:2}),
-        move('The Floor Is Jelly','rings',3.9,88,'venom','A wide wave rolls out, leaving the space beside the Sovereign safe.',{status:['slow',0,25],inner:1.25}),
+        move('The Strangling Wood','fan',9,95,'nature','A fan of roots pins anyone caught in front of the ancient tree.',{spread:.55,status:['stun',0,10]}),
+        move('Rootbreak','cross',1.35,103,'nature','Two root walls burst through the tree and slow heroes in their path.',{anchor:true,status:['slow',0,35],push:1}),
+      ],
+    },
+    'veil-knight':{
+      phase:'Beyond the Veil',size:69,
+      moves:[
+        move('Grave Passage','beam',1.25,92,'spectral','The Ghost Knight lunges down a spectral sword lane.',{dash:7,status:['mark',0,26]}),
+        move('The Last Vigil','rings',6.8,110,'spectral','A ring of blades cuts outward. The ground beside the knight is safe.',{inner:1.75,status:['bleed',6,31]}),
+      ],
+    },
+    'velvet-temptress-boss':{
+      phase:'Sovereign of Want',start:['charmed-soldier','charmed-soldier'],adds:['charmed-soldier','charmed-soldier'],
+      moves:[
+        move('Velvet Hex','marks',1.72,82,'charm','Velvet seals burst under marked heroes and leave them weakened.',{status:['weak',0,31]}),
+        move('Siren’s Command','fan',13.5,102,'charm','A sweeping charm hits the party and gives her soldiers fresh shields and fury.',{spread:.58,status:['mark',0,28],rally:[38,7]}),
+      ],
+    },
+    'dawn-seraph':{
+      phase:'The Final Hymn',start:['valkyrie-knight','valkyrie-knight'],adds:['valkyrie-knight'],
+      size:74,
+      moves:[
+        move('Sunlance','beam',1.24,94,'holy','A spear of sunlight pierces the marked lane.',{status:['mark',0,26]}),
+        move('Heavenfall','marks',2.02,109,'holy','Three pillars of light descend. Surviving Valkyries gain shields and fury.',{rally:[44,6],push:1.05}),
       ],
     },
     'muck-warlord':{
@@ -87,7 +118,26 @@
       ],
     },
   };
-  const colors={fire:'#ff9b64',ice:'#abe6f4',venom:'#b8de83',arcane:'#dfb4fa',crush:'#ffcf82'};
+  const colors={fire:'#ff9b64',ice:'#abe6f4',venom:'#b8de83',arcane:'#dfb4fa',crush:'#ffcf82',
+    nature:'#9fdb79',spectral:'#9feadc',charm:'#fa9ac1',holy:'#ffdf9c'};
+  const custom={
+    hollowheart:['Hollowheart Ancient','Tank',357,25,'bark','guard'],
+    'veil-knight':['Ghost Knight','Fighter',335,28,'rapier','rune'],
+    'velvet-temptress-boss':['Vespera the Succubus','Mage',298,24,'rose','rune'],
+    'dawn-seraph':['Aurelia the Dawn Seraph','Mage',312,25,'spear','rune'],
+    'charmed-soldier':['Charmed Soldier','Fighter',77,18,'rapier','slash'],
+    'valkyrie-knight':['Valkyrie Knight','Tank',95,16,'spear','guard'],
+    'slime-half':['Slime Half','Fighter',69,19,'drop','poison'],
+    'slime-bud':['Mini Slime','Fighter',57,16,'drop','poison'],
+  };
+  for(const [id,[name,role,hp,power,look,effect]] of Object.entries(custom)) {
+    const boss=bosses[id],guard=id==='valkyrie-knight';
+    A.ENEMIES[id]={id,name,role,hp,power,look,effect,color:colors[effect]||'#d9d9c2',
+      custom:true,charge:guard?57:0,skill:boss?.moves[0].name||(guard?'Aegis Thrust':''),
+      steps:guard?[['guardWeak',22],['hit',21]]:[],
+      tier:boss?'Boss':'Minion',rank:boss?'boss':'minion',...(boss?{boss:[]}:{}),
+    };
+  }
   const circle=(unit,r,inner=0)=>({kind:'circle',x:unit.x,y:unit.y,r,inner});
   const beam=(unit,a,half,lo=0,hi=20)=>({kind:'beam',x:unit.x,y:unit.y,a,half,lo,hi});
   function areas(move,unit,target,foes) {
@@ -120,5 +170,6 @@
     return Math.min(shape.r-range,along*Math.sin(shape.half)-Math.abs(across)*Math.cos(shape.half));
   }
 
-  A.bosses={catalog:bosses,colors,areas,depth};
+  const portrait=id=>'assets/arena/boss-icons/'+id+'.webp';
+  A.bosses={catalog:bosses,custom,gatekeepers:['hollowheart','jelly-sovereign','veil-knight'],colors,areas,depth,portrait};
 })(globalThis.ArenaParty);

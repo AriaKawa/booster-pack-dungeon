@@ -17,7 +17,7 @@
   const life={attack:6,skill:10,hit:13,block:7,heal:9,status:5,summon:9,death:11,phase:14,bossStrike:10};
   const limit=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
   const lerp=(a,b,f)=>a+(b-a)*f;
-  const monsterDef=unit=>unit?.side==='enemy'&&(!unit.echo||unit.minion)&&A.ENEMIES[unit.id]?.family?A.ENEMIES[unit.id]:null;
+  const monsterDef=unit=>unit?.side==='enemy'&&(!unit.echo||unit.minion)&&(A.ENEMIES[unit.id]?.family||A.ENEMIES[unit.id]?.custom)?A.ENEMIES[unit.id]:null;
   const mode=(from)=>{
     const kind=A.enemyMotion.sequence(from,'attack')?.kind;
     if(kind==='cast') return 'arc';
@@ -158,7 +158,8 @@
     if(profile.style==='arc') return clip?.effect||profile.skill||profile.basic;
     return type==='skill'?profile.skill:clip?.effect||profile.basic;
   }
-  const bossTexture={fire:'fire',ice:'frost',venom:'poison',arcane:'rune',crush:'impact'};
+  const bossTexture={fire:'fire',ice:'frost',venom:'poison',arcane:'rune',crush:'impact',
+    nature:'poison',spectral:'slash',charm:'rune',holy:'guard'};
   const bossPaths=new WeakMap();
   function bossPoint(x,y) {
     const tile=A.ARENA_SIZE.unit;

@@ -15,7 +15,7 @@
   const effects=indices('slash arrow fire lightning guard heal poison impact frost summon burst rune');
   const combatEffects=indices('bolt ember ice lightning arcane mend ward venom');
   const covers=[...new Set(A.ARENAS.flatMap(room=>room.cover.map(([, ,art])=>art)))];
-  const enemies=Object.keys(A.ENEMIES).filter(id=>!A.ENEMIES[id].family);
+  const enemies=Object.keys(A.ENEMIES).filter(id=>!A.ENEMIES[id].family&&!A.ENEMIES[id].custom);
   const monsterCell=A.locomotion.cell;
   const loads=new Map(),actionTips={},monsterTips={};
   const actorLook=Object.fromEntries(Object.values(A.CREATURES).filter(c=>c.look.sheet).map(c=>[c.look.id,c.look]));
@@ -34,8 +34,11 @@
     context.drawImage(image,0,top,columns,rows,0,0,columns,rows);
     return context.getImageData(0,0,columns,rows).data;
   }
-  const monsterKey=id=>'monster-'+id;
-  const monsterFile=id=>[monsterKey(id),'enemy-motion/units/'+id+'.webp?v=actor-split1'];
+  const motionId=id=>id==='slime-half'?'slime-bud':id;
+  const newArt=id=>A.ENEMIES[id]?.custom||id==='jelly-sovereign';
+  const monsterKey=id=>'monster-'+motionId(id);
+  const monsterFile=id=>[monsterKey(id),newArt(id)?'boss-motion/'+motionId(id)+'.webp?v=boss-routes1':
+    'enemy-motion/units/'+id+'.webp?v=actor-split1'];
   const motionFile=name=>[name+'Motion',name.toLowerCase()+'-motion.webp?v='+motionRevision];
   const actionFile=name=>[name+'Action',A.choreo.sheets[name].file+'?v='+motionRevision];
   const roomFile=id=>[id,'rooms/'+id+'.webp?v=painted1'];
@@ -82,7 +85,10 @@
     if(screen!=='reward') {
       for(const enemy of A.encounter(run)) {
         add(monsterFile(enemy.id));
-        if(screen==='battle') for(const id of enemy.bossKit?.adds||[]) add(monsterFile(id));
+        if(screen==='battle') {
+          for(const id of enemy.bossKit?.adds||[]) add(monsterFile(id));
+          for(const stage of enemy.bossKit?.split||[]) add(monsterFile(stage.id));
+        }
       }
     }
     if(screen==='prepare') add(portraits);
@@ -236,6 +242,7 @@
     iconURL(name) { return Object.hasOwn(hud,name)?this.url('hud',hud[name]):this.url('ui',icons[name]??icons.spell); },
     heroURL(id,enemy) {
       const def=enemy?A.ENEMIES[id]:null;
+      if(enemy&&newArt(id)) return A.bosses.portrait(motionId(id));
       if(def?.family||(enemy&&id==='bonebow')) {
         const key='monster:'+id;
         if(urls.has(key)) return urls.get(key);

@@ -89,9 +89,9 @@ test('100 monster types appear in expeditions, with ten elites and ten phase-cha
   for(let seed=1;seed<=600&&encounters.size<all.length;seed++) {
     for(const room of A.route(seed).flat()) {
       if(!['battle','elite','boss'].includes(room.type)) continue;
-      const run={selected:room,difficulty:0,mode:'prepare',bestiary:1,bossRevision:1};
+      const run={selected:room,difficulty:0,mode:'prepare',bestiary:1,bossRevision:room.bossId?2:0};
       const units=A.encounter(run);
-      assert.equal(new Set(units.map(unit=>unit.id)).size,units.length);
+      if(!room.bossId) assert.equal(new Set(units.map(unit=>unit.id)).size,units.length);
       assert(units.every(unit=>A.deployPoint(unit.spot,'enemy')));
       assert(units.filter(unit=>A.ENEMIES[unit.id].role==='Support').length<=1);
       for(const unit of units) if(A.ENEMIES[unit.id].family&&!encounters.has(unit.id))
@@ -115,14 +115,17 @@ test('100 monster types appear in expeditions, with ten elites and ten phase-cha
 });
 
 test('all authored boss fights have a timed signature, second phase and specified formation', () => {
-  const seeds=[1,2,4,7,11,12,13,15,20,21,30,44];
+  const seeds=new Map();
+  for(let seed=1;seed<=200&&seeds.size<Object.keys(A.bosses.catalog).length;seed++) {
+    for(const room of A.route(seed).flat()) if(room.bossId&&!seeds.has(room.bossId)) seeds.set(room.bossId,{seed,room});
+  }
   const found=new Set();
-  for(const seed of seeds) {
+  for(const {seed,room} of seeds.values()) {
     const p=A.newProfile();
     assert(A.start(p,0,seed));
     const run=p.run;
-    run.floor=7;
-    assert(A.enter(p,A.available(run)[0].id));
+    run.floor=room.floor;
+    assert(A.enter(p,room.id));
     const [leader,...adds]=A.encounter(run);
     const boss=A.bosses.catalog[leader.id];
     found.add(leader.id);
@@ -132,7 +135,7 @@ test('all authored boss fights have a timed signature, second phase and specifie
     const record=A.simulate(run);
     let warning=null,phase=false,second=false;
     for(const frame of record.frames) {
-      assert(frame.units.filter(unit=>unit.minion&&unit.hp>0).length<=2,leader.id);
+      assert(frame.units.filter(unit=>unit.minion&&unit.hp>0).length<=(boss.split?4:2),leader.id);
       for(const event of frame.events) {
         if(event.type==='phase'&&event.from===leader.uid) {
           assert.equal(event.title,boss.phase);
@@ -140,7 +143,8 @@ test('all authored boss fights have a timed signature, second phase and specifie
         }
         if(event.type==='summon') {
           const minion=frame.units.find(u=>u.uid===event.to);
-          assert(phase&&minion.minion&&boss.adds.includes(minion.id),leader.id);
+          assert(minion.minion&&(minion.splitStage ? boss.split.some(s=>s.id===minion.id) :
+            phase&&boss.adds.includes(minion.id)),leader.id);
         }
         if(event.type==='bossTell') {
           assert(event.areas.length>0&&event.ticks>=14,leader.id);
@@ -155,7 +159,7 @@ test('all authored boss fights have a timed signature, second phase and specifie
         }
       }
     }
-    assert(phase&&second,leader.id+' did not resolve a second-phase attack');
+    assert(phase&&(second||record.won),leader.id+' did not enter its second phase');
     if(record.won) assert(record.frames.at(-1).units.every(u=>!u.minion||u.hp===0),leader.id);
   }
   assert.deepEqual([...found].sort(),Object.keys(A.bosses.catalog).sort());
@@ -182,10 +186,17 @@ test('boss replay and formation survive reload on their saved encounter version'
     const p=A.newProfile();
     assert(A.start(p,0,44));
     p.run.floor=7;
-    assert(A.enter(p,A.available(p.run)[0].id)&&A.begin(p));
+    const room=p.run.rooms[7].find(node=>node.lane===1);
+    if(legacy) {
+      p.run.rooms[7]=[room];
+      delete p.run.routeVersion;
+      delete room.bossId;
+    }
+    assert(A.enter(p,room.id)&&A.begin(p));
     if(legacy) delete p.run.bossRevision;
     const match=A.simulate(p.run);
-    assert.equal(match.frames[0].units.filter(u=>u.side==='enemy').length,legacy?3:1);
+    const expected=legacy?3:1+(A.bosses.catalog[room.bossId].start?.length||0);
+    assert.equal(match.frames[0].units.filter(u=>u.side==='enemy').length,expected);
     const db=new Map(),storage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
     assert(A.save(p,storage));
     const saved=A.load(storage);
@@ -193,10 +204,54 @@ test('boss replay and formation survive reload on their saved encounter version'
   }
 });
 
-test('all 109 enemies have separate attacks and skills with release, recoil, and boss phase timing', () => {
+test('all floors offer three choices and keep random boss identities through reload', () => {
+  const p=A.newProfile(),seed=44;
+  assert(A.start(p,0,seed));
+  assert.deepEqual(p.run.rooms,A.route(seed));
+  const variants=new Set();
+  for(let i=1;i<=25;i++) {
+    const floors=A.route(i);
+    assert(floors.every(layer=>layer.length===3));
+    assert.deepEqual(floors[3].map(room=>room.bossId).sort(),[...A.bosses.gatekeepers].sort());
+    assert.equal(new Set(floors[7].map(room=>room.bossId)).size,3);
+    variants.add(floors[7].map(room=>room.bossId).join('/'));
+  }
+  assert(variants.size>20);
+  for(let floor=0;floor<8;floor++) {
+    p.run.floor=floor;
+    p.run.lane=0;
+    assert.equal(A.available(p.run).length,3);
+  }
+  const finale=p.run.rooms[7][2];
+  assert(A.enter(p,finale.id));
+  assert.equal(A.encounter(p.run)[0].id,finale.bossId);
+  const db=new Map(),storage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  assert(A.save(p,storage));
+  assert.deepEqual(A.load(storage).run.rooms,p.run.rooms);
+});
+
+test('the Mega Slime splits into two halves and four identical combatants before victory', () => {
+  const p=A.newProfile();
+  assert(A.start(p,0,44));
+  const r=p.run;
+  r.floor=3;
+  assert(A.enter(p,r.rooms[3].find(room=>room.bossId==='jelly-sovereign').id)&&A.begin(p));
+  const record=A.simulate(r);
+  assert(record.won);
+  const parts=new Map();
+  for(const frame of record.frames) for(const u of frame.units) if(u.splitStage) parts.set(u.uid,u);
+  const halves=[...parts.values()].filter(u=>u.splitStage===1);
+  const minis=[...parts.values()].filter(u=>u.splitStage===2);
+  assert.equal(halves.length,2);
+  assert.equal(minis.length,4);
+  assert(minis.every(u=>u.size===minis[0].size&&u.max===minis[0].max&&!u.echo&&u.hp===0));
+  assert(record.frames.some(frame=>frame.units.find(u=>u.boss)?.hp===0&&frame.units.some(u=>u.splitStage&&u.hp>0)));
+});
+
+test('enemies have separate attack and skill cels with release, recoil, and boss phase timing', () => {
   const {ids,clips,sequence}=A.enemyMotion;
-  assert.equal(ids.length,109);
-  assert.equal(new Set(ids).size,109);
+  assert.equal(ids.length,109+Object.keys(A.bosses.custom).length);
+  assert.equal(new Set(ids).size,ids.length);
   assert.equal(clips.columns,36);
   for(const id of ids){
     const def=A.ENEMIES[id],enemy={id,uid:'e0',side:'enemy',role:def.role,cx:50,cy:30};

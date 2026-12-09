@@ -61,9 +61,12 @@
   // A saved route must be the eight-floor shape A.route builds; anything else is discarded rather than crashing later.
   const validRoom=(room,floor)=>room && typeof room==='object' && room.floor===floor && Object.hasOwn(A.ROOMS,room.type) &&
     Number.isInteger(room.lane) && room.lane>=0 && room.lane<=2 && room.id===floor+'-'+room.lane &&
-    Number.isInteger(room.layout) && room.layout>=0 && room.layout<6 && Number.isFinite(room.seed);
+    Number.isInteger(room.layout) && room.layout>=0 && room.layout<6 && Number.isFinite(room.seed) &&
+    (room.bossId==null || ['boss','elite'].includes(room.type)&&Object.hasOwn(A.bosses.catalog,room.bossId));
   const validRoute=r=>Array.isArray(r.rooms) && r.rooms.length===8 &&
-    r.rooms.every((layer,floor)=>Array.isArray(layer) && layer.length>=1 && layer.length<=3 && layer.every(room=>validRoom(room,floor)));
+    r.rooms.every((layer,floor)=>Array.isArray(layer) && layer.length>=1 && layer.length<=3 && layer.every(room=>validRoom(room,floor)) &&
+      (r.routeVersion!==2||layer.length===3&&new Set(layer.map(room=>room.lane)).size===3&&
+        (floor!==7||layer.every(room=>room.bossId)&&new Set(layer.map(room=>room.bossId)).size===3)));
   // A won battle can be reopened over its arena without replaying the fight or paying rewards again.
   function clearedBattlefield(run,field) {
     const room=run.rooms[run.floor-1]?.find(node=>node.id===run.selected?.id);
@@ -581,13 +584,28 @@
   ];
   A.route = (seed) => {
     const random=A.rng(seed);
-    return templates.map((types,floor)=>A.shuffle(types,random).map((type,i,layer)=>{
+    const floors=templates.map((types,floor)=>A.shuffle(types,random).map((type,i,layer)=>{
       const lane=layer.length===1?1:layer.length===2?i*2:i;
       return {id:floor+'-'+lane,floor,lane,type,layout:Math.floor(random()*6),seed:Math.floor(random()*2**32)};
     }));
+    // Extra choices draw separately so the existing room layouts and encounter seeds stay stable.
+    const branches=A.rng(seed^0x41dac3c7);
+    const extra=(floor,lane,type)=>({id:floor+'-'+lane,floor,lane,type,layout:Math.floor(branches()*6),seed:Math.floor(branches()*2**32)});
+    floors[0].splice(1,0,extra(0,1,'battle'));
+    floors[3].splice(1,0,extra(3,1,'elite'));
+    const gatekeepers=A.shuffle(A.bosses.gatekeepers,branches);
+    floors[3]=floors[3].map((room,lane)=>({...room,bossId:gatekeepers[lane]}));
+    const finalists=A.shuffle(Object.keys(A.bosses.catalog).filter(id=>!gatekeepers.includes(id)),branches).slice(0,3);
+    floors[7]=[extra(7,0,'boss'),floors[7][0],extra(7,2,'boss')]
+      .map((room,lane)=>({...room,bossId:finalists[lane]}));
+    return floors;
   };
-  A.available = (run) => (run.rooms[run.floor]||[]).filter(n=>run.lane<0 || Math.abs(n.lane-run.lane)<=1 || n.type==='boss' ||
-    !(run.rooms[run.floor]||[]).some(other=>Math.abs(other.lane-run.lane)<=1));
+  A.available = (run) => {
+    const floor=run.rooms[run.floor]||[];
+    if(run.routeVersion===2) return floor;
+    return floor.filter(n=>run.lane<0 || Math.abs(n.lane-run.lane)<=1 || n.type==='boss' ||
+      !floor.some(other=>Math.abs(other.lane-run.lane)<=1));
+  };
   A.start = (p,difficulty,seed=Math.floor(Math.random()*2**32),kit=null) => {
     if(p.run||!A.unlocked(p,difficulty)||p.party.length!==MAX_PARTY) return false;
     const starter=kit?A.validStarter(p,{...kit,loadout:kit.loadout??kit.item,
@@ -602,7 +620,7 @@
       return {...member,spot:spots[i],hp:maxHP(member,p.relic,camp)};
     });
     p.party=[...ids];
-    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),floor:0,lane:-1,party,starter,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],losses:[],reserve:{},boosts:{stash:[],applied:{}},lives:A.MAX_LIVES,relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
+    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),routeVersion:2,floor:0,lane:-1,party,starter,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],losses:[],reserve:{},boosts:{stash:[],applied:{}},lives:A.MAX_LIVES,relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
     return true;
   };
   A.endRun=p=>{
@@ -616,7 +634,7 @@
     if(!room) return false;
     r.selected=room;
     // The encounter stays on this revision through the replay and all retries.
-    if(room.type==='boss') r.bossRevision=1;
+    if(room.bossId||room.type==='boss') r.bossRevision=room.bossId?2:1;
     r.mode=['battle','elite','boss'].includes(room.type)?'prepare':'event';
     return true;
   };
@@ -655,10 +673,12 @@
   }
   A.encounter = function (run) {
     const room=run.selected, i=room.floor, rng=A.rng(room.seed);
-    const squad=run.bestiary===1?A.monsterLineup(room,rng):classicLineup(room,rng);
+    const planned=run.bossRevision===2&&Object.hasOwn(A.bosses.catalog,room.bossId);
+    const squad=planned?[room.bossId]:run.bestiary===1?A.monsterLineup(room,rng):classicLineup(room,rng);
     const size=run.starter?run.party.length:MAX_PARTY;
-    const boss=room.type==='boss'&&run.bossRevision===1?A.bosses.catalog[squad[0]]:null;
-    const ids=boss?[squad[0],...(boss.start||[])]:squad.slice(0,Math.ceil(squad.length*size/MAX_PARTY));
+    const boss=(planned||room.type==='boss'&&run.bossRevision)?A.bosses.catalog[squad[0]]:null;
+    const tactics=planned?boss:boss?.legacy||boss;
+    const ids=tactics?[squad[0],...(tactics.start||[])]:squad.slice(0,Math.ceil(squad.length*size/MAX_PARTY));
     const growth=run.bestiary===1?A.BESTIARY_GROWTH:A.FLOOR_GROWTH;
     const scale=A.DIFFICULTY[run.difficulty].mult*(1+i*growth)*(size===1 ? .78 : size===2 ? .93 : 1);
     const useOldGates=run.mode==='battle'&&!run.mirroredEnemyDeployment;
@@ -667,13 +687,16 @@
     const hundredths=value=>Math.round(value*100)/100;
     return ids.map((id,n)=>{
       const across=enemyRank[A.ENEMIES[id].role]+(rng()-.5)*.48;
-      const lane=boss?(n===0?0:n%2?-1:1):n-(ids.length-1)/2;
+      const lane=tactics?(n===0?0:n%2?-1:1):n-(ids.length-1)/2;
       const y=centreY+lane*spacing+(rng()-.5)*.44;
       const spot=useOldGates?oldEnemyGates[room.layout][n]:[hundredths(A.W-1-across),hundredths(y)];
       const meta={id,side:'enemy',uid:'e'+n,spot,scale};
-      if(!boss) return meta;
+      if(!tactics) return meta;
       if(n>0) return {...meta,scale:scale*.52,minion:true,size:31};
-      return {...meta,bossKit:boss,size:62,healthScale:boss.start||boss.adds?1.3:1.48};
+      const health=tactics.healthScale||(tactics.start||tactics.adds?1.3:1.48);
+      const mid=room.type==='elite';
+      return {...meta,bossKit:tactics,size:tactics.size||62,scale:scale*(mid?.72:1),
+        healthScale:health*(mid?.76:1)};
     });
   };
   const rewardAmounts={battle:[25,30],elite:[46,46],boss:[110,100],treasure:[46,23],camp:[10,19],event:[29,24]};

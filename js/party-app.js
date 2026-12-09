@@ -231,8 +231,8 @@
       A.media.warmParty(run).catch(()=>{});
       const warm=()=>{
         if(version!==screenVersion||p.run!==run||run.mode!=='map') return;
-        for(const room of A.available(run).filter(room=>['battle','elite','boss'].includes(room.type)).slice(0,2)) {
-          const requests=A.media.battleRequests({...run,selected:room,bossRevision:room.type==='boss'?1:run.bossRevision},'prepare');
+        for(const room of A.available(run).filter(room=>['battle','elite','boss'].includes(room.type))) {
+          const requests=A.media.battleRequests({...run,selected:room,bossRevision:room.bossId?2:room.type==='boss'?1:run.bossRevision},'prepare');
           A.media.loadRequests(requests).catch(()=>{});
         }
       };
@@ -1124,14 +1124,16 @@
     root.querySelector('.inventory').scrollTop=position;
   }
   function bestiary() {
-    const family=A.MONSTER_FAMILIES.find(group=>group.id===state.family);
-    const families=A.MONSTER_FAMILIES.map(group=>button('monsterFamily',html(group.name),
+    const bosses=Object.keys(A.bosses.catalog).map(id=>({...A.ENEMIES[id],id,tier:'Boss',rank:'boss'}));
+    const groups=[...A.MONSTER_FAMILIES,{id:'boss-roster',name:'Bosses',members:bosses}];
+    const family=groups.find(group=>group.id===state.family);
+    const families=groups.map(group=>button('monsterFamily',html(group.name),
       'bestiary-family'+(group===family?' current':''),'data-id="'+group.id+'" aria-pressed="'+(group===family)+'"')).join('');
     const cards=family.members.map(def=>button('monster',
       sprite(def.id,true)+'<b>'+html(def.name)+'</b>','collection-tile monster-tile '+def.rank,
       'data-id="'+def.id+'" '+tipAttrs(def.name,def.tier+' · '+(A.bosses.catalog[def.id]?.moves[0].name||def.skill)))).join('');
     manageScreen('bestiary',`<div class="collection-board bestiary-board">
-      <div class="manage-filters">${collectionTools('bestiary')}<span class="collection-count">100 monsters</span></div>
+      <div class="manage-filters">${collectionTools('bestiary')}<span class="collection-count">${family.id==='boss-roster'?bosses.length+' bosses':'100 monsters'}</span></div>
       <nav class="bestiary-families" aria-label="Monster families">${families}</nav>
       <div class="inventory"><div class="collection-grid bestiary-grid">${cards}</div></div></div>`);
   }
@@ -1466,18 +1468,22 @@
       paths.push(`<path d="M${x1} ${y1}Q${(x1+x2)/2} ${(y1+y2)/2+bend} ${x2} ${y2}" class="${state}"/>`);
     };
     for(const room of r.rooms[0]) addLink(null,room,room.seed);
-    r.rooms.slice(0,-1).forEach((layer,i)=>layer.forEach(room=>r.rooms[i+1].filter(next=>routeLink(room,next,r.rooms[i+1])).forEach(next=>{
+    r.rooms.slice(0,-1).forEach((layer,i)=>layer.forEach(room=>r.rooms[i+1].filter(next=>
+      routeLink(room,next,r.rooms[i+1])||r.routeVersion===2&&(visitedFrom.get(next.id)===room.id||room.id===here&&reachable.has(next.id))).forEach(next=>{
       addLink(room,next,room.seed^next.seed);
     })));
     const nodes=r.rooms.flat().map(room=>{
-      const item=A.ROOMS[room.type],[x,y]=spots.get(room.id),ok=reachable.has(room.id),done=visitedFrom.has(room.id);
+      const [x,y]=spots.get(room.id),ok=reachable.has(room.id),done=visitedFrom.has(room.id);
+      const bossId=room.bossId||(room.type==='boss'?A.encounter({...r,selected:room,bossRevision:1})[0].id:null);
+      const name=bossId?A.ENEMIES[bossId].name:A.ROOMS[room.type].name;
+      const glyph=bossId?`<img class="route-boss-portrait" src="${A.bosses.portrait(bossId)}" alt="" decoding="async">`:mapIcon(room.type);
       const lost=losses.has(room.id),newMark=room.id===fresh;
       const state=ok?'reachable':lost?'lost':done?'visited':room.floor<r.floor?'skipped':'ahead';
       const mark=lost?defeatMark(newMark):done?`<svg class="route-scribble${room.id===fresh?' fresh':''}" viewBox="0 0 56 56" aria-hidden="true">
         <path pathLength="1" d="${routeScribbles[(room.seed>>>0)%routeScribbles.length]}"/></svg>`:'';
-      return `<button class="route-node ${room.type} ${state}" data-act="room" data-id="${room.id}" style="--x:${x}%;--y:${y}%" ${ok&&!fresh?'':'disabled'}
-        ${tipAttrs(lost?item.name+' · Defeat':item.name,'Room '+(room.floor+1)+(ok?' · Reachable':lost?' · Life lost':done?' · Cleared':''))}>${mapIcon(room.type)}${mark}
-        ${ok?`<span class="route-label">${item.name}</span>`:''}</button>`;
+      return `<button class="route-node ${room.type} ${state}${bossId?' named-boss':''}" data-act="room" data-id="${room.id}"${bossId?` data-boss="${bossId}"`:''} style="--x:${x}%;--y:${y}%" ${ok&&!fresh?'':'disabled'}
+        ${tipAttrs(lost?name+' · Defeat':name,'Room '+(room.floor+1)+(ok?' · Reachable':lost?' · Life lost':done?' · Cleared':''))}>${glyph}${mark}
+        ${ok||bossId?`<span class="route-label">${html(name)}</span>`:''}</button>`;
     }).join('');
     const entrance=`<span class="route-entrance" style="--x:${start[0]}%;--y:${start[1]}%">${mapIcon('entrance','map-seal')}</span>`;
     const legend=['battle','elite','treasure','camp','event','boss'].map(type=>`<li>${mapIcon(type,'legend-icon')}<span>${A.ROOMS[type].name}</span></li>`).join('');
@@ -1852,7 +1858,7 @@
   function battleWorker() {
     if(worker||workerFailed||typeof Worker!=='function') return worker;
     try {
-      worker=new Worker('js/party-sim-worker.js?v=boss-fights1');
+      worker=new Worker('js/party-sim-worker.js?v=boss-routes1');
       const stop=()=>{
         workerFailed=true;
         worker?.terminate();worker=null;
@@ -1980,11 +1986,23 @@
     function updateBoss(position,current) {
       if(!boss) return;
       const live=current.units.find(u=>u.uid===boss.uid);
-      bossHealth.value=live.hp;
+      const slime=live.hp<=0&&boss.id==='jelly-sovereign'?current.units.filter(u=>u.hp>0&&u.splitStage):[];
+      if(slime.length) {
+        bossHealth.max=slime.reduce((all,u)=>all+u.max,0);
+        bossHealth.value=slime.reduce((all,u)=>all+u.hp,0);
+        const halves=slime.filter(u=>u.splitStage===1).length,buds=slime.length-halves;
+        const parts=[halves?(halves===1?'1 Half':halves+' Halves'):'',buds?(buds===1?'1 Mini Slime':buds+' Mini Slimes'):''];
+        bossMove.textContent=parts.filter(Boolean).join(' · ');
+        bossCast.hidden=false;
+        bossCast.style.setProperty('--cast-color','#bede88');
+        bossCast.style.setProperty('--cast-fill',0);
+      } else {
+        bossHealth.value=live.hp;
+        const shown=warning&&live.hp>0&&position<warning.end;
+        bossCast.hidden=!shown;
+        if(shown) bossCast.style.setProperty('--cast-fill',Math.max(0,(position-warning.at)/(warning.end-warning.at)));
+      }
       bossPanel.dataset.phase=live.bossPhase;
-      const shown=warning&&live.hp>0&&position<warning.end;
-      bossCast.hidden=!shown;
-      if(shown) bossCast.style.setProperty('--cast-fill',Math.max(0,(position-warning.at)/(warning.end-warning.at)));
     }
     const clock=document.getElementById('battle-clock'),statsPanel=document.getElementById('fight-stats'),statsRows=document.getElementById('fight-stats-rows');
     // Only count the events that arrived since the last stats refresh.
@@ -2097,7 +2115,7 @@
     const count=document.getElementById('fight-count');
     const go=()=>{
       count.textContent='';count.className='fight-count';replay.hold=false;replay.last=0;
-      cue(room.type==='boss'?'bossIntro':room.type==='elite'?'eliteIntro':'battleStart');
+      cue(boss||room.type==='boss'?'bossIntro':room.type==='elite'?'eliteIntro':'battleStart');
       replay.wake();
     };
     if(launchCanvas) go();
@@ -2139,7 +2157,8 @@
     modal(html(def.name),`<div class="inspect">${sprite(id,true)}<div><div class="row">${badge(def.role)}${def.tier||def.boss?badge(def.tier||'Boss','rarity'):''}</div>
       <p><b>${n(s.hp*healthScale)}</b> HP · <b>${n(s.power)}</b> attack · <b>${s.range}</b> range</p></div></div>
       ${boss?boss.moves.map((move,i)=>`<h3>${html(move.name)}${i?'<small> · Half health</small>':''}</h3><p>${html(move.detail)}</p>`).join('')+
-        (boss.adds?`<p><b>${html(boss.phase)}</b> · Summons ${html([...new Set(boss.adds.map(id=>A.ENEMIES[id].name))].join(' and '))}.</p>`:''):
+        (boss.adds?`<p><b>${html(boss.phase)}</b> · Summons ${html([...new Set(boss.adds.map(id=>A.ENEMIES[id].name))].join(' and '))}.</p>`:'')+
+        (boss.split?'<p>Defeat the giant to split it into two halves. Each half divides into two identical Mini Slimes. Clear all four to win.</p>':''):
         `<h3>${html(def.skill)} <small>${(def.charge/10).toFixed(1)}s cooldown</small></h3><p>${A.skillText(scaled(def.steps))}</p>
         ${def.boss?`<h3>At half health</h3><p>${A.skillText(scaled(def.boss))}</p>`:''}`}`);
   }

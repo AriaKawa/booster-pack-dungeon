@@ -437,7 +437,7 @@
       details[family]();
     },
     bossWindup(family) {
-      const pitch={fire:155,ice:540,venom:218,arcane:360,crush:96}[family];
+      const pitch={fire:155,ice:540,venom:218,arcane:360,crush:96,nature:185,spectral:293,charm:466,holy:622}[family];
       drop(106,63,.21,.135,'triangle');
       drop(pitch,pitch*1.48,.24,.116,family==='crush'?'triangle':'sine',.024);
       sweep(380,1290,.22,.16,.075,1.35);

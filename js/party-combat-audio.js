@@ -90,7 +90,11 @@
         return [cue('combatRelease','release',e.type==='skill'?2:1,{family,strong:e.type==='skill'})];
       }
       case 'bossTell': return [cue('bossWindup','detail',5,e.element)];
-      case 'bossStrike': return [cue('combatImpact','impact',6,{family:e.element,strong:true,party:true})];
+      case 'bossSplit': return [cue('combatImpact','impact',6,{family:'splash',strong:true})];
+      case 'bossStrike': {
+        const family={nature:'grit',spectral:'rake',charm:'arcane',holy:'blast'}[e.element]||e.element;
+        return [cue('combatImpact','impact',6,{family,strong:true,party:true})];
+      }
       case 'hit': {
         const sounds=[];
         if(e.blocked) sounds.push(texture('metal',e.n?1:3));
