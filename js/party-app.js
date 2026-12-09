@@ -1992,47 +1992,25 @@
     const frameAt=tick=>frames[tick];
     function notifications(start,end) {
       for(let i=start;i<=end;i++) for(const item of A.vfx.effectsAt(frames[i],i,actionReady)) {
-        const {event:e,impact,windup,launch,clip,enemyAction,release}=item;
+        const {event:e}=item;
         const units=frames[i].units,u=units.find(v=>v.uid===e.from),v=units.find(a=>a.uid===e.to);
         replay.effects.push(item);
-        const at=i+(release?windup+release:impact);
-        const sound=(name,delay=0)=>replay.audio.push({name,at:at+delay});
-        if(e.type==='attack'||e.type==='skill') {
-          const enemyVoice={bolt:'combatBolt',bow:'combatBow',guard:'combatGuard',cast:'combatCast',contact:'combatSwing'};
-          const voice=enemyVoice[enemyAction?.kind]||(clip?.shortBolt?'combatBolt':launch||clip?.style==='bolt'?'combatBow':
-            clip?.voice==='block'?'combatGuard':['Mage','Support'].includes(u?.role)?'combatCast':'combatSwing');
-          sound(voice);
-          if(e.type==='skill')replay.log.unshift(lookup(u)?.name+' · '+e.name);
-        } else if(e.type==='hit') {
-          if(e.blocked) sound('combatGuard');
-          if(e.n) sound(['poison','burn','bleed','thorns','hazard'].includes(e.kind)?'combatStatus':
-            v?.side==='party'?'combatHurt':'combatHit');
+        replay.audio.push(...A.combatAudio.cues(item,u,v));
+        if(e.type==='skill') {
+          replay.log.unshift(lookup(u)?.name+' · '+e.name);
         } else if(e.type==='phase') {
-          sound('phase');replay.log.unshift(e.name+' enters its second phase');
+          replay.log.unshift(e.name+' enters its second phase');
         } else if(e.type==='summon') {
           const kind=v?.look?A.creatureName(v.id,1):'echo';
-          sound('summon');replay.log.unshift(kind[0].toUpperCase()+kind.slice(1)+' joins the arena');
+          replay.log.unshift(kind[0].toUpperCase()+kind.slice(1)+' joins the arena');
         } else if(e.type==='passive') {
           if(e.on!=='attack' && e.name) replay.log.unshift(lookup(u)?.name+' · '+e.name);
         } else if(e.type==='death') {
           const fallen=v?.look?A.creatureName(v.id,1):v?.echo?'echo':null;
-          sound('death');replay.log.unshift(fallen?'A '+fallen+' falls':lookup(v)?.name+' falls');
-        } else if(e.type==='heal') sound('combatHeal');
-        else if(e.type==='block') sound('combatGuard');
-        else if(e.type==='status') sound('combatStatus');
+          replay.log.unshift(fallen?'A '+fallen+' falls':lookup(v)?.name+' falls');
+        }
       }
       replay.log.splice(10);
-    }
-    function soundDue() {
-      const cues=new Set();
-      replay.audio=replay.audio.filter(item=>{
-        if(item.at>replay.position) return true;
-        cues.add(item.name);
-        return false;
-      });
-      const order=['phase','death','combatHurt','combatHit','combatGuard','summon','combatHeal',
-        'combatBolt','combatBow','combatCast','combatSwing','combatStatus'];
-      order.filter(name=>cues.has(name)).slice(0,3).forEach(cue);
     }
     function end() {
       if(replay.finished || state.battle!==replay) return;
@@ -2067,7 +2045,8 @@
         notifications(replay.tick+1,tick);
         replay.tick=tick;
       }
-      if(replay.audio.length && !replay.paused && !document.hidden) soundDue();
+      if(replay.audio.length && !replay.paused && !document.hidden)
+        replay.audio=A.combatAudio.due(replay.audio,replay.position,cue);
       if(replay.position!==replay.painted) {
         replay.effects=replay.effects.filter(f=>replay.position-f.start<22).slice(-72);
         for(const effect of replay.effects) effect.age=replay.position-effect.start;

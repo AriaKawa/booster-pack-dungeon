@@ -51,7 +51,7 @@
   // Queue the second visual windup locally and keep its hit and sound on the same clock.
   function effectsAt(frame,start,actionReady) {
     const units=new Map(frame.units.map(u=>[u.uid,u]));
-    const volleys=new Map();
+    const actions=new Map();
     return frame.events.map(event=>{
       const from=units.get(event.from),to=units.get(event.to);
       const shot=event.type==='attack'||event.type==='skill', skill=event.type==='skill';
@@ -59,22 +59,28 @@
       const clip=shot&&!enemyAction?actionClip(from,event.type):null;
       const launch=shot&&!clip&&!enemyAction&&event.facing!=null?launchDelay(from,skill):0;
       const release=enemyAction?.release||clip?.release||launch;
+      const action=actions.get(event.from);
+      const impactAction=event.type==='hit'&&action?.hitKind===event.kind?action:null;
       let windup=0,impact=0,delayedHit=false;
-      if(release) {
-        windup=Math.max(0,(actionReady.get(event.from)??start)-start);
-        actionReady.set(event.from,start+windup+release+(reedBow(from)?1.6:1.3));
-        volleys.set(event.from,windup+reachTime(from,skill));
+      if(shot) {
+        let arrival;
+        if(release) {
+          windup=Math.max(0,(actionReady.get(event.from)??start)-start);
+          actionReady.set(event.from,start+windup+release+(reedBow(from)?1.6:1.3));
+          arrival=windup+reachTime(from,skill);
+        }
+        actions.set(event.from,{type:event.type,clip,enemyAction,arrival,hitKind:skill?'skill':'strike'});
       } else if(['hit','death','heal','block'].includes(event.type)) {
-        const arrival=volleyImpact(event,volleys);
+        const arrival=volleyImpact(event,action);
         delayedHit=arrival!=null;
         impact=arrival??impactDelay(event,from);
       }
       const hitVector=event.type==='hit'&&from&&to?[to.x-from.x,to.y-from.y]:null;
-      return {event,start,impact,hitVector,windup,launch,clip,enemyAction,release,delayedHit};
+      return {event,start,impact,hitVector,windup,launch,clip,enemyAction,release,delayedHit,impactAction};
     });
   }
-  const volleyImpact=(event,volleys)=>['strike','skill'].includes(event.kind)||
-    ['heal','block'].includes(event.type)?volleys.get(event.from):undefined;
+  const volleyImpact=(event,action)=>['strike','skill'].includes(event.kind)||
+    ['heal','block'].includes(event.type)?action?.arrival:undefined;
 
   function hurtPose(result,unit,item,reduced,animate) {
     const moment=hitAge(item);
@@ -147,6 +153,10 @@
       self:data.steps.every(([op])=>CENTER.has(op)||['cleanse','fury','haste','taunt','thorns','healSelf'].includes(op)),
       angle:((data.index||0)%5-2)*.16,
     };
+  }
+  function attackEffect(profile,type,clip) {
+    if(profile.style==='arc') return clip?.effect||profile.skill||profile.basic;
+    return type==='skill'?profile.skill:clip?.effect||profile.basic;
   }
   const spellLooks={
     fire:['ember','#f49c69'], frost:['ice','#aedbe0'], lightning:['lightning','#e4c8f3'],
@@ -234,7 +244,7 @@
     const {event:e,from,to,launch:draw,launchFrom,clip,enemyAction,release}=item;
     if(!from || !to)return;
     const p=getProfile(from),skill=e.type==='skill';
-    const name=p.style==='arc'?(clip?.effect||p.skill||p.basic):skill?p.skill:clip?.effect||p.basic;
+    const name=attackEffect(p,e.type,clip);
     const color=colors[name]||p.color;
     const kind=enemyAction?.kind;
     const contact=kind==='contact'||clip?.style==='contact';
@@ -372,7 +382,7 @@
       const length=life[record.event.type]||0;
       return record.age<(record.release?13+(record.windup||0):Math.max(length,record.impact?record.impact+10:0));
     },
-    profile:getProfile, impactDelay, hitAge, bowRow, bowPhase, actionClip, actionPhase, effectsAt,
+    profile:getProfile, attackEffect, impactDelay, hitAge, bowRow, bowPhase, actionClip, actionPhase, effectsAt,
     aimDuration:(e,from)=> {
       if(e.type!=='skill'&&e.type!=='attack') return 0;
       const enemyAction=A.enemyMotion.sequence(from,e.type);

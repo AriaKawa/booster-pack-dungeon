@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'camp', 'draft', 'monsters', 'arenas', 'talents', 'combat-rewards', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'camp', 'draft', 'monsters', 'arenas', 'talents', 'combat-rewards', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx', 'combat-audio']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -889,11 +889,36 @@ test('bow shots pull before release, retain their aim and time hits to arrow fli
   const [second,secondDamage]=A.vfx.effectsAt(frame,13,ready);
   assert(second.windup>0);
   assert.equal(secondDamage.impact,damage.impact+second.windup);
+  const [release]=A.combatAudio.cues(second,archer,foe);
+  const [land]=A.combatAudio.cues(secondDamage,archer,foe);
+  assert.equal(release.at,13+second.windup+second.launch);
+  assert.equal(land.at,13+secondDamage.impact);
+  assert.deepEqual([release.variant.family,land.variant.family],['bow','pierce']);
   assert.equal(A.vfx.pose(archer,[{...second,age:0,to:foe}],false).bow,null);
   for(const id of ['reed','kite','mink','catkin','osprey','glass','winter','sundial'])
     assert.notEqual(A.vfx.bowRow(A.HEROES[id]),undefined);
   assert.equal(A.vfx.bowRow({id:'archer',look:{id:'bonebow',enemy:true}}),A.vfx.bowRow({id:'bonebow'}));
   for(const id of ['pike','shell','ratking']) assert.equal(A.vfx.bowRow(A.HEROES[id]),undefined);
+});
+
+test('combat audio keeps its weapon and element families through a crowded replay', () => {
+  const voice=(id,type='attack',side='party')=>{
+    const def=(side==='party'?A.HEROES:A.ENEMIES)[id];
+    return A.combatAudio.attackVoice({id,side,role:def.role},type);
+  };
+  assert.deepEqual(['flint','wren','reed','pike','cinder','drizzle','volt','fungal']
+    .map(id=>voice(id).release),['blade','knife','bow','crossbow','fire','ice','lightning','venom']);
+  assert.deepEqual(voice('winter','skill'),{release:'bow',impact:'ice'});
+  assert.deepEqual(voice('cinder-sapper','skill','enemy'),{release:'crossbow',impact:'blast'});
+  assert.equal(voice('necro','skill').release,'conjure');
+  assert.equal(voice('flint','skill').release,'ward');
+  const fire={name:'combatRelease',variant:{family:'fire'},at:2,group:'release',rank:1};
+  const arrow={name:'combatRelease',variant:{family:'bow'},at:3,group:'release',rank:1};
+  const cuts=Array.from({length:8},()=>({name:'combatImpact',variant:{family:'cut'},at:2,group:'impact',rank:2}));
+  const played=[];
+  const pending=A.combatAudio.due([...cuts,fire,arrow],2,(name,variant)=>played.push(variant.family));
+  assert.deepEqual(played,['fire','cut']);
+  assert.deepEqual(pending,[arrow]);
 });
 
 test('weapon cels cover twenty heroes and keep contact and projectile timing aligned', () => {

@@ -101,6 +101,231 @@
     tone(freq * 2.01, duration * 0.58, { delay, vol: vol * 0.32, type: 'sine' });
   }
 
+  const sweep=(freq,end,duration,vol,delay=0,q=.9)=>
+    noise(duration,{filter:'bandpass',freq,end,vol,delay,q});
+  const drop=(freq,end,duration,vol,type='sine',delay=0)=>
+    tone(freq,duration,{end,vol,type,delay});
+  const launches={
+    blade(g) {
+      sweep(1150,3650,.109,.31*g);
+      drop(880,470,.058,.075*g,'triangle',.016);
+    },
+    knife(g) {
+      sweep(3400,6260,.048,.28*g,0,1.5);
+      drop(1350,850,.033,.065*g,'triangle');
+    },
+    axe(g) {
+      sweep(620,1980,.128,.32*g);
+      drop(262,84,.095,.12*g,'triangle',.016);
+    },
+    spear(g) {
+      sweep(1090,4600,.07,.29*g,0,2.35);
+      drop(530,370,.053,.082*g,'triangle');
+    },
+    fist(g) {
+      sweep(1120,450,.071,.22*g);
+      drop(179,86,.063,.11*g);
+    },
+    heavy(g) {
+      drop(153,51,.132,.20*g,'triangle');
+      sweep(560,1440,.105,.24*g,.012,.7);
+    },
+    stone(g) {
+      sweep(1100,240,.14,.31*g,0,.55);
+      sweep(2820,900,.046,.16*g,.055);
+      drop(96,51,.143,.15*g,'triangle');
+    },
+    shield(g) {
+      drop(465,310,.083,.105*g,'triangle');
+      drop(1160,820,.051,.071*g,'triangle',.008);
+      sweep(2100,1250,.049,.21*g);
+    },
+    bow(g) {
+      // A plucked string rings through several harmonics under a light fletching hiss.
+      drop(494,310,.084,.17*g,'triangle');
+      drop(988,573,.033,.085*g,'sine');
+      drop(1466,964,.021,.037*g,'sine');
+      sweep(2400,4970,.111,.12*g,.011,1.2);
+    },
+    crossbow(g) {
+      // The latch clicks first. The shorter, lower snap is the bolt leaving the rail.
+      sweep(3030,1450,.022,.36*g,0,.8);
+      drop(233,108,.062,.18*g,'triangle',.012);
+      sweep(1350,2700,.058,.24*g,.019,1.35);
+    },
+    throw(g) {
+      sweep(750,2300,.06,.19*g);
+      sweep(2100,740,.074,.17*g,.055);
+    },
+    claw(g) {
+      sweep(2100,1040,.044,.26*g);
+      sweep(2900,1320,.064,.23*g,.024,1.55);
+    },
+    bite(g) {
+      drop(201,102,.083,.15*g,'triangle');
+      sweep(740,1650,.044,.26*g,.023);
+    },
+    chain(g) {
+      sweep(1180,3580,.115,.21*g);
+      [0,.025,.053].forEach((delay,i)=>drop(1320+i*290,810,.033,.073*g,'triangle',delay));
+    },
+    saw(g) {
+      drop(117,349,.124,.10*g,'sawtooth');
+      sweep(1820,3890,.118,.24*g,0,2);
+    },
+    ooze(g) {
+      drop(163,264,.096,.16*g);
+      drop(271,143,.067,.094*g,'sine',.045);
+      sweep(1350,390,.09,.20*g,0,2.4);
+    },
+    thorn(g) {
+      sweep(1840,4400,.063,.23*g,0,2);
+      drop(527,260,.045,.088*g,'triangle');
+    },
+    nature(g) {
+      sweep(3360,970,.104,.24*g,0,.7);
+      drop(392,578,.077,.11*g);
+    },
+    fire(g) {
+      // Low ignition, fast air sweep and uneven crackles.
+      drop(119,61,.15,.19*g,'triangle');
+      sweep(520,2880,.16,.37*g,0,.65);
+      for(const delay of [.02,.043,.079]) sweep(4550,2200,.025,.14*g,delay,.85);
+    },
+    ice(g) {
+      sweep(5800,3300,.11,.23*g,0,2.7);
+      bell(1174.66,.15,.006,.106*g);
+      bell(1760,.126,.036,.08*g);
+      bell(2637,.083,.061,.058*g);
+    },
+    lightning(g) {
+      drop(738,145,.102,.089*g,'sawtooth');
+      sweep(5240,1140,.063,.32*g,0,.75);
+      sweep(3090,5010,.027,.24*g,.04,1.3);
+    },
+    venom(g) {
+      sweep(1960,520,.147,.30*g,0,1.4);
+      drop(195,328,.076,.13*g);
+      drop(298,148,.071,.098*g,'sine',.047);
+    },
+    arcane(g) {
+      drop(314,647,.12,.13*g);
+      drop(498,904,.094,.10*g,'sine',.025);
+      sweep(1150,2420,.092,.15*g,.011,2.1);
+    },
+    blast(g) {
+      drop(168,46,.17,.20*g,'triangle');
+      sweep(1880,485,.145,.36*g,0,.65);
+      sweep(3900,1550,.043,.16*g,.024);
+    },
+    restoration(g) {
+      bell(659.25,.15,0,.115*g);
+      bell(880,.144,.039,.095*g);
+      bell(1108.73,.126,.072,.079*g);
+    },
+    ward(g) {
+      drop(392,301,.137,.13*g,'triangle');
+      bell(587.33,.148,.027,.10*g);
+      sweep(1300,2280,.09,.19*g,0,1.2);
+    },
+    conjure(g) {
+      drop(222,108,.16,.12*g,'triangle');
+      bell(415,.13,.055,.093*g);
+      bell(622,.13,.095,.073*g);
+    },
+  };
+  const impacts={
+    cut(g) {
+      sweep(2950,1140,.056,.29*g);
+      drop(245,120,.059,.11*g,'triangle');
+    },
+    crush(g) {
+      drop(118,48,.099,.21*g);
+      sweep(1030,390,.067,.30*g,0,.7);
+    },
+    pierce(g) {
+      sweep(2650,1490,.036,.30*g,0,1.5);
+      drop(446,232,.045,.123*g,'triangle');
+    },
+    bolt(g) {
+      drop(187,96,.076,.171*g,'triangle');
+      sweep(1560,690,.058,.27*g);
+    },
+    grit(g) {
+      sweep(1780,480,.093,.32*g,0,.65);
+      drop(130,60,.078,.14*g,'triangle');
+    },
+    rake(g) {
+      sweep(1280,660,.047,.22*g);
+      sweep(2740,890,.059,.21*g,.02,1.45);
+    },
+    splash(g) {
+      drop(296,129,.086,.15*g,'sine',.012);
+      sweep(1710,930,.078,.22*g);
+    },
+    metal(g) {
+      drop(1430,962,.091,.112*g,'triangle');
+      drop(730,473,.061,.105*g,'triangle');
+      sweep(4210,1660,.054,.27*g);
+    },
+    fire(g) {
+      drop(105,49,.106,.19*g,'triangle');
+      sweep(1850,510,.116,.34*g,0,.7);
+      sweep(4830,2730,.035,.14*g,.043);
+    },
+    ice(g) {
+      sweep(5450,2430,.073,.28*g,0,2.2);
+      bell(1568,.11,.014,.104*g);
+      bell(2362,.077,.037,.068*g);
+    },
+    lightning(g) {
+      drop(659,139,.053,.12*g,'sawtooth');
+      sweep(5060,1500,.075,.30*g);
+    },
+    venom(g) {
+      sweep(2640,720,.114,.29*g,0,1.6);
+      drop(268,102,.088,.12*g);
+    },
+    arcane(g) {
+      drop(781,342,.116,.132*g);
+      drop(520,214,.083,.088*g,'sine',.018);
+      sweep(1840,830,.073,.18*g,0,1.3);
+    },
+    blast(g) {
+      drop(96,41,.15,.21*g,'triangle');
+      sweep(1920,472,.126,.35*g,0,.65);
+    },
+    restoration(g) {
+      bell(784,.119,0,.092*g);
+      bell(1046.5,.115,.035,.076*g);
+    },
+    ward(g) {
+      drop(523,349,.095,.105*g);
+      sweep(2100,1050,.068,.21*g,0,1.5);
+    },
+    conjure(g) {
+      drop(370,146,.1,.11*g,'triangle');
+      bell(554,.1,.028,.075*g);
+    },
+  };
+  const details={
+    fire:()=>sweep(3300,1600,.049,.12),
+    ice:()=>bell(1396,.084,0,.049),
+    lightning:()=>drop(922,291,.041,.048,'sawtooth'),
+    venom:()=>drop(238,128,.064,.057),
+    bleed() {
+      sweep(1100,420,.049,.12);
+      drop(205,112,.038,.036);
+    },
+    arcane:()=>drop(580,853,.054,.047),
+    affliction:()=>drop(279,183,.073,.065),
+    haste:()=>drop(493,879,.045,.053),
+    fury:()=>drop(178,287,.074,.056,'triangle'),
+    taunt:()=>drop(211,119,.07,.071,'triangle'),
+    thorns:()=>sweep(2800,1550,.044,.091),
+    metal:()=>drop(672,467,.07,.051,'triangle'),
+  };
+
   const SOUNDS = {
     // Upgrade tree: a soft tick on hover, a rising chime with sparkle on learning, a dull thud when locked.
     treeHover: () => tone(1180, 0.03, { end: 1320, vol: 0.05, type: 'sine' }),
@@ -200,36 +425,17 @@
       arp([196, 262, 392], 0.14, { type: 'sine', vol: 0.17, dur: 0.4 });
       noise(0.32, { filter: 'highpass', freq: 6900, delay: 0.3, vol: 0.13 });
     },
-    combatSwing() {
-      noise(.052, { filter: 'bandpass', freq: 1740, end: 2700, vol: .088 });
-      tone(322, .042, { end: 200, type: 'sine', vol: .038 });
+    combatRelease({ family, strong }) {
+      launches[family](strong ? 1.0 : .74);
     },
-    combatBow() {
-      tone(397, .054, { end: 206, type: 'triangle', vol: .078 });
-      noise(.068, { filter: 'bandpass', freq: 2260, end: 3360, vol: .054 });
+    combatImpact({ family, strong, party }) {
+      impacts[family](strong ? 1.06 : .79);
+      if (party && !['ward','metal','restoration'].includes(family)) drop(126,60,.068,.10);
+      if (strong) drop(2150,980,.041,.065,'triangle');
     },
-    combatBolt() {
-      noise(.037, { filter: 'bandpass', freq: 2310, end: 1410, vol: .12 });
-      tone(238, .043, { end: 141, type: 'triangle', vol: .085 });
+    combatDetail(family) {
+      details[family]();
     },
-    combatCast() {
-      tone(522, .064, { end: 690, type: 'sine', vol: .076 });
-      tone(1043, .052, { end: 830, type: 'sine', delay: .019, vol: .035 });
-    },
-    combatHit() {
-      noise(.038, { filter: 'lowpass', freq: 1280, end: 840, vol: .11 });
-      tone(213, .049, { end: 111, type: 'sine', vol: .075 });
-    },
-    combatHurt() {
-      noise(.055, { filter: 'lowpass', freq: 740, end: 410, vol: .09 });
-      tone(138, .075, { end: 67, type: 'sine', vol: .115 });
-    },
-    combatGuard() {
-      noise(.037, { filter: 'bandpass', freq: 2890, end: 1380, vol: .094 });
-      tone(629, .045, { end: 382, type: 'triangle', vol: .059 });
-    },
-    combatHeal: () => arp([587,784], .035, { dur:.075, type:'sine', vol:.059 }),
-    combatStatus: () => tone(360,.047,{end:303,type:'sine',vol:.04}),
     strike() {
       noise(0.1, { filter: 'bandpass', freq: 1700, end: 3900, vol: 0.37 });
       tone(330, 0.085, { end: 155, vol: 0.12 });
