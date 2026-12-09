@@ -80,7 +80,10 @@
       }
     }
     if(screen!=='reward') {
-      for(const enemy of A.encounter(run)) add(monsterFile(enemy.id));
+      for(const enemy of A.encounter(run)) {
+        add(monsterFile(enemy.id));
+        if(screen==='battle') for(const id of enemy.bossKit?.adds||[]) add(monsterFile(id));
+      }
     }
     if(screen==='prepare') add(portraits);
     if(screen==='battle') {

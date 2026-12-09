@@ -615,6 +615,8 @@
     const room=A.available(r).find(node=>node.id===id);
     if(!room) return false;
     r.selected=room;
+    // The encounter stays on this revision through the replay and all retries.
+    if(room.type==='boss') r.bossRevision=1;
     r.mode=['battle','elite','boss'].includes(room.type)?'prepare':'event';
     return true;
   };
@@ -655,7 +657,8 @@
     const room=run.selected, i=room.floor, rng=A.rng(room.seed);
     const squad=run.bestiary===1?A.monsterLineup(room,rng):classicLineup(room,rng);
     const size=run.starter?run.party.length:MAX_PARTY;
-    const ids=squad.slice(0,Math.ceil(squad.length*size/MAX_PARTY));
+    const boss=room.type==='boss'&&run.bossRevision===1?A.bosses.catalog[squad[0]]:null;
+    const ids=boss?[squad[0],...(boss.start||[])]:squad.slice(0,Math.ceil(squad.length*size/MAX_PARTY));
     const growth=run.bestiary===1?A.BESTIARY_GROWTH:A.FLOOR_GROWTH;
     const scale=A.DIFFICULTY[run.difficulty].mult*(1+i*growth)*(size===1 ? .78 : size===2 ? .93 : 1);
     const useOldGates=run.mode==='battle'&&!run.mirroredEnemyDeployment;
@@ -664,9 +667,13 @@
     const hundredths=value=>Math.round(value*100)/100;
     return ids.map((id,n)=>{
       const across=enemyRank[A.ENEMIES[id].role]+(rng()-.5)*.48;
-      const y=centreY+(n-(ids.length-1)/2)*spacing+(rng()-.5)*.44;
+      const lane=boss?(n===0?0:n%2?-1:1):n-(ids.length-1)/2;
+      const y=centreY+lane*spacing+(rng()-.5)*.44;
       const spot=useOldGates?oldEnemyGates[room.layout][n]:[hundredths(A.W-1-across),hundredths(y)];
-      return {id,side:'enemy',uid:'e'+n,spot,scale};
+      const meta={id,side:'enemy',uid:'e'+n,spot,scale};
+      if(!boss) return meta;
+      if(n>0) return {...meta,scale:scale*.52,minion:true,size:31};
+      return {...meta,bossKit:boss,size:62,healthScale:boss.start||boss.adds?1.3:1.48};
     });
   };
   const rewardAmounts={battle:[25,30],elite:[46,46],boss:[110,100],treasure:[46,23],camp:[10,19],event:[29,24]};

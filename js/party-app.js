@@ -232,7 +232,7 @@
       const warm=()=>{
         if(version!==screenVersion||p.run!==run||run.mode!=='map') return;
         for(const room of A.available(run).filter(room=>['battle','elite','boss'].includes(room.type)).slice(0,2)) {
-          const requests=A.media.battleRequests({...run,selected:room},'prepare');
+          const requests=A.media.battleRequests({...run,selected:room,bossRevision:room.type==='boss'?1:run.bossRevision},'prepare');
           A.media.loadRequests(requests).catch(()=>{});
         }
       };
@@ -1129,7 +1129,7 @@
       'bestiary-family'+(group===family?' current':''),'data-id="'+group.id+'" aria-pressed="'+(group===family)+'"')).join('');
     const cards=family.members.map(def=>button('monster',
       sprite(def.id,true)+'<b>'+html(def.name)+'</b>','collection-tile monster-tile '+def.rank,
-      'data-id="'+def.id+'" '+tipAttrs(def.name,def.tier+' · '+def.skill))).join('');
+      'data-id="'+def.id+'" '+tipAttrs(def.name,def.tier+' · '+(A.bosses.catalog[def.id]?.moves[0].name||def.skill)))).join('');
     manageScreen('bestiary',`<div class="collection-board bestiary-board">
       <div class="manage-filters">${collectionTools('bestiary')}<span class="collection-count">100 monsters</span></div>
       <nav class="bestiary-families" aria-label="Monster families">${families}</nav>
@@ -1587,8 +1587,9 @@
     const metas=A.encounter(p.run);
     return units.filter(u=>u.side==='enemy').map((u,i)=>{
       const def=A.ENEMIES[u.id],s=A.stats(def),k=metas[i]?.scale||1;
-      return `<button type="button" class="prep-card enemy ${def.boss?'boss':''}" data-act="enemy" data-i="${i}" ${tipAttrs(def.name,html(def.skill)+' · Click for details')}>
-        ${sprite(u.id,true,'prep-card-sprite')}<span class="prep-card-text"><b>${html(def.name)}</b><small>${def.boss?'Boss · ':def.rank==='elite'?'Elite · ':''}${def.role} · ${Math.max(1,Math.round(s.power*k))} ATK</small>
+      const skill=metas[i]?.bossKit?.moves[0].name||def.skill;
+      return `<button type="button" class="prep-card enemy ${def.boss?'boss':''}" data-act="enemy" data-i="${i}" ${tipAttrs(def.name,html(skill)+' · Click for details')}>
+        ${sprite(u.id,true,'prep-card-sprite')}<span class="prep-card-text"><b>${html(def.name)}</b><small>${def.boss?'Boss · ':u.minion?'Minion · ':def.rank==='elite'?'Elite · ':''}${def.role} · ${Math.max(1,Math.round(s.power*k))} ATK</small>
         <i class="vital enemy"><i class="vital-fill" style="width:${Math.max(0,u.hp/u.max*100)}%"></i><small class="vital-text">${u.hp}/${u.max}</small></i></span></button>`;
     }).join('');
   }
@@ -1851,7 +1852,7 @@
   function battleWorker() {
     if(worker||workerFailed||typeof Worker!=='function') return worker;
     try {
-      worker=new Worker('js/party-sim-worker.js?v=pick-one1');
+      worker=new Worker('js/party-sim-worker.js?v=boss-fights1');
       const stop=()=>{
         workerFailed=true;
         worker?.terminate();worker=null;
@@ -1948,8 +1949,13 @@
     const launchCanvas=state.launchCanvas;state.launchCanvas=null;
     const replay={record,position:0,tick:0,last:0,painted:null,paused:false,hold:!launchCanvas,finished:false,effects:[],audio:[],log:[]};
     state.battle=replay;
-    // Nothing but the arena during the fight; stats and replay controls sit behind the button in its corner.
+    const boss=frames[0].units.find(u=>u.bossPhase);
+    const bossName=boss?A.ENEMIES[boss.id].name:'';
+    const bossHud=boss?`<div class="boss-hud" data-phase="1">
+      <strong>${html(bossName)}</strong><progress class="boss-hp" max="${boss.max}" value="${boss.hp}" aria-label="${html(bossName)} health"></progress>
+      <span class="boss-cast" hidden><b></b><i></i></span></div>`:'';
     set(fightStage(`${livesBadge('fight-lives')}<div class="fight-count" id="fight-count" aria-live="polite"></div>
+      ${bossHud}
       ${button('battleStats',icon('idol')+'<span>Stats</span>','fight-stats-toggle','aria-expanded="false" aria-controls="fight-stats"')}
       <aside class="fight-stats" id="fight-stats" hidden aria-label="Battle stats">
         <table><thead><tr><th>Hero</th><th>DPS</th><th>Heal + Shield</th><th>Tanked</th></tr></thead><tbody id="fight-stats-rows"></tbody></table>
@@ -1968,6 +1974,18 @@
     }
     const board=A.board(room.layout);
     const lastTick=frames.length-1, tailTicks=12;
+    const bossPanel=root.querySelector('.boss-hud'),bossHealth=bossPanel?.querySelector('.boss-hp');
+    const bossCast=bossPanel?.querySelector('.boss-cast'),bossMove=bossCast?.querySelector('b');
+    let warning=null;
+    function updateBoss(position,current) {
+      if(!boss) return;
+      const live=current.units.find(u=>u.uid===boss.uid);
+      bossHealth.value=live.hp;
+      bossPanel.dataset.phase=live.bossPhase;
+      const shown=warning&&live.hp>0&&position<warning.end;
+      bossCast.hidden=!shown;
+      if(shown) bossCast.style.setProperty('--cast-fill',Math.max(0,(position-warning.at)/(warning.end-warning.at)));
+    }
     const clock=document.getElementById('battle-clock'),statsPanel=document.getElementById('fight-stats'),statsRows=document.getElementById('fight-stats-rows');
     // Only count the events that arrived since the last stats refresh.
     const tally=A.battleReporter(record,r);
@@ -1998,10 +2016,20 @@
         replay.audio.push(...A.combatAudio.cues(item,u,v));
         if(e.type==='skill') {
           replay.log.unshift(lookup(u)?.name+' · '+e.name);
+        } else if(e.type==='bossTell') {
+          warning={at:i,end:i+e.ticks};
+          bossMove.textContent=e.name;
+          bossCast.style.setProperty('--cast-color',A.bosses.colors[e.element]);
+          replay.log.unshift(lookup(u)?.name+' · '+e.name);
         } else if(e.type==='phase') {
-          replay.log.unshift(e.name+' enters its second phase');
+          replay.log.unshift(e.name+' · '+(e.title||'Second phase'));
+          if(boss&&e.from===boss.uid&&e.title) {
+            warning={at:i,end:i+13};
+            bossMove.textContent=e.title;
+            bossCast.style.setProperty('--cast-color','#f2bfaa');
+          }
         } else if(e.type==='summon') {
-          const kind=v?.look?A.creatureName(v.id,1):'echo';
+          const kind=e.label||(v?.look?A.creatureName(v.id,1):'echo');
           replay.log.unshift(kind[0].toUpperCase()+kind.slice(1)+' joins the arena');
         } else if(e.type==='passive') {
           if(e.on!=='attack' && e.name) replay.log.unshift(lookup(u)?.name+' · '+e.name);
@@ -2048,6 +2076,7 @@
       if(replay.audio.length && !replay.paused && !document.hidden)
         replay.audio=A.combatAudio.due(replay.audio,replay.position,cue);
       if(replay.position!==replay.painted) {
+        updateBoss(replay.position,frames[tick]);
         replay.effects=replay.effects.filter(f=>replay.position-f.start<22).slice(-72);
         for(const effect of replay.effects) effect.age=replay.position-effect.start;
         A.drawArena(canvas,board,frames[tick],frames[tick+1],replay.position-tick,
@@ -2102,15 +2131,17 @@
   const SCALED=new Set(['hit','blast','line','chain','execute','heal','healSelf','healTeam','shield','shieldTeam','guardWeak','summon','revive','poisonCloud','burnCloud']);
   function detailsEnemy(i) {
     const r=p.run,meta=r?.selected&&A.encounter(r)[i];
-    if(meta) inspectMonster(meta.id,meta.scale);
+    if(meta) inspectMonster(meta.id,meta.scale,meta.bossKit,meta.healthScale);
   }
-  function inspectMonster(id,k=1) {
+  function inspectMonster(id,k=1,boss=null,healthScale=1) {
     const def=A.ENEMIES[id],s=A.stats(def),n=x=>Math.max(1,Math.round(x*k));
     const scaled=steps=>steps.map(([op,amount,extra])=>[op,SCALED.has(op)?n(amount):amount,extra]);
     modal(html(def.name),`<div class="inspect">${sprite(id,true)}<div><div class="row">${badge(def.role)}${def.tier||def.boss?badge(def.tier||'Boss','rarity'):''}</div>
-      <p><b>${n(s.hp)}</b> HP · <b>${n(s.power)}</b> attack · <b>${s.range}</b> range</p></div></div>
-      <h3>${html(def.skill)} <small>${(def.charge/10).toFixed(1)}s cooldown</small></h3><p>${A.skillText(scaled(def.steps))}</p>
-      ${def.boss?`<h3>At half health</h3><p>${A.skillText(scaled(def.boss))}</p>`:''}`);
+      <p><b>${n(s.hp*healthScale)}</b> HP · <b>${n(s.power)}</b> attack · <b>${s.range}</b> range</p></div></div>
+      ${boss?boss.moves.map((move,i)=>`<h3>${html(move.name)}${i?'<small> · Half health</small>':''}</h3><p>${html(move.detail)}</p>`).join('')+
+        (boss.adds?`<p><b>${html(boss.phase)}</b> · Summons ${html([...new Set(boss.adds.map(id=>A.ENEMIES[id].name))].join(' and '))}.</p>`:''):
+        `<h3>${html(def.skill)} <small>${(def.charge/10).toFixed(1)}s cooldown</small></h3><p>${A.skillText(scaled(def.steps))}</p>
+        ${def.boss?`<h3>At half health</h3><p>${A.skillText(scaled(def.boss))}</p>`:''}`}`);
   }
   function battleReport(rows) {
     if(!Array.isArray(rows)||!rows.length) return '';
@@ -2272,7 +2303,7 @@
     },
     confirmNewRun:startOver,
     enemy:el=>detailsEnemy(Number(el.dataset.i)),
-    monster:el=>inspectMonster(el.dataset.id),
+    monster:el=>inspectMonster(el.dataset.id,1,A.bosses.catalog[el.dataset.id]),
     monsterFamily:el=>{
       state.family=el.dataset.id;
       bestiary();

@@ -232,6 +232,7 @@
     if(inset){d.translate(WIDTH*inset,0);d.scale(1-2*inset,1);}
     const aiming=new Map(),actors=lookup(now);
     const visibleEffects=effects.filter(A.vfx.active);
+    A.vfx.bossFloor(d,visibleEffects,actors,reduced.matches);
     for(const {event,age,windup=0} of visibleEffects) {
       if(event.facing!=null && age>=windup && age-windup<A.vfx.aimDuration(event,actors.get(event.from)))
         aiming.set(event.from,event.facing);
@@ -315,8 +316,10 @@
     drawCoverThrough(Infinity);
     for(const {u,hp,shield} of vitals) {
       const x=u.cx,bar=u.barY,width=u.boss?27:21;
-      shape(d,'#261e12df',x-width/2-.75,bar-.65,width+1.5,3.6,1.6);
-      shape(d,u.side==='party'?'#bed3a1':'#e99c88',x-width/2,bar,Math.max(1,width*hp/u.max),2.25,1.1);
+      if(!u.bossPhase) {
+        shape(d,'#261e12df',x-width/2-.75,bar-.65,width+1.5,3.6,1.6);
+        shape(d,u.side==='party'?'#bed3a1':'#e99c88',x-width/2,bar,Math.max(1,width*hp/u.max),2.25,1.1);
+      }
       if(shield>0) shape(d,'#a2d8e3',x-width/2,bar+4,Math.min(width,width*shield/u.max),1.2,.6);
       if(u.resource) {
         shape(d,'#1a1816df',x-width/2,bar+6,width,1.75,.6);

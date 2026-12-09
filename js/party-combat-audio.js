@@ -89,10 +89,12 @@
         const {release:family}=attackVoice(from,e.type,clip,enemyAction);
         return [cue('combatRelease','release',e.type==='skill'?2:1,{family,strong:e.type==='skill'})];
       }
+      case 'bossTell': return [cue('bossWindup','detail',5,e.element)];
+      case 'bossStrike': return [cue('combatImpact','impact',6,{family:e.element,strong:true,party:true})];
       case 'hit': {
         const sounds=[];
         if(e.blocked) sounds.push(texture('metal',e.n?1:3));
-        if(!e.n) return sounds;
+        if(!e.n||e.kind==='boss') return sounds;
         if(e.kind==='hazard') return [texture('grit',1)];
         if(statusSounds[e.kind]) return [detail(statusSounds[e.kind])];
         const action=impactAction||{type:e.kind==='skill'?'skill':'attack'};

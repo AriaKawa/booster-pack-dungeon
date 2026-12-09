@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'camp', 'draft', 'monsters', 'arenas', 'talents', 'combat-rewards', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx', 'combat-audio']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'camp', 'draft', 'monsters', 'bosses', 'arenas', 'talents', 'combat-rewards', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx', 'combat-audio']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -89,7 +89,7 @@ test('100 monster types appear in expeditions, with ten elites and ten phase-cha
   for(let seed=1;seed<=600&&encounters.size<all.length;seed++) {
     for(const room of A.route(seed).flat()) {
       if(!['battle','elite','boss'].includes(room.type)) continue;
-      const run={selected:room,difficulty:0,mode:'prepare',bestiary:1};
+      const run={selected:room,difficulty:0,mode:'prepare',bestiary:1,bossRevision:1};
       const units=A.encounter(run);
       assert.equal(new Set(units.map(unit=>unit.id)).size,units.length);
       assert(units.every(unit=>A.deployPoint(unit.spot,'enemy')));
@@ -111,6 +111,85 @@ test('100 monster types appear in expeditions, with ten elites and ten phase-cha
     assert(result.frames[0].units.some(unit=>unit.id===enemy.id),enemy.id);
     assert(result.frames.every(frame=>frame.units.every(unit=>Number.isFinite(unit.hp))),enemy.id);
     if(enemy.boss) assert(result.frames.some(frame=>frame.events.some(event=>event.type==='phase')),enemy.id);
+  }
+});
+
+test('all authored boss fights have a timed signature, second phase and specified formation', () => {
+  const seeds=[1,2,4,7,11,12,13,15,20,21,30,44];
+  const found=new Set();
+  for(const seed of seeds) {
+    const p=A.newProfile();
+    assert(A.start(p,0,seed));
+    const run=p.run;
+    run.floor=7;
+    assert(A.enter(p,A.available(run)[0].id));
+    const [leader,...adds]=A.encounter(run);
+    const boss=A.bosses.catalog[leader.id];
+    found.add(leader.id);
+    assert.deepEqual(adds.map(unit=>unit.id),boss.start||[],leader.id);
+    assert(adds.every(unit=>unit.minion&&unit.size<leader.size),leader.id);
+    assert(A.begin(p));
+    const record=A.simulate(run);
+    let warning=null,phase=false,second=false;
+    for(const frame of record.frames) {
+      assert(frame.units.filter(unit=>unit.minion&&unit.hp>0).length<=2,leader.id);
+      for(const event of frame.events) {
+        if(event.type==='phase'&&event.from===leader.uid) {
+          assert.equal(event.title,boss.phase);
+          phase=true;
+        }
+        if(event.type==='summon') {
+          const minion=frame.units.find(u=>u.uid===event.to);
+          assert(phase&&minion.minion&&boss.adds.includes(minion.id),leader.id);
+        }
+        if(event.type==='bossTell') {
+          assert(event.areas.length>0&&event.ticks>=14,leader.id);
+          assert.equal(event.name,boss.moves[phase?1:0].name);
+          warning={event,tick:frame.tick};
+        }
+        if(event.type==='bossStrike') {
+          assert(warning,leader.id);
+          assert.equal(frame.tick,warning.tick+warning.event.ticks,leader.id);
+          assert.deepEqual(event.areas,warning.event.areas,leader.id);
+          second ||= phase;
+        }
+      }
+    }
+    assert(phase&&second,leader.id+' did not resolve a second-phase attack');
+    if(record.won) assert(record.frames.at(-1).units.every(u=>!u.minion||u.hp===0),leader.id);
+  }
+  assert.deepEqual([...found].sort(),Object.keys(A.bosses.catalog).sort());
+});
+
+test('boss attack areas preserve their safe gaps and original aim', () => {
+  const host={x:4,y:4},target={x:10,y:4};
+  const [cone]=A.bosses.areas(A.bosses.catalog['cinder-wyrm'].moves[0],host,target,[target]);
+  assert(A.bosses.depth(cone,target)>0);
+  assert(A.bosses.depth(cone,{x:3,y:4})<0);
+  const [ring]=A.bosses.areas(A.bosses.catalog['winter-lich'].moves[0],host,target,[target]);
+  assert(A.bosses.depth(ring,host)<0);
+  assert(A.bosses.depth(ring,{x:7,y:4})>0);
+  assert(A.bosses.depth(ring,{x:14,y:4})<0);
+  const points=[{x:10,y:4},{x:9,y:5},{x:13,y:9}];
+  const marks=A.bosses.areas(A.bosses.catalog.queen.moves[1],host,points[0],points);
+  points[0].x=11;
+  assert.equal(marks[0].x,10);
+  assert.equal(marks.length,3);
+});
+
+test('boss replay and formation survive reload on their saved encounter version', () => {
+  for(const legacy of [false,true]) {
+    const p=A.newProfile();
+    assert(A.start(p,0,44));
+    p.run.floor=7;
+    assert(A.enter(p,A.available(p.run)[0].id)&&A.begin(p));
+    if(legacy) delete p.run.bossRevision;
+    const match=A.simulate(p.run);
+    assert.equal(match.frames[0].units.filter(u=>u.side==='enemy').length,legacy?3:1);
+    const db=new Map(),storage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+    assert(A.save(p,storage));
+    const saved=A.load(storage);
+    assert.deepEqual(A.simulate(saved.run),match);
   }
 });
 

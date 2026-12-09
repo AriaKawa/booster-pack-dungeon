@@ -71,7 +71,7 @@
     const kit=A.kit(def,talents);
     def={...def,...kit};
     const scale=meta.scale||1;
-    const max=int(stats.hp*scale),castRate=A.statRate(stats.abilityRate);
+    const max=int(stats.hp*scale*(meta.healthScale||1)),castRate=A.statRate(stats.abilityRate);
     const unit={
       id:meta.id,uid:meta.uid,side:meta.side,role:def.role,def,plan:meta.plan||'hold',gear,
       x:meta.spot[0],y:meta.spot[1],max,hp:meta.hp??max,power:int(stats.power*scale)+(meta.trained||0)*A.ROOM_EFFECTS.train,
@@ -86,6 +86,8 @@
       // AI memory: committed target, when to reconsider it, how long the unit has been unable to reach it.
       target:null,retarget:0,blocked:0,holdUntil:0,anchored:false,
     };
+    if(meta.bossKit) Object.assign(unit,{bossKit:meta.bossKit,bossAt:32,size:meta.size});
+    if(meta.minion) Object.assign(unit,{minion:true,echo:true,size:meta.size});
     if(kit.stances) setStance(unit,'guard');
     return unit;
   }
@@ -113,6 +115,7 @@
     return units.map(u=>({
       id:u.id,uid:u.uid,x:u.x,y:u.y,hp:u.hp,max:u.max,side:u.side,role:u.role,shield:u.shield,boss:!!u.def.boss,
       echo:!!u.echo,look:u.look||null,size:u.size||null,stance:u.stance,heading:u.heading,travelHeading:u.travelHeading,gait:u.gait,stride:u.stride,status:Object.keys(u.status),castAt:u.castAt,charge:u.def.charge,
+      ...(u.bossKit?{bossPhase:u.phased?2:1}:u.minion?{minion:true}:{}),
       ...(u.resource?{resource:{type:u.resource.type,value:u.resource.value,cost:u.resource.cost}}:{}),
     }));
   }
@@ -205,7 +208,7 @@
     const board=A.board(run.selected.layout),random=A.rng(run.selected.seed),units=lineup(run);
     const critRandom=A.rng(run.selected.seed^0x16920be3);
     const frames=[{tick:0,units:snapshot(units),events:[]}];
-    let t=0,events=[];
+    let t=0,events=[],threat=null;
     const emit=(type,extra)=>events.push({type,...extra});
     const allies=(u)=>living(units,u.side);
     const foes=(u)=>living(units,u.side==='party'?'enemy':'party');
@@ -434,6 +437,79 @@
       }
       face(u,target);
     }
+    function minions(u) {
+      let count=units.filter(v=>v.minion&&v.hp>0).length;
+      for(const id of u.bossKit.adds||[]) {
+        if(count>=2) break;
+        const spot=motion.spawnNear(u,board,blockers(null));
+        if(!spot) break;
+        const def=A.ENEMIES[id];
+        const pawnMeta={id,uid:'minion-'+t+'-'+count,side:'enemy',scale:u.scale*.51,
+          spot:[spot.x,spot.y],size:31,minion:true};
+        const add=pawn(pawnMeta,def);
+        add.attackAt=t+8;add.castAt+=t;
+        units.push(add);
+        emit('summon',{from:u.uid,to:add.uid,label:def.name});
+        count++;
+      }
+    }
+    function bossAct(u,target,targets) {
+      if(threat?.host===u) {
+        if(t>=threat.end) {
+          const {move,data}=threat;
+          threat=null;
+          emit('bossStrike',data);
+          const power=int(move.damage*u.scale*(u.phased?1.3:1.22));
+          let damage=0;
+          for(const foe of targets) {
+            if(!data.areas.some(area=>A.bosses.depth(area,foe)>=0)) continue;
+            damage+=hit(u,foe,power,'boss');
+            if(move.status) status(foe,...move.status);
+            if(move.push) relocate(foe,u,move.push,false);
+          }
+          if(move.leech&&damage) heal(u,int(damage*move.leech),u);
+          if(move.dash) relocate(u,{x:data.aim[0],y:data.aim[1]},move.dash,true,'run');
+          u.bossAt=t+(u.phased?26:39);
+        }
+        return true;
+      }
+      if(!u.phased&&u.hp<=u.max*.5) {
+        u.phased=true;
+        u.bossAt=t+16;
+        emit('phase',{from:u.uid,name:u.def.name,title:u.bossKit.phase});
+        minions(u);
+        return true;
+      }
+      if(t<u.bossAt) return false;
+      const move=u.bossKit.moves[u.phased?1:0];
+      const marked=move.target==='far'?targets.reduce((a,b)=>dist(u,a)>dist(u,b)?a:b):target;
+      const ticks=u.phased?14:17;
+      const data={...aim(u,marked),name:move.name,element:move.element,ticks,
+        areas:A.bosses.areas(move,u,marked,targets)};
+      emit('bossTell',data);
+      threat={host:u,end:t+ticks,data,move};
+      return true;
+    }
+    function dodge(u,speed) {
+      if(!threat?.host.hp||u.side!=='party'||t>=threat.end||threat.end-t>5) return false;
+      const clearance=point=>-Math.max(...threat.data.areas.map(area=>A.bosses.depth(area,point)));
+      if(clearance(u)>.25) return false;
+      // Frontliners with protection can keep swinging instead of scattering.
+      if(front.includes(u.role)&&u.shield>=threat.move.damage*threat.host.scale*.55) return false;
+      const bodies=blockers(u),step=Math.min(.4,speed*1.1);
+      let best=null,score=clearance(u)+.01;
+      for(let k=0;k<8;k++) {
+        const angle=k*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle);
+        const spot={x:u.x+dx*step,y:u.y+dy*step};
+        if(!motion.clear(u,spot,board,bodies)) continue;
+        const next=clearance(spot);
+        if(next>score) {best=spot;score=next;}
+      }
+      if(!best) return false;
+      place(u,best,'run');
+      u.path=null;u.holdUntil=t+3;
+      return true;
+    }
     function act(u) {
       for(const id of Object.keys(u.status)) if(!has(u,id,t)) delete u.status[id];
       if(t%10===0) {
@@ -448,7 +524,7 @@
         if(hook.on==='start') {hook.done=true;fire(u,hook);}
         else if(hook.on==='low' && u.hp<=u.max*hook.at) {hook.done=true;fire(u,hook);}
       }
-      if(!u.hp || has(u,'stun',t)) return;
+      if(!u.hp || (has(u,'stun',t)&&threat?.host!==u)) return;
       for(const hook of u.hooks) if(hook.on==='every' && t%hook.every===0) fire(u,hook);
       if(!u.hp) return;
       const targets=foes(u);
@@ -456,8 +532,10 @@
       const target=targetFor(u,targets,board,t,units);
       const interval=has(u,'slow',t)?1.3:has(u,'haste',t)?.72:1;
       const speed=1/(u.move*interval);
+      if(u.bossKit&&bossAct(u,target,targets)) return;
+      if(dodge(u,speed)) return;
       const canHit=inReach(u,target,board);
-      if(u.def.boss && !u.phased && u.hp<=u.max*.5) {
+      if(u.def.boss && !u.bossKit && !u.phased && u.hp<=u.max*.5) {
         u.phased=true;
         face(u,target);
         emit('phase',{from:u.uid,name:u.def.name});
@@ -465,7 +543,7 @@
         return;
       }
       const ready=u.resource?u.resource.value>=u.resource.cost:t>=u.castAt;
-      if(ready && u.def.steps.length && wantsSkill(u,target,units.filter(a=>a.side===u.side),board)) {
+      if(ready && !u.bossKit && u.def.steps.length && wantsSkill(u,target,units.filter(a=>a.side===u.side),board)) {
         if(u.resource) {
           u.resource.value=0;
           u.resource.spentAt=t;
@@ -525,6 +603,12 @@
       const alive=living(units);
       // Alternate action order to avoid a permanent side advantage on tied ticks.
       for(const unit of t%2?alive:alive.reverse()) if(unit.hp>0) act(unit);
+      if(!living(units,'enemy').some(u=>!u.echo)) {
+        for(const minion of living(units,'enemy').filter(u=>u.minion)) {
+          minion.hp=0;
+          emit('death',{to:minion.uid,kind:'bossMinion'});
+        }
+      }
       frames.push({tick:t,units:snapshot(units),events});
       if(!living(units,'party').some(u=>!u.echo) || !living(units,'enemy').some(u=>!u.echo)) break;
     }

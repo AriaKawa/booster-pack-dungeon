@@ -14,10 +14,10 @@
   const statusTexture={stun:'lightning',slow:'frost',weak:'poison',mark:'rune',burn:'fire',bleed:'burst',poison:'poison',haste:'lightning',fury:'fire',thorns:'guard',taunt:'rune'};
   const AREA=new Set(['blast','chain','poisonCloud','burnCloud','healTeam','shieldTeam','furyTeam','hasteTeam']);
   const CENTER=new Set(['heal','healTeam','shield','shieldTeam','guardWeak','summon','furyTeam','hasteTeam','revive']);
-  const life={attack:6,skill:10,hit:13,block:7,heal:9,status:5,summon:9,death:11,phase:14};
+  const life={attack:6,skill:10,hit:13,block:7,heal:9,status:5,summon:9,death:11,phase:14,bossStrike:10};
   const limit=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
   const lerp=(a,b,f)=>a+(b-a)*f;
-  const monsterDef=unit=>unit?.side==='enemy'&&!unit.echo&&A.ENEMIES[unit.id]?.family?A.ENEMIES[unit.id]:null;
+  const monsterDef=unit=>unit?.side==='enemy'&&(!unit.echo||unit.minion)&&A.ENEMIES[unit.id]?.family?A.ENEMIES[unit.id]:null;
   const mode=(from)=>{
     const kind=A.enemyMotion.sequence(from,'attack')?.kind;
     if(kind==='cast') return 'arc';
@@ -84,7 +84,7 @@
 
   function hurtPose(result,unit,item,reduced,animate) {
     const moment=hitAge(item);
-    const full=animate&&!reduced&&['strike','skill'].includes(item.event.kind);
+    const full=animate&&!reduced&&['strike','skill','boss'].includes(item.event.kind);
     const duration=full?3.5:1.45;
     if(moment<0||moment>=duration) return;
     const priority=(full?4:0)-moment;
@@ -157,6 +157,80 @@
   function attackEffect(profile,type,clip) {
     if(profile.style==='arc') return clip?.effect||profile.skill||profile.basic;
     return type==='skill'?profile.skill:clip?.effect||profile.basic;
+  }
+  const bossTexture={fire:'fire',ice:'frost',venom:'poison',arcane:'rune',crush:'impact'};
+  const bossPaths=new WeakMap();
+  function bossPoint(x,y) {
+    const tile=A.ARENA_SIZE.unit;
+    return [(A.projectArenaX(x,y)+.5)*tile,(y+.5)*tile+7];
+  }
+  function bossPath(d,area) {
+    const {kind,x,y,a,half,r,inner,lo,hi}=area;
+    const polygon=(vertices)=>{
+      vertices.forEach(([dx,dy],i)=>d[i?'lineTo':'moveTo'](...bossPoint(x+dx,y+dy)));
+      d.closePath();
+    };
+    const arc=(radius,start,end,count)=>Array.from({length:count+1},(_,i)=>{
+      const theta=lerp(start,end,i/count);
+      return [Math.cos(theta)*radius,Math.sin(theta)*radius];
+    });
+    if(kind==='circle') {
+      polygon(arc(r,0,Math.PI*2,32));
+      if(inner) polygon(arc(inner,0,Math.PI*2,24));
+    } else if(kind==='fan') {
+      polygon([[0,0],...arc(r,a-half,a+half,16)]);
+    } else {
+      const cos=Math.cos(a),sin=Math.sin(a);
+      polygon([[lo,-half],[hi,-half],[hi,half],[lo,half]]
+        .map(([along,across])=>[along*cos-across*sin,along*sin+across*cos]));
+    }
+  }
+  function bossFloor(d,fx,actors,reduced) {
+    const effects=fx.filter(({event})=>event.type==='bossStrike'||event.type==='bossTell'&&actors.get(event.from)?.hp>0);
+    if(!effects.length) return;
+    d.save();
+    const tile=A.ARENA_SIZE.unit;
+    d.beginPath();d.rect(0,0,A.W*tile,A.H*tile);d.clip();
+    for(const {event,age} of effects) {
+      const impact=event.type==='bossStrike',color=A.bosses.colors[event.element];
+      const progress=limit(age/(impact?10:event.ticks));
+      if(age<0||progress===1) continue;
+      for(const area of event.areas) {
+        let path=bossPaths.get(area);
+        if(!path) {path=new Path2D();bossPath(path,area);bossPaths.set(area,path);}
+        d.fillStyle=color;
+        d.globalAlpha=impact?.52*(1-progress):.13+progress*.16;
+        d.fill(path,'evenodd');
+        d.globalAlpha=impact?(1-progress)*.84:.7+progress*.26;
+        d.lineWidth=impact?2.3:1.15;
+        d.strokeStyle=color;
+        d.setLineDash(impact?[]:[3.8,2.2]);
+        d.lineDashOffset=reduced?0:-age*.8;
+        d.stroke(path);
+      }
+    }
+    d.restore();
+  }
+  function bossBurst(d,e,age,reduced) {
+    if(age<0||age>=9) return;
+    const effect=bossTexture[e.element],color=A.bosses.colors[e.element];
+    const progress=age/9;
+    for(const area of e.areas) {
+      let samples;
+      if(area.inner) {
+        const r=(area.inner+area.r)/2;
+        samples=[[r,0],[0,r],[-r,0],[0,-r]].map(([dx,dy])=>bossPoint(area.x+dx,area.y+dy));
+      } else if(area.kind==='circle') samples=[bossPoint(area.x,area.y)];
+      else {
+        const length=area.r||Math.min(area.hi,10);
+        const marks=area.lo<0&&area.hi>=20?[-.64,-.32,.32,.64]:[.25,.52,.82];
+        samples=marks.map(n=>bossPoint(area.x+Math.cos(area.a)*n*length,area.y+Math.sin(area.a)*n*length));
+      }
+      for(const [x,y] of samples) {
+        stamp(d,effect,x,y-progress*11,25+progress*18,18+progress*13,(1-progress)*.8);
+        if(!reduced) sparks(d,x,y,30,color,progress,10,.65);
+      }
+    }
   }
   const spellLooks={
     fire:['ember','#f49c69'], frost:['ice','#aedbe0'], lightning:['lightning','#e4c8f3'],
@@ -379,11 +453,14 @@
 
   A.vfx={
     active(record) {
+      if(record.event.type==='bossTell') return record.age<record.event.ticks;
       const length=life[record.event.type]||0;
       return record.age<(record.release?13+(record.windup||0):Math.max(length,record.impact?record.impact+10:0));
     },
-    profile:getProfile, attackEffect, impactDelay, hitAge, bowRow, bowPhase, actionClip, actionPhase, effectsAt,
+    profile:getProfile, attackEffect, impactDelay, hitAge, bowRow, bowPhase, actionClip, actionPhase, effectsAt,bossFloor,
     aimDuration:(e,from)=> {
+      if(e.type==='bossTell') return e.ticks;
+      if(e.type==='bossStrike') return 3;
       if(e.type!=='skill'&&e.type!=='attack') return 0;
       const enemyAction=A.enemyMotion.sequence(from,e.type);
       if(enemyAction) return enemyAction.release+2.45;
@@ -407,6 +484,10 @@
         }
         if(e.type==='phase' && e.from===unit.uid && item.age>=0 && item.age<6.5 && !reduced)
           phaseColumn=A.enemyMotion.clips.phase+Math.min(2,Math.floor(item.age/2.2));
+        if(e.from===unit.uid&&a>=0) {
+          if(e.type==='bossTell'&&a<e.ticks) phaseColumn=A.enemyMotion.clips.skill+(a<3?0:1);
+          if(e.type==='bossStrike'&&a<4) phaseColumn=A.enemyMotion.clips.skill+(a<2?2:3);
+        }
         if(acting && item.clip) {
           const phase=actionPhase(a,item.release);
           if(phase!=null) {
@@ -451,6 +532,8 @@
       }
       for(const item of records) {
         const e=item.event,a=item.age;
+        if(e.type==='bossTell') continue;
+        if(e.type==='bossStrike') {bossBurst(d,e,a,reduced);continue;}
         if(e.type==='attack'||e.type==='skill') {
           const age=a-(item.windup||0);
           if(age>=0) attack(d,item,age,reduced);
