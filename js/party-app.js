@@ -1532,46 +1532,55 @@
   }
   // ---------- Pre-battle loadout: party on the left, the arena in the middle, enemies on the right ----------
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const PREP_TABS=[['gear','blade','Gear','Equip one item on the selected hero.'],
-    ['upgrades','spell','Upgrades','Upgrade a hero in your party.']];
   function treeIcon(hero,node) {
     return node.group==='capstone'?'crown':node.id[0]==='a'?A.ROLES[hero.role].mark:
       node.hook||node.trigger||node.pedit||node.pfreq||node.pn?'lantern':'mail';
   }
   // Positions over the canvas, in percent of the arena, for a tile coordinate plus a world-pixel offset.
-  const stageAt=(x,y,dy=0,dx=0)=>'left:'+(((A.projectArenaX(x,y)+.5)*26+dx)/(A.W*26)*100)+'%;top:'+(((y+.5)*26+dy)/(A.H*26)*100)+'%';
-  const deployOutline=side=>{
+  const stageX=(x,y,inset,offset=0)=>inset+(1-2*inset)*((A.projectArenaX(x,y)+.5+offset/A.ARENA_SIZE.unit)/A.W);
+  const stageAt=(x,y,inset,dy=0,dx=0)=>'left:'+stageX(x,y,inset,dx)*100+'%;top:'+(y+.5+dy/A.ARENA_SIZE.unit)/A.H*100+'%';
+  const deployOutline=(side,inset)=>{
     const {left,right,top,bottom}=A.deploymentZone(side);
     const corners=[[left,top],[right,top],[right,bottom],[left,bottom]];
-    const points=corners.map(([x,y])=>`${A.projectArenaX(x,y)+.5},${y+.5+8/A.ARENA_SIZE.unit}`).join(' ');
+    const points=corners.map(([x,y])=>`${stageX(x,y,inset)*A.W},${y+.5+8/A.ARENA_SIZE.unit}`).join(' ');
     return `<polygon class="${side}" points="${points}" vector-effect="non-scaling-stroke"/>`;
   };
   // Invisible hit areas over the units drawn on the canvas: drag your heroes, click enemies for details.
-  function stageOverlay(units) {
+  function stageOverlay(units,inset) {
     let enemyIndex=0;
     return units.map(u=>{
       const z='z-index:'+(10+Math.round(u.y*10));
       if(u.side==='enemy') {
         const def=A.ENEMIES[u.id],i=enemyIndex++;
-        return `<button type="button" class="stage-unit enemy ${u.boss?'boss':''}" data-act="enemy" data-i="${i}" style="${stageAt(u.x,u.y,-12)};${z}"
+        return `<button type="button" class="stage-unit enemy ${u.boss?'boss':''}" data-act="enemy" data-i="${i}" style="${stageAt(u.x,u.y,inset,-12)};${z}"
           ${tipAttrs(def.name,def.role+' · '+u.hp+'/'+u.max+' HP · Click for details')}></button>`;
       }
       const hero=A.HEROES[u.id],selected=state.selected===u.id;
       return `<button type="button" class="stage-unit party ${selected?'selected':''}" data-act="deployHero" data-id="${u.id}" aria-pressed="${selected}"
-        style="${stageAt(u.x,u.y,-12)};${z}" ${tipAttrs(hero.name,hero.role+' · '+u.hp+'/'+u.max+' HP · Drag to move')}></button>`;
+        style="${stageAt(u.x,u.y,inset,-12)};${z}" ${tipAttrs(hero.name,hero.role+' · '+u.hp+'/'+u.max+' HP · Drag to move')}></button>`+
+        (root.classList.contains('launching')?'':prepGearClip(u,z,inset));
     }).join('');
+  }
+  function prepGearClip(unit,z,inset) {
+    const id=unit.id,hero=A.HEROES[id],item=A.GEAR[A.equipped(p,id)];
+    const detail=item?item.name+' · '+gearText(item):'Empty equipment slot';
+    return button('prepFocus',item?itemArt(item.id,'gear','prep-slot-art'):icon('blade','prep-slot-empty'),
+      'prep-slot stage-gear '+(item?'filled':'empty'),
+      `data-id="${id}" style="${stageAt(unit.x,unit.y,inset,5,10)};${z}" aria-controls="prep-loadout"
+        aria-expanded="${state.prepGearHero===id}" ${tipAttrs('Gear for '+hero.name,detail)}`);
   }
   function prepPartyCard(member) {
     const id=member.id,hero=A.HEROES[id],g=A.heroProgress(p,id);
     const cap=A.runMaxHP(p.run,member);
-    const gearItem=A.GEAR[A.equipped(p,id)],selected=state.selected===id;
+    const selected=state.selected===id;
     return `<article class="prep-card party ${selected?'selected':''}" ${rarity(hero.rarity)}>
       <button type="button" class="prep-card-main" data-act="prepSelect" data-id="${id}" aria-pressed="${selected}"
         ${tipAttrs(hero.name,hero.role+' · '+A.RARITIES[hero.rarity].name+' · Level '+g.level+(g.next?' · '+g.xp+'/'+g.next+' XP':''))}>
         ${sprite(id,false,'prep-card-sprite')}<span class="prep-card-text"><b>${html(hero.name)}</b><small>${hero.role} · Lv ${g.level}</small>
         <i class="vital"><i class="vital-fill" style="width:${Math.max(0,member.hp/cap*100)}%"></i><small class="vital-text">${member.hp}/${cap}</small></i></span></button>
-      <button type="button" class="prep-slot gear ${gearItem?'filled':''}" data-act="prepFocus" data-tab="gear" data-id="${id}"
-        ${tipAttrs(gearItem?gearItem.name:'Empty gear slot',gearItem?gearText(gearItem):'Equip an item on '+hero.name+'.')}>${gearItem?itemArt(gearItem.id,'gear','prep-slot-art'):icon('blade','prep-slot-empty')}</button>
+      ${g.points?button('prepUpgradeHero','<i aria-hidden="true"></i>','prep-upgrade-star',
+        `data-id="${id}" aria-haspopup="dialog" aria-expanded="false" aria-controls="${campDialog.id}"
+          ${tipAttrs('Upgrades for '+hero.name,plural(g.points,'upgrade point')+' available')}`):''}
       </article>`;
   }
   function prepEnemyCards(units) {
@@ -1587,28 +1596,20 @@
     return `<button type="button" class="prep-tile ${cls}" data-act="${act}" data-id="${id}" ${tip} ${attrs}>${art}</button>`;
   }
   const prepGearOwner=id=>p.run?.party.find(member=>A.equipped(p,member.id)===id)?.id;
-  function prepStrip(tab,id) {
-    const r=p.run;
-    if(tab==='gear') {
-      const mine=A.equipped(p,id);
-      const owned=Object.keys(A.GEAR).filter(item=>A.canUseGear(p,id,item)).sort((a,b)=>(b===mine)-(a===mine)||A.GEAR[b].rarity-A.GEAR[a].rarity);
-      if(!owned.length) return '<p class="prep-empty">No equipment yet. Armory packs drop gear.</p>';
-      return owned.map(item=>{
-        const def=A.GEAR[item],owner=prepGearOwner(item),blocked=!A.canFitGear(id,item);
-        const worn=owner?'Equipped to '+A.HEROES[owner].name:'Unequipped in this party';
-        const action=blocked?'Longbows fit Rangers, Mages and Supports':item===mine?'Click to remove':
-          (owner?'Click to move to ':'Click to equip on ')+A.HEROES[id].name;
-        return prepTile('prepEquip',item,itemArt(item,'gear','prep-gear-art')+(owner?sprite(owner,false,'prep-owner'):''),
-          'gear-tile'+(item===mine?' current':'')+(blocked?' blocked':''),tipAttrs(def.name,def.slot+' · '+gearText(def)+' · '+worn+' · '+action,acquired('gear',item)),
-          rarity(def.rarity)+' aria-pressed="'+(item===mine)+'"');
-      }).join('');
-    }
-    return r.party.map(member=>{
-      const unit=A.HEROES[member.id],g=A.heroProgress(p,member.id);
-      const portrait=sprite(member.id)+`<em>Lv ${g.level}</em>`+(g.points?`<small class="prep-upgrade-pip">${g.points}</small>`:'');
-      return prepTile('prepUpgradeHero',member.id,portrait,'hero-tile party-upgrade-tile'+(state.selected===member.id?' current':''),
-        tipAttrs(unit.name,unit.role+' · '+plural(g.points,'upgrade point')),
-        `${rarity(unit.rarity)} aria-haspopup="dialog" aria-expanded="false" aria-controls="${campDialog.id}"`);
+  function prepGearItems(id) {
+    const mine=A.equipped(p,id);
+    const owned=Object.keys(A.GEAR).filter(item=>A.canUseGear(p,id,item)).sort((a,b)=>(b===mine)-(a===mine)||A.GEAR[b].rarity-A.GEAR[a].rarity);
+    if(!owned.length) return '<p class="prep-empty">No equipment yet.</p>';
+    return owned.map(item=>{
+      const def=A.GEAR[item],owner=prepGearOwner(item),blocked=!A.canFitGear(id,item);
+      const worn=owner?'Equipped to '+A.HEROES[owner].name:'Unequipped in this party';
+      const action=blocked?'Longbows fit Rangers, Mages and Supports':item===mine?'Click to remove':
+        (owner?'Click to move to ':'Click to equip on ')+A.HEROES[id].name;
+      const art=itemArt(item,'gear','prep-gear-art')+(owner?sprite(owner,false,'prep-owner'):'');
+      const label='<span><b>'+html(def.name)+'</b><small>'+html(owner===id?'Equipped':owner?'On '+A.HEROES[owner].name:def.slot)+'</small></span>';
+      return prepTile('prepEquip',item,art+label,'gear-tile'+(item===mine?' current':'')+(blocked?' blocked':''),
+        tipAttrs(def.name,def.slot+' · '+gearText(def)+' · '+worn+' · '+action,acquired('gear',item)),
+        rarity(def.rarity)+' aria-pressed="'+(item===mine)+'"'+(blocked?' aria-disabled="true"':''));
     }).join('');
   }
   function prepUpgradeContent(hero) {
@@ -1641,20 +1642,34 @@
     content.innerHTML=prepUpgradeContent(A.HEROES[hero]);
     return content;
   }
-  function prepPanel() {
-    return '<div class="prep-strip '+state.prepTab+'">'+prepStrip(state.prepTab,state.selected)+'</div>';
+  function positionPrepGear() {
+    const panel=root.querySelector('.prep-gear-panel');
+    const clip=root.querySelector('.stage-gear[data-id="'+state.prepGearHero+'"]');
+    if(!panel||panel.hidden||!clip) return;
+    const game=root.getBoundingClientRect(),anchor=clip.getBoundingClientRect();
+    const left=Math.max(8,game.left+8),right=Math.min(innerWidth,game.right)-8;
+    const top=Math.max(8,game.top+8),bottom=Math.min(innerHeight,game.bottom)-8;
+    const width=panel.offsetWidth,height=panel.offsetHeight;
+    const x=anchor.right+width+8<=right?anchor.right+8:anchor.left-width-8;
+    panel.style.left=Math.max(left,Math.min(x,right-width))-game.left+'px';
+    panel.style.top=Math.max(top,Math.min(anchor.top-height*.3,bottom-height))-game.top+'px';
   }
-  function prepTabs() {
-    const points=p.party.reduce((n,id)=>n+A.heroProgress(p,id).points,0);
-    return PREP_TABS.map(([key,glyph,label,desc])=>`<button type="button" class="prep-tab ${key===state.prepTab?'current':''}" data-act="prepTab" data-id="${key}"
-      role="tab" aria-selected="${key===state.prepTab}" ${tipAttrs(label,desc)}><i class="prep-tab-disc">${icon(glyph)}</i><span>${label}</span>${key==='upgrades'&&points?`<em>${points}</em>`:''}</button>`).join('');
+  function closePrepGear(restore=false) {
+    const id=state.prepGearHero;
+    if(!id) return;
+    state.prepGearHero=null;
+    const panel=root.querySelector('.prep-gear-panel');
+    if(panel) panel.hidden=true;
+    const clip=root.querySelector('.stage-gear[data-id="'+id+'"]');
+    clip?.setAttribute('aria-expanded','false');
+    if(restore) clip?.focus({preventScroll:true});
+    else hideTip();
   }
   function prepare() {
     const r=p.run,room=r.selected,board=A.board(room.layout);
     if(!A.media.ready(A.media.battleRequests(r,'prepare'))){show('prepare');return;}
     if(!r.party.some(member=>member.id===state.selected)) state.selected=r.party[0].id;
-    if(!PREP_TABS.some(([t])=>t===state.prepTab)) state.prepTab='upgrades';
-    const keepScroll=root.querySelector('.prep-strip')?.scrollLeft||0;
+    state.prepGearHero=null;
     const units=A.preview(r);
     set(`${top(board.name+' · '+A.ROOMS[room.type].name,null,true)}
       <div class="prep-board">
@@ -1665,28 +1680,28 @@
         <section class="prep-stage" aria-label="${attr(board.name)} arena">
           <canvas class="arena deployment" id="arena" tabindex="0" aria-label="Arena. Drag heroes or use arrow keys to move the selected hero."
             width="${A.ARENA_SIZE.width}" height="${A.ARENA_SIZE.height}"></canvas>
-          <svg class="prep-zone" viewBox="0 0 ${A.W} ${A.H}" preserveAspectRatio="none" aria-hidden="true">${deployOutline('party')}${deployOutline('enemy')}</svg>
+          <svg class="prep-zone" viewBox="0 0 ${A.W} ${A.H}" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="prep-overlay">${stageOverlay(units)}</div>
         </section>
         <aside class="prep-side enemy" aria-label="Enemies">
           <header class="prep-side-head"><h2>Enemies</h2></header>
           <div class="prep-cards">${prepEnemyCards(units)}</div>
         </aside>
-        <footer class="prep-tray">
-          <div class="prep-tray-center">
-            <nav class="prep-tabs" role="tablist" aria-label="Loadout">${prepTabs()}</nav>
-            <div class="prep-panel" id="prep-loadout">${prepPanel()}</div>
-          </div>
-          ${button('fight','Battle','primary prep-battle')}
-        </footer>
-      </div>`,'dungeon-page battle-page prep-page');
-    root.querySelector('.prep-strip').scrollLeft=keepScroll;
-    const canvas=document.getElementById('arena'),stage=root.querySelector('.prep-stage'),overlay=root.querySelector('.prep-overlay');
+        ${button('fight','Battle','primary prep-battle')}
+      </div>
+      <aside class="prep-gear-panel" id="prep-loadout" hidden></aside>`,'dungeon-page battle-page prep-page');
+    const canvas=document.getElementById('arena'),stage=root.querySelector('.prep-stage'),overlay=root.querySelector('.prep-overlay'),zone=root.querySelector('.prep-zone');
+    let zoneInset;
     const draw=(hidden=null)=>{
       const now=A.preview(r).filter(unit=>unit.side!=='party'||unit.id!==hidden);
       const selected=root.classList.contains('launching')?null:state.selected;
       A.drawArena(canvas,board,{units:now},null,0,[],{selected,freshHeroes:p.acquired.hero});
-      overlay.innerHTML=stageOverlay(now);
+      const inset=A.arenaInset(canvas);
+      if(zoneInset!==inset){
+        zoneInset=inset;zone.innerHTML=deployOutline('party',inset)+deployOutline('enemy',inset);
+      }
+      overlay.innerHTML=stageOverlay(now,inset);
+      positionPrepGear();
     };
     draw();
     // The arena renders at its on-screen size, so redraw it whenever that changes.
@@ -1694,11 +1709,14 @@
     arenaObserver.observe(canvas);
     const toTile=e=>{
       const box=canvas.getBoundingClientRect();
-      const x=(e.clientX-box.left)/box.width*A.W-.5,y=(e.clientY-box.top)/box.height*A.H-.5;
+      const inset=A.arenaInset(canvas);
+      const x=((e.clientX-box.left)/box.width-inset)/(1-2*inset)*A.W-.5;
+      const y=(e.clientY-box.top)/box.height*A.H-.5;
       return [A.unprojectArenaX(x,y),y];
     };
     const deployEvents=new AbortController(),options={signal:deployEvents.signal};
     canvas.addEventListener('click',e=>{
+      closePrepGear();
       if(A.runDeploy(r,state.selected,...toTile(e))) {cue('aim');saveFormation(r);draw();}
     },options);
     state.prepDrag={stage,draw,toTile,dispose:()=>deployEvents.abort()};
@@ -1715,23 +1733,29 @@
     A.media.loadRequests(battleArt).catch(()=>{});
     battleWorker();
   }
-  // Re-render the party cards and the tray only, so the arena keeps its canvas and focus.
   function refreshPrep() {
-    const panel=root.querySelector('.prep-panel'),cards=root.querySelector('.prep-side.party .prep-cards');
+    const panel=root.querySelector('.prep-gear-panel'),cards=root.querySelector('.prep-side.party .prep-cards');
     if(!panel||!p.run) return;
     hideTip();
     cards.innerHTML=p.run.party.map(prepPartyCard).join('');
-    root.querySelector('.prep-tabs').innerHTML=prepTabs();
-    const keep=panel.querySelector('.prep-strip').scrollLeft;
-    panel.innerHTML=prepPanel();
-    panel.querySelector('.prep-strip').scrollLeft=keep;
+    const id=state.prepGearHero;
+    panel.hidden=!id;
+    if(!id) return;
+    const hero=A.HEROES[id],scroll=panel.querySelector('.prep-gear-list');
+    const keep=panel.dataset.hero===id?scroll?.scrollTop||0:0;
+    panel.dataset.hero=id;
+    panel.setAttribute('aria-label','Gear for '+hero.name);
+    panel.innerHTML='<header><b>'+html(hero.name)+'</b>'+button('prepCloseGear','×','prep-gear-close','aria-label="Close gear"')+'</header>'+
+      '<div class="prep-gear-list">'+prepGearItems(id)+'</div>';
+    panel.querySelector('.prep-gear-list').scrollTop=keep;
+    positionPrepGear();
   }
   function loadoutSource(el) {
     if(!A.canManage(p)||el.disabled) return null;
-    const {act,id,hero,tab}=el.dataset;
+    const {act,id,hero}=el.dataset;
     let kind,key,owner;
-    if(act==='item'||act==='prepEquip') {kind='gear';key=id;owner=state.screen==='gear'?state.gearHero:state.selected;}
-    if(act==='loadoutSlot'||(act==='prepFocus'&&tab==='gear')) {kind='gear';owner=hero||id;key=A.equipped(p,owner);}
+    if(act==='item'||act==='prepEquip') {kind='gear';key=id;owner=state.screen==='gear'?state.gearHero:state.prepGearHero||state.selected;}
+    if(act==='loadoutSlot'||act==='prepFocus') {kind='gear';owner=hero||id;key=A.equipped(p,owner);}
     if(act==='selectStarter'&&!A.canStartWith(p,id)) return null;
     if(['selectStarter','prepSelect','deployHero','pickManagementHero'].includes(act)||(act==='hero'&&el.matches('.collection-tile'))) {
       kind='hero';key=id;
@@ -1750,13 +1774,13 @@
       return A.canStartWith(p,payload.id)&&starter.dataset.id!==payload.id?
         {element:starter,starter:true}:null;
     }
-    const slot=hit.closest('.starter-slot,.party-slot,.hero-slot[data-i],.manage-hero,.prep-card.party,.stage-unit.party,.gear-slot[data-hero]');
+    const slot=hit.closest('.starter-slot,.party-slot,.hero-slot[data-i],.manage-hero,.prep-card.party,.stage-unit.party,.stage-gear,.gear-slot[data-hero]');
     const hero=slot?.dataset.hero||slot?.dataset.id||slot?.querySelector('.prep-card-main')?.dataset.id;
     if(payload.kind==='gear') {
       if(hero&&hero!==payload.owner&&A.canUseGear(p,hero,payload.id)&&A.canFitGear(hero,payload.id)) {
-        return {element:slot.querySelector('.prep-slot.gear')||slot,hero};
+        return {element:slot,hero};
       }
-      const tray=hit.closest('.prep-strip.gear,.gear-grid');
+      const tray=hit.closest('.prep-gear-list,.gear-grid');
       if(tray&&payload.owner&&A.equipped(p,payload.owner)===payload.id&&!hit.closest('.gear-tile')) return {element:tray,remove:true};
     }
     if(payload.kind==='relic') {
@@ -1803,7 +1827,7 @@
     if(!changed) return false;
     cue(kind==='gear'?'block':kind==='relic'?'buff':'aim');
     save();
-    if(state.screen==='prepare') prepare();
+    if(state.screen==='prepare') state.previewDraw?.();
     else refreshManagement();
     return true;
   }
@@ -1811,6 +1835,7 @@
     payload=>{
       hideTip();
       if(payload.kind==='hero'&&state.prepDrag) {
+        closePrepGear();
         state.prepDrag.stage.classList.add('dragging');
         if(payload.fromArena) state.prepDrag.draw(payload.id);
       }
@@ -1894,6 +1919,7 @@
       state.launchCanvas=canvas;state.launchRecord=record;
       save();runScreen();
     };
+    closePrepGear();
     root.classList.add('launching');
     if(reduced.matches){begin();return;}
     stage.scrollIntoView({block:'center',inline:'nearest'});
@@ -1910,7 +1936,7 @@
     stage.append(count);
     stage.style.transformOrigin='0 0';
     const zoom=stage.animate([{transform:'none'},
-      {transform:`translate(${to.left-from.left}px,${to.top-from.top}px) scale(${to.width/from.width})`}
+      {transform:`translate(${to.left-from.left}px,${to.top-from.top}px) scale(${to.width/from.width},${to.height/from.height})`}
     ],{duration:countdownStep*3,easing:'cubic-bezier(.42,0,.34,1)',fill:'forwards'});
     fightCountdown(count,()=>{zoom.finish();begin();});
   }
@@ -2187,7 +2213,7 @@
     show(p.reveal?'opening':'difficulty');
   }
   function resetPartySelection() {
-    state.slot=0;state.addSlot=false;state.partyPick=null;state.prepTab='upgrades';
+    state.slot=0;state.addSlot=false;state.partyPick=null;state.prepGearHero=null;
     state.skillHero=state.selected=p.party[0];
     state.gearHero=p.run?p.party[0]:A.selectedStarter(p);
   }
@@ -2380,20 +2406,21 @@
       state.previewDraw?.();
       document.getElementById('arena').focus();
     },
-    prepTab:el=>{
-      const restore=el.matches(':focus-visible');
-      state.prepTab=el.dataset.id;cue('click');refreshPrep();
-      if(restore) root.querySelector('.prep-tab.current')?.focus({preventScroll:true});
-    },
     prepSelect:el=>{state.selected=el.dataset.id;cue('click');state.previewDraw?.();},
     prepUpgradeHero:openPrepUpgrades,
     prepFocus:el=>{
-      state.selected=el.dataset.id;state.prepTab='gear';state.previewDraw?.();
-      cue('click');
+      const id=el.dataset.id,restore=el.matches(':focus-visible');
+      if(state.prepGearHero===id){closePrepGear(restore);return;}
+      state.selected=state.prepGearHero=id;
+      state.previewDraw?.();
+      if(restore) root.querySelector('.prep-gear-close')?.focus({preventScroll:true});
     },
+    prepCloseGear:()=>closePrepGear(true),
     prepEquip:el=>{
-      const id=el.dataset.id,on=A.equipped(p,state.selected)===id;
-      if(on?A.unequip(p,state.selected,id):A.equip(p,state.selected,id)){
+      const id=el.dataset.id,hero=state.prepGearHero;
+      if(!hero) return;
+      const on=A.equipped(p,hero)===id;
+      if(on?A.unequip(p,hero,id):A.equip(p,hero,id)){
         const restore=el.matches(':focus-visible');
         cue(on?'click':'block');save();state.previewDraw?.();
         if(restore) root.querySelector('[data-act="prepEquip"][data-id="'+id+'"]')?.focus({preventScroll:true});
@@ -2477,6 +2504,7 @@
     confirmAbandon:()=>{A.endRun(p);resetPartySelection();cue('back');save();show('hub');},
   };
   function dispatch(event) {
+    if(state.screen==='prepare'&&state.prepGearHero&&!event.target.closest('.prep-gear-panel,.stage-gear')) closePrepGear();
     const el=event.target.closest('[data-act]');
     const act=el?.dataset.act;
     if(!act || !Object.hasOwn(commands,act) || el.disabled || el.getAttribute('aria-disabled')==='true'||root.classList.contains('launching')) return;
@@ -2495,7 +2523,8 @@
     campDialogTrigger=null;
     if(trigger?.dataset.act==='prepUpgradeHero'&&state.screen==='prepare'&&root.contains(trigger)) {
       state.previewDraw?.();
-      root.querySelector('[data-act="prepUpgradeHero"][data-id="'+trigger.dataset.id+'"]')?.focus({preventScroll:true});
+      const id='[data-id="'+trigger.dataset.id+'"]';
+      (root.querySelector('.prep-upgrade-star'+id)||root.querySelector('.prep-card-main'+id))?.focus({preventScroll:true});
     }
   });
   dialog.addEventListener('dragstart',event=>event.preventDefault());
@@ -2527,8 +2556,15 @@
     host.addEventListener('focusout',event=>{if(event.target===tipTarget) hideTip();});
   }
   addEventListener('resize',hideTip);
-  addEventListener('scroll',hideTip,{capture:true,passive:true});
-  document.addEventListener('keydown',event=>{if(event.key==='Escape') hideTip();});
+  addEventListener('scroll',event=>{
+    hideTip();
+    if(state.screen==='prepare'&&state.prepGearHero&&!event.target.closest?.('.prep-gear-panel')) positionPrepGear();
+  },{capture:true,passive:true});
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape') return;
+    hideTip();
+    if(state.screen==='prepare'&&!dialog.open&&!campDialog.open) closePrepGear(true);
+  });
   function change(event) {
     const el=event.target;
     if(el.dataset.plan && A.setPlan(p,el.dataset.plan,el.value)) {

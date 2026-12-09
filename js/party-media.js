@@ -125,7 +125,15 @@
       const [cols,w,h]=sheets[sheet];
       context.drawImage(images[sheet],(index%cols)*w,Math.floor(index/cols)*h,w,h,x,y,width,height);
     },
-    terrain(context,name,x,y,width,height) { context.drawImage(images[name],x,y,width,height); },
+    terrain(context,name,x,y,width,height,inset=0) {
+      const art=images[name];
+      if(!inset){context.drawImage(art,x,y,width,height);return;}
+      // Extend the outside scenery, keeping central floor features aligned with the battlefield.
+      const quarter=art.naturalWidth/4,middle=width*(.5-inset),side=(width-middle)/2,h=art.naturalHeight;
+      context.drawImage(art,0,0,quarter,h,x,y,side,height);
+      context.drawImage(art,quarter,0,quarter*2,h,x+side,y,middle,height);
+      context.drawImage(art,quarter*3,0,quarter,h,x+side+middle,y,side,height);
+    },
     cover(context,name,x,y) {
       const index=covers.indexOf(name);
       context.drawImage(images.covers,index*38,0,38,34,x-19,y-20,38,34);

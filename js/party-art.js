@@ -3,21 +3,24 @@
   // Units are drawn a quarter larger than a tile-and-a-half so they read clearly on the full-size arena.
   const UNIT=1;
   const TILE=26, RESOLUTION=2, WIDTH=A.W*TILE, HEIGHT=A.H*TILE;
-  // The arena is drawn at the pixels it actually covers on screen, display scaling included, so nothing is
-  // stretched afterwards. SCALE is device pixels per world unit for the canvas being drawn.
+  // Fit the world to the viewport. Sprites use the vertical scale on both axes to keep their proportions.
   const fitted=new WeakMap();
   A.resizeArena=canvas=>fitted.delete(canvas);
   function fit(canvas) {
     const dpr=window.devicePixelRatio||1,cached=fitted.get(canvas);
-    if(cached?.dpr===dpr) return cached.scale;
-    const css=canvas.clientWidth;
-    const s=css?Math.min(10,Math.max(1,css*dpr/WIDTH)):RESOLUTION;
-    const w=Math.round(WIDTH*s),h=Math.round(HEIGHT*s);
+    if(cached?.dpr===dpr) return cached;
+    const width=canvas.clientWidth,height=canvas.clientHeight;
+    const sx=width?width/WIDTH:RESOLUTION,sy=height?height/HEIGHT:sx;
+    const inset=Number(getComputedStyle(canvas).getPropertyValue('--arena-field-inset'))||0;
+    const ratio=sy/(sx*(1-2*inset));
+    const quality=Math.min(dpr,10/Math.max(sx,sy));
+    const w=Math.max(1,Math.round(WIDTH*sx*quality)),h=Math.max(1,Math.round(HEIGHT*sy*quality));
     if(canvas.width!==w||canvas.height!==h) {canvas.width=w;canvas.height=h;}
-    const scale=w/WIDTH;
-    fitted.set(canvas,{dpr,scale});
-    return scale;
+    const fit={dpr,x:w/WIDTH,y:h/HEIGHT,ratio,inset};
+    fitted.set(canvas,fit);
+    return fit;
   }
+  A.arenaInset=canvas=>fit(canvas).inset;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 
   A.iconURL=(name)=>A.media.iconURL(name);
@@ -155,6 +158,7 @@
     d.save();
     d.globalAlpha=fade;
     d.translate(u.cx+pose.x,u.cy+pose.y+8+dy);
+    d.scale(u.pixelAspect,1);
     if(pose.lean) d.rotate(pose.lean);
     if(u.frame.mirror) d.scale(-1,1);
     if(pose.red) {
@@ -198,8 +202,9 @@
     if(!frameUnits.has(frame)) frameUnits.set(frame,new Map(frame.units.map(unit=>[unit.uid,unit])));
     return frameUnits.get(frame);
   }
-  function shotOrigin(item,frameAt) {
-    if(launchPoints.has(item)) return launchPoints.get(item);
+  function shotOrigin(item,frameAt,ratio) {
+    const cached=launchPoints.get(item);
+    if(cached?.ratio===ratio) return cached.origin;
     const {event,start,release,windup,clip,enemyAction}=item;
     const time=start+windup+release,tick=Math.floor(time);
     const at=i=>lookup(frameAt(i))?.get(event.from);
@@ -211,8 +216,8 @@
     const tip=enemyAction?A.media.monsterTip(u.look?.id||u.id,frame.view,enemyAction.column+2):
       clip?A.media.actionTip(clip,frame):A.media.bowTip(A.vfx.bowRow(u),frame);
     const pixel=spriteScale(u)/cell;
-    const origin={cx:world.cx+(tip.x-cell/2)*pixel*(frame.mirror?-1:1),cy:world.cy+8+(tip.y-ground)*pixel};
-    launchPoints.set(item,origin);
+    const origin={cx:world.cx+(tip.x-cell/2)*pixel*ratio*(frame.mirror?-1:1),cy:world.cy+8+(tip.y-ground)*pixel};
+    launchPoints.set(item,{ratio,origin});
     return origin;
   }
 
@@ -220,10 +225,11 @@
     selected=null,freshHeroes=null,prevFrame=null,afterFrame=null,ownedHeroes=null,idleTick=null,frameAt=null,
   }={})=>{
     const d=canvas.getContext('2d');
-    const scale=fit(canvas);
-    d.setTransform(scale,0,0,scale,0,0);
+    const {x,y,ratio,inset}=fit(canvas);
+    d.setTransform(x,0,0,y,0,0);
     d.imageSmoothingEnabled=false;
-    A.media.terrain(d,board.id,0,0,WIDTH,HEIGHT);
+    A.media.terrain(d,board.id,0,0,WIDTH,HEIGHT,inset);
+    if(inset){d.translate(WIDTH*inset,0);d.scale(1-2*inset,1);}
     const aiming=new Map(),actors=lookup(now);
     const visibleEffects=effects.filter(A.vfx.active);
     for(const {event,age,windup=0} of visibleEffects) {
@@ -237,7 +243,7 @@
       const world=position(u,dest,beforeUnits?.get(u.uid),afterUnits?.get(u.uid),fraction);
       const frame=A.locomotion.sample(u,dest,fraction,aiming.get(u.uid));
       if(frame.column===0 && !aiming.has(u.uid)) frame.column=idleColumn(u,idleTick);
-      return {...u,...world,frame,barY:world.cy-vitalOffset(u)};
+      return {...u,...world,frame,pixelAspect:ratio,barY:world.cy-vitalOffset(u)};
     }).sort((a,b)=>a.cy-b.cy);
     const keyed=new Map(sample.map(u=>[u.uid,u]));
     const pending=new Map(),unitEffects=new Map();
@@ -248,7 +254,7 @@
     };
     const fx=visibleEffects.map(item=>{
       const {event,release,windup,age}=item;
-      const launchFrom=release&&frameAt&&age>=release+windup?shotOrigin(item,frameAt):null;
+      const launchFrom=release&&frameAt&&age>=release+windup?shotOrigin(item,frameAt,ratio):null;
       if(event.type==='hit' && item.delayedHit && A.vfx.hitAge(item)<0) {
         const entry=pending.get(event.to)||{hp:0,shield:0};
         entry.hp+=event.n||0;
