@@ -556,12 +556,32 @@
         drop(pitch*2.35,pitch*1.12,.083,.137*power,'sine',delay);
       }
     },
+    chestHit(hit) {
+      const high=hit===1?1790:2430,body=hit===1?172:148;
+      sweep(high,high*.53,.065+hit*.012,.16+hit*.06,0,1.45);
+      drop(body,body*.44,.081+hit*.017,.13+hit*.045,'triangle');
+      drop(560+hit*190,384+hit*67,.087,.07+hit*.027,'triangle',.024);
+    },
+    chestBreak() {
+      // A close splitting crack, the weight of the box, then the loose latch.
+      sweep(5630,2300,.055,.44,0,1.1);
+      drop(153,47,.182,.37,'triangle');
+      sweep(1760,480,.135,.32,.015,.76);
+      sweep(3900,1870,.059,.25,.044,1.3);
+      drop(1315,699,.092,.18,'triangle',.059);
+      drop(853,460,.094,.12,'triangle',.102);
+    },
     chestOpen() {
-      sweep(2580,980,.047,.23);
-      drop(544,310,.071,.105,'triangle',.015);
-      sweep(760,385,.18,.31,.11,.7);
-      drop(106,48,.15,.19,'triangle',.245);
-      sweep(1870,3620,.113,.155,.31,1.55);
+      sweep(1120,3380,.152,.24,0,1.1);
+      drop(262,147,.132,.245,'triangle',.031);
+      drop(990,558,.085,.12,'triangle',.048);
+      bell(523.25,.19,.055,.14);
+      bell(659.25,.226,.12,.132);
+      bell(783.99,.27,.185,.127);
+      bell(1046.5,.32,.25,.108);
+      for(const [pitch,delay] of [[2240,.105],[2790,.174],[2490,.229]]) {
+        bell(pitch,.086,delay,.071);
+      }
     },
     chestReward(tier=0) {
       const interval=[1,1.06,1.14,1.23][tier];

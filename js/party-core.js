@@ -113,9 +113,12 @@
       const room=r.rooms[rewardFloor]?.find(node=>node.id===r.selected?.id);
       r.recent.combatPack=['reward','loss','retry','end'].includes(r.mode)?A.validCombatPack(r.recent.combatPack,room):null;
       const chest=r.recent.chest;
-      r.recent.chest=room?.type==='treasure'&&chest&&Object.hasOwn(p.gear,chest.gear)&&Object.hasOwn(p.relics,chest.relic)?{
+      const chooseOne=chest?.chooseOne===true;
+      const validChest=room?.type==='treasure'&&chest&&Object.hasOwn(A.GEAR,chest.gear)&&Object.hasOwn(A.RELICS,chest.relic);
+      // Older chests paid all rewards on opening, so their cards only dismiss the reveal.
+      r.recent.chest=validChest&&(chooseOne||(p.gear[chest.gear]&&p.relics[chest.relic]))?{
         gear:chest.gear,relic:chest.relic,boost:Object.hasOwn(A.BOOST_CARDS,chest.boost)?chest.boost:null,
-        shards:safeInt(chest.shards),viewed:chest.viewed===true,
+        chooseOne,shards:safeInt(chest.shards),viewed:chest.viewed===true,
       }:null;
     }
     if(r.report && !Array.isArray(r.report)) r.report=null;
@@ -808,11 +811,8 @@
       if(heal) {restore(r,heal);description+=' Recovered up to '+pct(heal)+' max HP.';}
     } else if(type==='treasure' && choice==='open') {
       const chest=A.rollChest(r,p.gear,p.relics);
-      finishRoom(p,'Treasure collected.');
-      const item=grantPackReward(p,'gear',chest.gear);
-      awardRelic(p,chest.relic);
-      if(chest.boost) r.boosts.stash.push(chest.boost);
-      r.recent.chest={...chest,shards:item.shards,viewed:false};
+      finishRoom(p,'Treasure found.');
+      r.recent.chest={...chest,chooseOne:true,shards:0,viewed:false};
       return true;
     } else if(type==='event' && ['offer','leave'].includes(choice)) {
       if(choice==='offer') {
@@ -827,6 +827,18 @@
       }
     } else return false;
     finishRoom(p,description);
+    return true;
+  };
+  A.pickChestReward=(p,kind)=>{
+    const run=p.run,chest=run?.mode==='reward'&&run.recent?.chest;
+    if(!chest||chest.viewed||!['gear','relic','boost'].includes(kind)||!chest[kind]) return false;
+    if(chest.chooseOne) {
+      const id=chest[kind];
+      if(kind==='gear') chest.shards=grantPackReward(p,'gear',id).shards;
+      else if(kind==='relic') awardRelic(p,id);
+      else run.boosts.stash.push(id);
+    }
+    chest.viewed=true;
     return true;
   };
   A.begin = (p) => {

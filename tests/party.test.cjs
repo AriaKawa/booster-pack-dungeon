@@ -503,6 +503,7 @@ test('cleared rooms and bosses earn Camp Points and drop unlocked packs only', (
       const hp=Object.fromEntries(r.party.map(member=>[member.id,member.hp]));
       assert(A.finish(p,room.id,{won:true,hp}));
     } else assert(A.utility(p,{treasure:'open',event:'leave',camp:'heal'}[room.type]));
+    if(r.recent.chest) assert(A.pickChestReward(p,'relic'));
     assert.equal(A.campPoints(p),Math.floor((i+1)/2)+(room.type==='boss'?1:0));
     assert(r.recent.packs.every(id=>id==='vanguard'));
     if(r.mode==='reward') r.mode='map';
@@ -1485,48 +1486,73 @@ test('one relic affects every hero, survives a reload, and new ones drop after e
   assert.deepEqual(loaded.run.relicDrops,[drop]);
 });
 
-test('a chest pays one equipment, one active relic, and an optional boost exactly once', () => {
-  const p=A.newProfile();
-  assert(A.start(p,0,46));
-  const r=p.run;r.floor=1;
-  assert(A.enter(p,A.available(r).find(room=>room.type==='treasure').id));
-  const tiers=new Set();
-  let bonuses=0;
+test('a chest offers equipment, a relic, and sometimes a boost, and pays only the selected card', () => {
+  const reload=p=>A.load({getItem:()=>JSON.stringify(p)});
+  function enterChest(ownGear=false) {
+    const p=A.newProfile();
+    if(ownGear) for(const id of Object.keys(A.GEAR)) p.gear[id]=true;
+    assert(A.start(p,0,46));
+    const r=p.run;r.floor=1;
+    assert(A.enter(p,A.available(r).find(room=>room.type==='treasure').id));
+    return p;
+  }
+  const profile=enterChest(),run=profile.run,tiers=new Set();
+  let bonuses=0,bonusSeed=null,plainSeed=null;
   for(let seed=1;seed<301;seed++) {
-    const chest=A.rollChest({...r,selected:{...r.selected,seed}},p.gear,p.relics);
+    const chest=A.rollChest({...run,selected:{...run.selected,seed}},profile.gear,profile.relics);
     tiers.add(A.GEAR[chest.gear].rarity);
     assert(A.RELICS[chest.relic]);
-    if(chest.boost) {assert(A.BOOST_CARDS[chest.boost]);bonuses++;}
+    if(chest.boost) {assert(A.BOOST_CARDS[chest.boost]);bonuses++;bonusSeed??=seed;}
+    else plainSeed??=seed;
   }
   assert.equal(tiers.size,4);
   assert(bonuses>45&&bonuses<130);
-  const loot=A.rollChest(r,p.gear,p.relics),count=Object.keys(p.gear).length;
-  assert(A.utility(p,'open'));
-  assert.deepEqual(r.recent.chest,{...loot,shards:0,viewed:false});
-  assert.equal(Object.keys(p.gear).length,count+1);
-  assert.equal(p.relics[loot.relic],true);
-  assert.deepEqual(A.activeRelics(r),[loot.relic]);
-  assert.deepEqual(r.boosts.stash,loot.boost?[loot.boost]:[]);
-  assert.equal(r.recent.packs.length,0);
-  const before=JSON.stringify(p);
-  assert.equal(A.utility(p,'open'),false);
-  assert.equal(JSON.stringify(p),before);
-  const loaded=A.load({getItem:()=>before});
-  assert.deepEqual(loaded.run.recent.chest,r.recent.chest);
-  assert.deepEqual(loaded.run.foundRelics,[loot.relic]);
-  assert.equal(A.utility(loaded,'open'),false);
-  assert.equal(Object.keys(loaded.gear).length,count+1);
 
-  const completed=A.newProfile();
-  for(const id of Object.keys(A.GEAR)) completed.gear[id]=true;
-  assert(A.start(completed,0,46));
-  completed.run.floor=1;
-  assert(A.enter(completed,A.available(completed.run).find(room=>room.type==='treasure').id));
-  const oldShards=completed.shards;
-  assert(A.utility(completed,'open'));
-  const duplicate=completed.run.recent.chest;
-  assert.equal(completed.shards-oldShards,A.RARITIES[A.GEAR[duplicate.gear].rarity].shards);
-  assert(completed.relics[duplicate.relic]);
+  for(const kind of ['gear','relic','boost']) {
+    const p=enterChest(),r=p.run;r.selected.seed=bonusSeed;
+    const loot=A.rollChest(r,p.gear,p.relics),gearCount=Object.keys(p.gear).length;
+    assert(A.utility(p,'open'));
+    assert.deepEqual(r.recent.chest,{...loot,chooseOne:true,shards:0,viewed:false});
+    assert.equal(Object.keys(p.gear).length,gearCount);
+    assert.deepEqual(r.foundRelics,[]);
+    assert.deepEqual(r.boosts.stash,[]);
+    assert.equal(p.relics[loot.relic],undefined);
+    assert.equal(r.recent.packs.length,0);
+    assert(!A.utility(p,'open'));
+
+    const loaded=reload(p),lr=loaded.run;
+    assert.deepEqual(lr.recent.chest,r.recent.chest);
+    assert(!A.pickChestReward(loaded,'invalid'));
+    assert(A.pickChestReward(loaded,kind));
+    assert(lr.recent.chest.viewed);
+    assert.equal(Object.keys(loaded.gear).length,gearCount+(kind==='gear'?1:0));
+    assert.equal(loaded.relics[loot.relic],kind==='relic'?true:undefined);
+    assert.deepEqual(A.activeRelics(lr),kind==='relic'?[loot.relic]:[]);
+    assert.deepEqual(lr.boosts.stash,kind==='boost'?[loot.boost]:[]);
+    const claimed=reload(loaded),state=JSON.stringify(claimed);
+    assert(!A.pickChestReward(claimed,kind));
+    assert(!A.pickChestReward(claimed,kind==='gear'?'relic':'gear'));
+    assert.equal(JSON.stringify(claimed),state);
+  }
+  const duplicate=enterChest(true);duplicate.run.selected.seed=plainSeed;
+  assert(A.utility(duplicate,'open'));
+  assert(!A.pickChestReward(duplicate,'boost'));
+  const gear=A.GEAR[duplicate.run.recent.chest.gear],before=duplicate.shards;
+  assert(A.pickChestReward(duplicate,'gear'));
+  assert.equal(duplicate.shards-before,A.RARITIES[gear.rarity].shards);
+
+  const legacy=enterChest();legacy.run.selected.seed=bonusSeed;
+  assert(A.utility(legacy,'open'));
+  const chest=legacy.run.recent.chest;
+  delete chest.chooseOne;
+  legacy.gear[chest.gear]=legacy.relics[chest.relic]=true;
+  legacy.run.foundRelics.push(chest.relic);
+  legacy.run.boosts.stash.push(chest.boost);
+  const restored=reload(legacy);
+  assert.strictEqual(restored.run.recent.chest.chooseOne,false);
+  assert(A.pickChestReward(restored,'boost'));
+  assert.deepEqual(restored.run.boosts.stash,[chest.boost]);
+  assert(!A.pickChestReward(restored,'gear'));
 });
 
 test('expedition relics stack and elemental damage follows the matching attack animation', () => {
@@ -1579,6 +1605,7 @@ function expedition(seed,difficulty,p=A.newProfile()) {
     assert(A.enter(p,chosen.id));
     if(r.mode==='event') {
       assert(A.utility(p,{camp:share<.7?'heal':'train',treasure:'open',event:share<.6?'leave':'offer'}[chosen.type]));
+      if(r.recent.chest) assert(A.pickChestReward(p,'relic'));
     } else {
       do {
         if(r.mode==='retry') {

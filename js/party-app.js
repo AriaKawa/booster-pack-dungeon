@@ -2163,54 +2163,111 @@
       <div class="choice-list">${choices.map(([id,label,detail])=>`<button class="choice" data-act="utility" data-id="${id}"><b>${label}</b><span>${detail}</span></button>`).join('')}</div>
       </div>`,'dungeon-page result-page');
   }
-  function treasureRoom(animate=false) {
-    const r=p.run,chest=r.mode==='reward'?r.recent?.chest:null;
-    const opening=animate&&!p.settings.quick&&!reducePackMotion.matches;
-    const stats=A.relicEffects(r);
-    const bonusOdds=Math.round(Math.min(.95,A.CHEST_BOOST_ODDS+A.relicTotal(stats,'boostChance'))*100);
-    const odds=A.CHEST_RARITY_ODDS.map((value,i)=>A.RARITIES[i].name+' '+value+'%').join(' · ');
-    const chestTip=tipAttrs('Open Chest','Base rarity odds · '+odds+' · '+bonusOdds+'% Stat Boost');
-    const art=`<span class="chest-sprites" aria-hidden="true">
-      <img class="chest-closed" src="assets/ui/treasure-chest-closed.webp" alt="">
-      <img class="chest-open" src="assets/ui/treasure-chest-open.webp" alt="">
-      <i class="chest-flash"></i></span>`;
-    const loot=(item,kind,glyph,detail)=>`<article class="chest-drop" ${rarity(item.rarity)}>
+  function chestRewards(chest,opening=false) {
+    const loot=(id,item,kind,glyph,detail)=>`<button type="button" class="chest-drop" data-act="pickChestReward"
+        data-id="${id}" data-tier="${item.rarity}" ${rarity(item.rarity)} ${opening?'disabled':''}>
       <span class="chest-rarity">${A.RARITIES[item.rarity].name} · ${kind}</span>
-      ${glyph}<strong>${html(item.name)}</strong><div class="chest-effect">${detail}</div></article>`;
-    const rewards=chest?()=>{
-      const item=A.GEAR[chest.gear],relic=A.RELICS[chest.relic],boost=A.BOOST_CARDS[chest.boost];
-      const cards=[
-        loot(item,item.slot,itemArt(item.id,'gear','chest-reward-icon'),html(gearText(item))+
-          (item.trigger?'<span>'+html(A.TRIGGERS[item.trigger])+'</span>':'')+
-          (chest.shards?'<span>Duplicate · +'+chest.shards+' shards</span>':'')),
-        loot(relic,'Relic',icon(relic.icon,'chest-reward-icon'),html(relic.text)),
-      ];
-      if(boost) cards.push(loot(boost,'Stat Boost',icon(boost.icon,'chest-reward-icon'),boostLines(boost)));
-      return cards.join('');
-    }:null;
-    const content=chest?`<div class="chest-art">${art}</div>
-      <div class="chest-rewards" ${opening?'inert aria-hidden="true"':''}>${rewards()}</div>
-      <div class="chest-actions" ${opening?'inert aria-hidden="true"':''}>
-        ${boostButton()}${button('go','Relics','small','data-to="relics"')}
-        ${button('chestContinue','Continue','primary',opening?'disabled':'')}
-      </div>`:`<button type="button" class="chest-launch" data-act="openChest" ${chestTip}>${art}<span class="button primary">Open Chest</span></button>`;
+      ${glyph}<strong>${html(item.name)}</strong><span class="chest-effect">${detail}</span></button>`;
+    const item=A.GEAR[chest.gear],relic=A.RELICS[chest.relic],boost=A.BOOST_CARDS[chest.boost];
+    const shards=chest.chooseOne?(p.gear[item.id]?A.RARITIES[item.rarity].shards:0):chest.shards;
+    const cards=[
+      loot('gear',item,item.slot,itemArt(item.id,'gear','chest-reward-icon'),html(gearText(item))+
+        (item.trigger?'<span>'+html(A.TRIGGERS[item.trigger])+'</span>':'')+
+        (shards?'<span>Duplicate · +'+shards+' shards</span>':'')),
+      loot('relic',relic,'Relic',icon(relic.icon,'chest-reward-icon'),html(relic.text)),
+    ];
+    if(boost) cards.push(loot('boost',boost,'Stat Boost',icon(boost.icon,'chest-reward-icon'),boostLines(boost)));
+    return `<div class="chest-rewards" role="group" aria-label="Choose a reward" ${opening?'inert aria-hidden="true"':''}>${cards.join('')}</div>`;
+  }
+  const CHEST_HITS=3;
+  const chestHitLabel=hits=>hits?`Strike chest · ${plural(CHEST_HITS-hits,'hit')} left`:'Strike chest · 3 hits to open';
+  function treasureRoom() {
+    const r=p.run,chest=r.mode==='reward'?r.recent?.chest:null;
+    const bonusOdds=Math.round(Math.min(.95,A.CHEST_BOOST_ODDS+A.relicTotal(A.relicEffects(r),'boostChance'))*100);
+    const odds=A.CHEST_RARITY_ODDS.map((value,i)=>A.RARITIES[i].name+' '+value+'%').join(' · ');
+    const art=`<span class="chest-frame" aria-hidden="true"><span class="chest-sprites${chest?' chest-is-open':''}">
+      <img class="chest-closed" src="assets/ui/treasure-chest-front-closed.webp" alt="">
+      <img class="chest-open" src="assets/ui/treasure-chest-front-open.webp" alt="">
+      ${chest?'':'<i class="chest-sheen"></i><i class="chest-glint"></i><i class="chest-crack"></i><i class="chest-flash"></i>'}
+      </span>${chest?'':'<span class="chest-sparks"></span>'}</span>`;
+    const content=chest?`<div class="chest-art">${art}</div>${chestRewards(chest)}`:
+      `<button type="button" class="chest-launch" data-act="openChest" data-hits="0" aria-label="${chestHitLabel(0)}"
+        aria-description="${attr('Base rarity odds · '+odds+' · '+bonusOdds+'% Stat Boost')}">${art}</button>`;
     set(`${top('Treasure Room','hub',true)}
-      <section class="chest-stage ${chest?'looted':'sealed'}${opening?' chest-opening':''}" aria-label="Treasure chest">${content}</section>`,
+      <section class="chest-stage ${chest?'looted':'sealed'}" aria-label="Treasure chest">${content}</section>`,
       'opening treasure-opening');
-    const treasureTier=chest?Math.max(A.GEAR[chest.gear].rarity,A.RELICS[chest.relic].rarity,A.BOOST_CARDS[chest.boost]?.rarity||0):0;
-    if(!opening) {
-      if(animate) cue('chestReward',treasureTier);
-      return;
+  }
+  function shakeChest(launch,hits) {
+    const sprite=launch.querySelector('.chest-sprites');
+    sprite.getAnimations().forEach(animation=>animation.cancel());
+    const strike=hits*2;
+    const direction=hits===2?1:-1;
+    sprite.animate([
+      {transform:`translate(${strike*direction}px,${hits+1}px) rotate(${(hits+1)*direction}deg) scale(1.045,.95)`},
+      {transform:`translate(${-strike*direction*.65}px,-${hits*2}px) rotate(${-hits*direction}deg) scale(.975,1.04)`,offset:.3},
+      {transform:`translate(${direction*1.5}px,1px) rotate(${direction}deg)`,offset:.62},
+      {transform:'none'},
+    ],{duration:160+hits*31,easing:'ease-out'});
+    const tray=launch.querySelector('.chest-sparks');
+    if(tray.childElementCount>32) tray.replaceChildren();
+    const count=4+hits*3;
+    for(let index=0;index<count;index++) {
+      const spark=document.createElement('i');
+      const angle=Math.PI+(index+.5)*Math.PI/count;
+      const reach=18+hits*11+(index%3)*8;
+      const x=Math.round(Math.cos(angle)*reach);
+      const y=Math.round(Math.sin(angle)*reach);
+      const size=3+(index%3===0?hits:0);
+      spark.style.setProperty('--spark-size',size+'px');
+      tray.append(spark);
+      const flight=spark.animate([
+        {opacity:1,transform:`translate(${x*.16}px,${y*.16}px) rotate(12deg)`},
+        {opacity:1,transform:`translate(${x*.73}px,${y}px) rotate(60deg)`,offset:.35},
+        {opacity:0,transform:`translate(${x}px,${y+21+hits*5}px) rotate(125deg)`},
+      ],{duration:230+hits*52+index%3*35,easing:'ease-out'});
+      flight.onfinish=()=>spark.remove();
     }
-    const stage=root.querySelector('.chest-stage');
-    window.setTimeout(()=>{
-      if(!stage.isConnected||p.run!==r) return;
-      for(const row of stage.querySelectorAll('.chest-rewards,.chest-actions')) {
-        row.inert=false;row.removeAttribute('aria-hidden');
-      }
-      stage.querySelector('[data-act=chestContinue]').disabled=false;
-      cue('chestReward',treasureTier);
-    },820);
+  }
+  async function strikeChest(launch) {
+    const run=p.run;
+    if(run?.mode!=='event'||run.selected?.type!=='treasure') return;
+    const hits=Number(launch.dataset.hits)+1,breaking=hits===CHEST_HITS;
+    const animate=!p.settings.quick&&!reducePackMotion.matches;
+    launch.dataset.hits=hits;
+    launch.setAttribute('aria-label',breaking?'Chest opening':chestHitLabel(hits));
+    cue(breaking?'chestBreak':'chestHit',hits);
+    if(animate) shakeChest(launch,hits);
+    if(!breaking||!A.utility(p,'open')) return;
+    launch.setAttribute('aria-disabled','true');
+    save();
+    const stage=launch.closest('.chest-stage'),frame=launch.querySelector('.chest-frame');
+    const opened=frame.querySelector('.chest-open'),chest=run.recent.chest;
+    const decoded=opened.decode().then(()=>true,()=>false);
+    const anticipation=new Promise(resolve=>window.setTimeout(resolve,animate?270:110));
+    const [hasOpenArt]=await Promise.all([decoded,anticipation]);
+    if(!launch.isConnected||p.run!==run) return;
+
+    const from=frame.getBoundingClientRect();
+    if(hasOpenArt) frame.querySelector('.chest-sprites').classList.add('chest-is-open');
+    launch.tabIndex=-1;
+    launch.setAttribute('aria-label','Opened treasure chest');
+    stage.classList.replace('sealed','looted');
+    stage.classList.toggle('chest-opening',animate);
+    launch.insertAdjacentHTML('afterend',chestRewards(chest,animate));
+    cue('chestOpen');
+    if(animate) {
+      const to=frame.getBoundingClientRect();
+      launch.animate([{transform:`translate(${from.x-to.x}px,${from.y-to.y}px)`},{transform:'none'}],
+        {duration:490,easing:'cubic-bezier(.27,.02,.22,1)'});
+      await new Promise(resolve=>window.setTimeout(resolve,840));
+      if(!launch.isConnected||p.run!==run) return;
+      const rewards=stage.querySelector('.chest-rewards');
+      rewards.inert=false;
+      rewards.removeAttribute('aria-hidden');
+      rewards.querySelectorAll('.chest-drop').forEach(card=>{card.disabled=false;});
+    }
+    if(document.activeElement===launch) stage.querySelector('.chest-drop')?.focus({preventScroll:true});
+    cue('chestReward',Math.max(A.GEAR[chest.gear].rarity,A.RELICS[chest.relic].rarity,A.BOOST_CARDS[chest.boost]?.rarity||0));
   }
   const SCALED=new Set(['hit','blast','line','chain','execute','heal','healSelf','healTeam','shield','shieldTeam','guardWeak','summon','revive','poisonCloud','burnCloud']);
   function detailsEnemy(i) {
@@ -2330,7 +2387,7 @@
     if(name==='roster'||name==='gear') screens[name](true);
     else if(currentTab(name)) screens[name]();
   }
-  const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','quickCombatReward','choosePackReward','chooseCombatReward','buy','craftHero','craftGear','fight','utility','openChest','skip','start','confirmAbandon','another','equipCampItem']);
+  const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','quickCombatReward','choosePackReward','chooseCombatReward','buy','craftHero','craftGear','fight','utility','openChest','pickChestReward','skip','start','confirmAbandon','another','equipCampItem']);
   const commands={
     partyDetailed:el=>{
       p.settings.partyDetailed=!p.settings.partyDetailed;
@@ -2557,13 +2614,11 @@
       const choice=el.dataset.id;
       if(A.utility(p,choice)){cue(choice==='heal'?'heal':choice==='open'?'coin':'buff');save();runScreen();}
     },
-    openChest:()=>{
-      if(p.run?.selected?.type!=='treasure'||!A.utility(p,'open')) return;
-      cue('chestOpen');save();treasureRoom(true);
-    },
-    chestContinue:()=>{
-      const chest=p.run?.mode==='reward'&&p.run.recent?.chest;
-      if(chest){chest.viewed=true;nextRoom();}
+    openChest:strikeChest,
+    pickChestReward:el=>{
+      if(!A.pickChestReward(p,el.dataset.id)) return;
+      cue('cardSelect',Number(el.dataset.tier));
+      nextRoom();
     },
     nextRoom,
     combatPack:()=>{
@@ -2634,7 +2689,7 @@
   dialog.addEventListener('dragstart',event=>event.preventDefault());
   let treeTick=0,cardHoverTime=-Infinity;
   function cardHover(target,from) {
-    const card=target.closest('.draft-option.shown:not(.turning):enabled');
+    const card=target.closest('.draft-option.shown:not(.turning):enabled,.chest-drop:enabled');
     const now=performance.now();
     if(!card||card.contains(from)||now-cardHoverTime<80) return;
     cardHoverTime=now;
