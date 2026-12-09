@@ -112,6 +112,11 @@
       const rewardFloor=r.floor-(r.mode==='reward'||r.won||r.losses.includes(r.selected?.id)?1:0);
       const room=r.rooms[rewardFloor]?.find(node=>node.id===r.selected?.id);
       r.recent.combatPack=['reward','loss','retry','end'].includes(r.mode)?A.validCombatPack(r.recent.combatPack,room):null;
+      const chest=r.recent.chest;
+      r.recent.chest=room?.type==='treasure'&&chest&&Object.hasOwn(p.gear,chest.gear)&&Object.hasOwn(p.relics,chest.relic)?{
+        gear:chest.gear,relic:chest.relic,boost:Object.hasOwn(A.BOOST_CARDS,chest.boost)?chest.boost:null,
+        shards:safeInt(chest.shards),viewed:chest.viewed===true,
+      }:null;
     }
     if(r.report && !Array.isArray(r.report)) r.report=null;
     if(r.mode==='map' && r.floor>=8) r.mode='end';
@@ -183,6 +188,7 @@
         const retiredStandard=r.relic==='wayfarer';
         r.relic=r.mode==='battle'?(Object.hasOwn(p.relics,r.relic)?r.relic:null):p.relic;
         r.relicDrops=Array.isArray(r.relicDrops)?[...new Set(r.relicDrops.filter(id=>Object.hasOwn(p.relics,id)))]:[];
+        r.foundRelics=Array.isArray(r.foundRelics)?[...new Set(r.foundRelics.filter(id=>r.relicDrops.includes(id)))]:[];
         // Runs saved before the HP multiplier existed hold HP on the old scale; bring them up to it.
         const vitality=Number.isFinite(r.vitality)&&r.vitality>0?r.vitality:1;
         if(vitality!==A.VITALITY) {
@@ -446,8 +452,12 @@
       for(const [key,n] of Object.entries(perk.stats||{})) stats[key]+=n;
       if(perk.trigger) stats.triggers.push(perk.trigger);
     }
-    for(const [key,n] of Object.entries(A.RELICS[relic]?.stats||{})) stats[key]+=n;
-    if(A.RELICS[relic]?.trigger) stats.triggers.push(A.RELICS[relic].trigger);
+    for(const id of Array.isArray(relic)?relic:[relic]) {
+      const item=A.RELICS[id];
+      if(!item||item.roles&&!item.roles.includes(hero.role)) continue;
+      for(const [key,n] of Object.entries(item.stats||{})) stats[key]+=n;
+      if(item.trigger) stats.triggers.push(item.trigger);
+    }
     if(hero.passive?.trigger) stats.triggers.push(hero.passive.trigger);
     for(const [key,n] of Object.entries(extra||{})) stats[key]+=n;
     // Speed modifiers are displayed as bonuses, while the sim stores intervals in ticks.
@@ -494,7 +504,7 @@
     talents:[...A.heroProgress(p,id).talents],plan:p.plans[id]||'hold'});
   const maxHP=(member,relic,camp,revision,run)=>{
     const hero=A.HEROES[member.id];
-    return A.stats(hero,member.gear,member.talents,relic,A.boostStats(run,member.id,A.campBonus(camp,hero,{},revision))).hp;
+    return A.stats(hero,member.gear,member.talents,A.activeRelics(run,relic),A.boostStats(run,member.id,A.campBonus(camp,hero,{},revision))).hp;
   };
   A.runMaxHP=(run,member)=>maxHP(member,run.relic,run.camp,run.campRevision,run);
   A.combatPack=p=>['reward','loss','retry','end'].includes(p.run?.mode)?p.run.recent?.combatPack:null;
@@ -574,7 +584,7 @@
 
   A.ROOMS = {
     battle:{name:'Skirmish',icon:'blade'}, elite:{name:'Elite',icon:'shield'},
-    treasure:{name:'Supply cache',icon:'chest'}, camp:{name:'Campfire',icon:'flame'},
+    treasure:{name:'Treasure chest',icon:'chest'}, camp:{name:'Campfire',icon:'flame'},
     event:{name:'Strange shrine',icon:'spell'}, boss:{name:'Boss',icon:'crown'},
   };
   const templates = [
@@ -620,7 +630,7 @@
       return {...member,spot:spots[i],hp:maxHP(member,p.relic,camp)};
     });
     p.party=[...ids];
-    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),routeVersion:2,floor:0,lane:-1,party,starter,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],losses:[],reserve:{},boosts:{stash:[],applied:{}},lives:A.MAX_LIVES,relic:p.relic,relicDrops:[],gold:0,xp:0,packs:0};
+    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),routeVersion:2,floor:0,lane:-1,party,starter,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],losses:[],reserve:{},boosts:{stash:[],applied:{}},lives:A.MAX_LIVES,relic:p.relic,relicDrops:[],foundRelics:[],gold:0,xp:0,packs:0};
     return true;
   };
   A.endRun=p=>{
@@ -684,19 +694,21 @@
     const useOldGates=run.mode==='battle'&&!run.mirroredEnemyDeployment;
     const centreY=(A.DEPLOY_ZONE.top+A.DEPLOY_ZONE.bottom)/2;
     const spacing=ids.length<=3?2.12:1.55;
+    const weakened=['elite','boss'].includes(room.type)?A.relicTotal(A.relicEffects(run),'eliteHealth'):0;
+    const hpFactor=1-Math.min(.6,weakened);
     const hundredths=value=>Math.round(value*100)/100;
     return ids.map((id,n)=>{
       const across=enemyRank[A.ENEMIES[id].role]+(rng()-.5)*.48;
       const lane=tactics?(n===0?0:n%2?-1:1):n-(ids.length-1)/2;
       const y=centreY+lane*spacing+(rng()-.5)*.44;
       const spot=useOldGates?oldEnemyGates[room.layout][n]:[hundredths(A.W-1-across),hundredths(y)];
-      const meta={id,side:'enemy',uid:'e'+n,spot,scale};
+      const meta={id,side:'enemy',uid:'e'+n,spot,scale,...(weakened?{healthScale:hpFactor}:{})};
       if(!tactics) return meta;
       if(n>0) return {...meta,scale:scale*.52,minion:true,size:31};
       const health=tactics.healthScale||(tactics.start||tactics.adds?1.3:1.48);
       const mid=room.type==='elite';
       return {...meta,bossKit:tactics,size:tactics.size||62,scale:scale*(mid?.72:1),
-        healthScale:health*(mid?.76:1)};
+        healthScale:health*(mid?.76:1)*hpFactor};
     });
   };
   const rewardAmounts={battle:[25,30],elite:[46,46],boss:[110,100],treasure:[46,23],camp:[10,19],event:[29,24]};
@@ -706,7 +718,9 @@
     const [baseGold,baseXp]=rewardAmounts[room.type];
     // A hero with a gold passive (the Goblin King) raises every room's payout while in the party.
     const greed=Math.max(0,...r.party.map(h=>A.HEROES[h.id]?.passive?.gold||0));
-    const gold=Math.round((baseGold+room.floor*2)*multiplier*(1+greed)),xp=Math.round(baseXp*multiplier);
+    const effects=A.relicEffects(r),elite=room.type==='elite'||room.type==='boss';
+    const gold=Math.round((baseGold+room.floor*2)*multiplier*(1+greed))+A.relicTotal(effects,'roomGold')+
+      (elite?A.relicTotal(effects,'eliteGold'):0),xp=Math.round(baseXp*multiplier);
     const previous=A.level(p),previousCampPoints=A.campPoints(p);
     p.gold+=gold; p.xp+=xp; p.cleared++; r.gold+=gold; r.xp+=xp;
     const heroLevels=[];
@@ -721,7 +735,6 @@
     const equipment=unlocked.filter(pack=>pack.kind==='gear');
     const bonusPack=pool=>pool[room.seed%pool.length].id;
     const supplies=equipment.length?equipment:recruits;
-    if(room.type==='treasure') packs.push(bonusPack(supplies));
     if(room.type==='elite') packs.push(bonusPack(unlocked));
     if(room.type==='boss') {
       packs.push(bonusPack(supplies),bonusPack(recruits));
@@ -754,12 +767,20 @@
     }
   };
   A.relicPending=p=>!!p.run?.recent?.relicOptions?.length;
+  function awardRelic(p,id) {
+    const r=p.run;
+    const before=r.party.map(member=>A.runMaxHP(r,member));
+    p.relics[id]=true;
+    const drops=r.relicDrops??=[];
+    if(!drops.includes(id)) drops.push(id);
+    if(!A.activeRelics(r).includes(id)) (r.foundRelics??=[]).push(id);
+    r.party.forEach((member,i)=>{member.hp=rescale(member.hp,before[i],A.runMaxHP(r,member));});
+    r.recent.relic=id;
+  }
   A.chooseRelic=(p,id)=>{
     const recent=p.run?.recent;
     if(!recent?.relicOptions?.includes(id) || p.relics[id]) return false;
-    p.relics[id]=true;
-    (p.run.relicDrops??=[]).push(id);
-    recent.relic=id;
+    awardRelic(p,id);
     recent.relicOptions=null;
     return true;
   };
@@ -774,23 +795,35 @@
     const r=p.run, e=A.ROOM_EFFECTS;
     if(!r || r.mode!=='event') return false;
     const type=r.selected.type;
+    const effects=A.relicEffects(r);
     let description;
     if(type==='camp' && choice==='heal') {
-      restore(r,e.rest);
-      description='Each hero recovered up to '+pct(e.rest)+' of max HP.';
+      const share=e.rest+A.relicTotal(effects,'rest');
+      restore(r,share);
+      description='Each hero recovered up to '+pct(share)+' of max HP.';
     } else if(type==='camp' && choice==='train') {
       r.trained=(r.trained||0)+1;
       description='+'+e.train+' attack for each hero for the rest of this run.';
+      const heal=A.relicTotal(effects,'trainHeal');
+      if(heal) {restore(r,heal);description+=' Recovered up to '+pct(heal)+' max HP.';}
     } else if(type==='treasure' && choice==='open') {
-      description='A pack and gold added.';
+      const chest=A.rollChest(r,p.gear,p.relics);
+      finishRoom(p,'Treasure collected.');
+      const item=grantPackReward(p,'gear',chest.gear);
+      awardRelic(p,chest.relic);
+      if(chest.boost) r.boosts.stash.push(chest.boost);
+      r.recent.chest={...chest,shards:item.shards,viewed:false};
+      return true;
     } else if(type==='event' && ['offer','leave'].includes(choice)) {
       if(choice==='offer') {
-        r.ward=(r.ward||0)+e.ward;
+        const gain=e.ward+A.relicTotal(effects,'shrineWard');
+        r.ward=(r.ward||0)+gain;
         for(const h of r.party) h.hp=Math.max(1,h.hp-Math.ceil(A.runMaxHP(r,h)*e.wardCost));
-        description='+'+e.ward+' starting Shield in every remaining battle. Each hero lost '+pct(e.wardCost)+' of max HP.';
+        description='+'+gain+' starting Shield in every remaining battle. Each hero lost '+pct(e.wardCost)+' of max HP.';
       } else {
-        restore(r,e.herbs);
-        description='Each hero recovered up to '+pct(e.herbs)+' of max HP.';
+        const share=e.herbs+A.relicTotal(effects,'herbs');
+        restore(r,share);
+        description='Each hero recovered up to '+pct(share)+' of max HP.';
       }
     } else return false;
     finishRoom(p,description);
@@ -833,9 +866,11 @@
       return true;
     }
     const recovery=r.camp?.includes('fieldMedicine') ? .26 : A.ROOM_EFFECTS.recover;
+    const bonusHealing=A.relicTotal(A.relicEffects(r),'afterBattle');
     for(const h of r.party) {
       const cap=A.runMaxHP(r,h);
-      h.hp=Math.min(cap,Math.max(0,result.hp[h.id]||0)+Math.ceil(cap*recovery));
+      const hp=Math.max(0,result.hp[h.id]||0);
+      h.hp=Math.min(cap,hp+Math.ceil(cap*recovery)+(hp?bonusHealing:0));
     }
     finishRoom(p,r.selected.type==='boss'?'You defeated the dungeon boss.':'Each hero recovered up to '+pct(recovery)+' of max HP.');
     r.recent.combatPack=combatPack;r.packs++;

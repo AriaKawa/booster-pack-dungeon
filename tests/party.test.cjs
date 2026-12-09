@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data', 'camp', 'draft', 'monsters', 'bosses', 'arenas', 'talents', 'combat-rewards', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx', 'combat-audio']) require('../js/party-' + file + '.js');
+for (const file of ['data', 'camp', 'draft', 'monsters', 'bosses', 'arenas', 'talents', 'combat-rewards', 'relics', 'core', 'movement', 'locomotion', 'battle', 'choreo', 'enemy-motion', 'vfx', 'combat-audio']) require('../js/party-' + file + '.js');
 const A = globalThis.ArenaParty;
 
 function test(label, fn) {
@@ -1483,6 +1483,86 @@ test('one relic affects every hero, survives a reload, and new ones drop after e
   assert.equal(loaded.run.relic,'hearth');
   assert.deepEqual(loaded.relics,p.relics);
   assert.deepEqual(loaded.run.relicDrops,[drop]);
+});
+
+test('a chest pays one equipment, one active relic, and an optional boost exactly once', () => {
+  const p=A.newProfile();
+  assert(A.start(p,0,46));
+  const r=p.run;r.floor=1;
+  assert(A.enter(p,A.available(r).find(room=>room.type==='treasure').id));
+  const tiers=new Set();
+  let bonuses=0;
+  for(let seed=1;seed<301;seed++) {
+    const chest=A.rollChest({...r,selected:{...r.selected,seed}},p.gear,p.relics);
+    tiers.add(A.GEAR[chest.gear].rarity);
+    assert(A.RELICS[chest.relic]);
+    if(chest.boost) {assert(A.BOOST_CARDS[chest.boost]);bonuses++;}
+  }
+  assert.equal(tiers.size,4);
+  assert(bonuses>45&&bonuses<130);
+  const loot=A.rollChest(r,p.gear,p.relics),count=Object.keys(p.gear).length;
+  assert(A.utility(p,'open'));
+  assert.deepEqual(r.recent.chest,{...loot,shards:0,viewed:false});
+  assert.equal(Object.keys(p.gear).length,count+1);
+  assert.equal(p.relics[loot.relic],true);
+  assert.deepEqual(A.activeRelics(r),[loot.relic]);
+  assert.deepEqual(r.boosts.stash,loot.boost?[loot.boost]:[]);
+  assert.equal(r.recent.packs.length,0);
+  const before=JSON.stringify(p);
+  assert.equal(A.utility(p,'open'),false);
+  assert.equal(JSON.stringify(p),before);
+  const loaded=A.load({getItem:()=>before});
+  assert.deepEqual(loaded.run.recent.chest,r.recent.chest);
+  assert.deepEqual(loaded.run.foundRelics,[loot.relic]);
+  assert.equal(A.utility(loaded,'open'),false);
+  assert.equal(Object.keys(loaded.gear).length,count+1);
+
+  const completed=A.newProfile();
+  for(const id of Object.keys(A.GEAR)) completed.gear[id]=true;
+  assert(A.start(completed,0,46));
+  completed.run.floor=1;
+  assert(A.enter(completed,A.available(completed.run).find(room=>room.type==='treasure').id));
+  const oldShards=completed.shards;
+  assert(A.utility(completed,'open'));
+  const duplicate=completed.run.recent.chest;
+  assert.equal(completed.shards-oldShards,A.RARITIES[A.GEAR[duplicate.gear].rarity].shards);
+  assert(completed.relics[duplicate.relic]);
+});
+
+test('expedition relics stack and elemental damage follows the matching attack animation', () => {
+  const p=startBattle(15),r=p.run;
+  const baseline=A.preview(r);
+  r.relic='hearth';
+  r.foundRelics=['hearth','coalfang','hoarfang','spark','chalk'];
+  assert.equal(A.activeRelics(r).filter(id=>id==='hearth').length,1);
+  assert.equal(A.preview(r)[0].shield,baseline[0].shield+22);
+  const record=A.simulate(r);
+  const events=record.frames.flatMap(frame=>frame.events);
+  assert(events.some(e=>e.type==='status'&&e.status==='mark'&&e.to.startsWith('e')));
+  assert(events.some(e=>e.kind==='relic'&&e.element==='frost'&&e.n>0));
+  const frame=record.frames.find(frame=>frame.events.some(e=>e.kind==='relic'&&e.element==='fire'&&e.n>0));
+  const fire=frame.events.find(e=>e.kind==='relic'&&e.element==='fire'&&e.n>0);
+  const effects=A.vfx.effectsAt(frame,frame.tick,new Map());
+  const actual=effects.find(item=>item.event===fire);
+  const physical=effects.find(item=>item.event.from===fire.from&&item.event.type==='hit'&&item.event.kind==='strike');
+  assert(physical);
+  assert.equal(actual.impact,physical.impact);
+  assert(A.combatAudio.cues(actual,frame.units.find(u=>u.uid===fire.from),frame.units.find(u=>u.uid===fire.to))
+    .some(cue=>cue.variant?.family==='fire'));
+});
+
+test('relics modify camp healing and room gold without changing the keepsake', () => {
+  const p=A.newProfile();
+  assert(A.start(p,0,18));
+  const r=p.run;r.floor=4;
+  r.foundRelics=['pillow','levy'];
+  assert(A.enter(p,A.available(r).find(room=>room.type==='camp').id));
+  for(const hero of r.party) hero.hp=1;
+  const oldGold=p.gold;
+  assert(A.utility(p,'heal'));
+  assert.equal(p.relic,null);
+  assert.equal(p.gold-oldGold,10+4*2+8);
+  for(const hero of r.party) assert.equal(hero.hp,1+Math.ceil(A.runMaxHP(r,hero)*.78));
 });
 
 // Plays a whole expedition, spending skill points as they arrive and resting when the party is hurt.

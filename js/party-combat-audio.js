@@ -124,6 +124,11 @@
         const sounds=[];
         if(e.blocked) sounds.push(texture('metal',e.n?1:3));
         if(!e.n||e.kind==='boss') return sounds;
+        if(e.kind==='relic') {
+          const family={fire:'fire',frost:'ice',storm:'lightning',venom:'venom',radiant:'holy'}[e.element];
+          if(family) sounds.push(texture(family,2));
+          return sounds;
+        }
         if(e.kind==='hazard') return [texture('grit',1)];
         if(statusSounds[e.kind]) return [detail(statusSounds[e.kind])];
         const action=impactAction||{type:e.kind==='skill'?'skill':'attack'};

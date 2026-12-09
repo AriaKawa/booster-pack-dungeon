@@ -556,6 +556,19 @@
         drop(pitch*2.35,pitch*1.12,.083,.137*power,'sine',delay);
       }
     },
+    chestOpen() {
+      sweep(2580,980,.047,.23);
+      drop(544,310,.071,.105,'triangle',.015);
+      sweep(760,385,.18,.31,.11,.7);
+      drop(106,48,.15,.19,'triangle',.245);
+      sweep(1870,3620,.113,.155,.31,1.55);
+    },
+    chestReward(tier=0) {
+      const interval=[1,1.06,1.14,1.23][tier];
+      bell(392*interval,.22,0,.13);
+      bell(587.33*interval,.27,.07,.13);
+      bell(783.99*interval,.31,.14,.113);
+    },
     bossFall({ family, pitch }) {
       const [low,high,type]=bossResonance[family];
       drop(112,43,.37,.212,'triangle');

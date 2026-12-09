@@ -45,7 +45,8 @@
     if(mode(from)==='melee') return skill?2.2:1.8;
     return skill?3.7:3.2;
   }
-  const impactDelay=(event,from)=>from&&['strike','skill'].includes(event.kind)?reachTime(from,event.kind==='skill'):0;
+  const carriedHit=event=>event.followAttack||['strike','skill'].includes(event.kind);
+  const impactDelay=(event,from)=>from&&carriedHit(event)?reachTime(from,event.kind==='skill'):0;
   const hitAge=item=>item.age-(item.impact??impactDelay(item.event,item.from));
   // A skill can be followed by a basic attack before its string has finished settling.
   // Queue the second visual windup locally and keep its hit and sound on the same clock.
@@ -79,7 +80,7 @@
       return {event,start,impact,hitVector,windup,launch,clip,enemyAction,release,delayedHit,impactAction};
     });
   }
-  const volleyImpact=(event,action)=>['strike','skill'].includes(event.kind)||
+  const volleyImpact=(event,action)=>carriedHit(event)||
     ['heal','block'].includes(event.type)?action?.arrival:undefined;
 
   function hurtPose(result,unit,item,reduced,animate) {
@@ -409,15 +410,19 @@
     const x=to.cx,y=to.cy-7;
     const time=age-(item.impact||0);
     if(time<0)return;
+    const element=e.kind==='relic'?{fire:'fire',frost:'frost',storm:'lightning',venom:'poison',radiant:'heal'}[e.element]:null;
     const kind={
-      hit:e.blocked&&!e.n?'guard':['poison','burn','bleed','hazard','thorns'].includes(e.kind)?({burn:'fire',poison:'poison',bleed:'burst',hazard:'fire',thorns:'guard'})[e.kind]:'impact',
+      hit:e.blocked&&!e.n?'guard':element||({burn:'fire',poison:'poison',bleed:'burst',hazard:'fire',thorns:'guard'})[e.kind]||'impact',
       block:'guard',heal:'heal',status:statusTexture[e.status]||'rune',summon:'summon',death:'burst',phase:'rune',
     }[e.type];
     if(!kind)return;
     const decay=1-limit(time/(e.type==='phase'?12:6.8)),color=colors[kind];
     const size=(e.type==='phase'?46:e.type==='death'?29:e.type==='hit'&&e.n>=55?25:e.type==='status'?14:19)*(reduced?.82:1);
     if(decay>0 && e.type==='hit') {
-      if(e.n && ['strike','skill'].includes(e.kind)) {
+      if(e.n&&element) {
+        stamp(d,element,x,y,15+time*1.5,14+time,decay*.58);
+        glints(d,x,y,color,time/5,reduced,4);
+      } else if(e.n && ['strike','skill'].includes(e.kind)) {
         if(mode(item.from)!=='arc') glints(d,x,y,'#f5d9a3',time/3.5,reduced,e.n>=55?5:3);
       } else if(e.blocked) {
         d.save();d.globalAlpha=decay*.68;
@@ -437,7 +442,7 @@
       if(!label)return;
       const height=e.type==='hit'&&(e.n>=55||e.critical)?10:8,shift=(e.type==='block'?-9:e.type==='heal'?7:0);
       const drift=time*1.1,rose=to.barY-5-slot*10-drift;
-      const tint=e.type==='hit'?(e.n?(e.critical?'#ffe48b':'#ffbc98'):'#a7def2'):kind==='heal'?'#d9f0ad':'#b4e1ef';
+      const tint=e.type==='hit'?(e.n?(element?color:e.critical?'#ffe48b':'#ffbc98'):'#a7def2'):kind==='heal'?'#d9f0ad':'#b4e1ef';
       d.save();d.globalAlpha=limit(1-(time-5)/5);
       d.font='bold '+height+'px monospace';d.textAlign='center';
       const half=d.measureText(label).width/2,fieldWidth=A.W*A.ARENA_SIZE.unit;

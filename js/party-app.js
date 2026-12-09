@@ -628,7 +628,7 @@
   function heroStats(id) {
     const hero=A.HEROES[id],g=A.heroProgress(p,id);
     const extras=A.campBonus(p.run?.camp||p.camp,hero,p.party.includes(id)?A.synergyStats(p.party,hero.role):{},p.run?.campRevision);
-    return A.stats(hero,[A.equipped(p,id)].filter(Boolean),g.talents,p.relic,A.boostStats(p.run,id,extras));
+    return A.stats(hero,[A.equipped(p,id)].filter(Boolean),g.talents,A.activeRelics(p.run,p.relic),A.boostStats(p.run,id,extras));
   }
   function synergyStrip(ids) {
     const active=A.activeSynergies(ids);
@@ -960,6 +960,7 @@
   }
   function nextRoom() {
     if(p.run?.mode!=='reward'||A.relicPending(p)) return;
+    if(p.run.recent?.chest&&!p.run.recent.chest.viewed){show('reward');return;}
     const pack=A.combatPack(p);
     if(pack&&!pack.viewed){show('combatReward');return;}
     p.run.mode='map';save();show('map',{drawRouteClear:true});
@@ -1319,17 +1320,28 @@
   // Relic cards keep their team-wide effect visible.
   function relics() {
     const active=A.RELICS[p.relic];
+    const found=p.run?.foundRelics||[];
     const owned=Object.keys(A.RELICS).filter(id=>p.relics[id]).length;
-    const cards=Object.entries(A.RELICS).map(([id,r])=>{
-      const has=p.relics[id],equipped=p.relic===id;
-      const state=equipped?'Equipped':has?'Collected':'Not found yet';
-      return `<button type="button" class="relic-card ${equipped?'current':has?'':'locked'}" data-act="relicInspect" data-id="${id}">
-        ${icon(r.icon,'relic-card-icon')}<span><b>${html(r.name)}</b><small>${has?html(r.text):'Dropped by bosses and some elites.'}</small><em>${state}</em></span></button>`;
+    const cards=Object.entries(A.RELICS).sort(([a],[b])=>Number(!!p.relics[b])-Number(!!p.relics[a])).map(([id,r])=>{
+      const has=p.relics[id],equipped=p.relic===id,onRun=found.includes(id);
+      const state=equipped?'Keepsake':onRun?'Active this run':has?'Collected':'Undiscovered';
+      return `<button type="button" class="relic-card ${equipped||onRun?'current':has?'':'locked'}" ${rarity(r.rarity)} data-act="relicInspect" data-id="${id}">
+        ${icon(r.icon,'relic-card-icon')}<span><b>${html(r.name)}</b><small>${html(r.text)}</small><em>${A.RARITIES[r.rarity].name} · ${state}</em></span></button>`;
     }).join('');
     manageScreen('relics',`<div class="card-board">
-      <header class="card-board-head">${icon(active?.icon||'idol','card-board-icon')}<div><h2>${active?html(active.name):'No relic equipped'}</h2>
-        <p>${active?html(active.text):'Equip a collected relic to buff the whole party.'}</p></div><span class="card-board-count">${owned} / ${Object.keys(A.RELICS).length} found</span></header>
+      <header class="card-board-head">${icon(active?.icon||'idol','card-board-icon')}<div><h2>${active?html(active.name):'Relics'}</h2>
+        <p>Equip one keepsake. Relics found during an expedition activate and stack for that run.</p></div><span class="card-board-count">${owned} / ${Object.keys(A.RELICS).length} found</span></header>
       <div class="relic-cards">${cards}</div></div>`);
+  }
+  function detailsRelic(id) {
+    const item=A.RELICS[id];
+    if(!item) return;
+    const equipped=p.relic===id,found=p.run?.foundRelics?.includes(id);
+    const action=p.relics[id]&&A.canManage(p)?button('setRelic',equipped?'Remove keepsake':'Equip as keepsake','primary',
+      'data-id="'+(equipped?'none':id)+'"'):'';
+    modal(html(item.name),`<div class="inspect">${icon(item.icon,'relic-card-icon')}<div>
+      <p class="chest-rarity" ${rarity(item.rarity)}>${A.RARITIES[item.rarity].name} relic</p><p>${html(item.text)}</p>
+      ${found?'<p>Active for this expedition.</p>':''}${action}</div></div>`);
   }
   function hideTip() {
     if(tipTarget) tipTarget.removeAttribute('aria-describedby');
@@ -1487,7 +1499,8 @@
     }).join('');
     const entrance=`<span class="route-entrance" style="--x:${start[0]}%;--y:${start[1]}%">${mapIcon('entrance','map-seal')}</span>`;
     const legend=['battle','elite','treasure','camp','event','boss'].map(type=>`<li>${mapIcon(type,'legend-icon')}<span>${A.ROOMS[type].name}</span></li>`).join('');
-    const boons=[r.relic&&A.RELICS[r.relic]?.name,r.ward&&'Ward +'+r.ward+' Shield',r.trained&&'Trained +'+r.trained*A.ROOM_EFFECTS.train+' attack'].filter(Boolean);
+    const relicCount=A.activeRelics(r).length;
+    const boons=[relicCount&&plural(relicCount,'active relic'),r.ward&&'Ward +'+r.ward+' Shield',r.trained&&'Trained +'+r.trained*A.ROOM_EFFECTS.train+' attack'].filter(Boolean);
     const floor='Floor '+Math.min(r.rooms.length,r.floor+1)+' of '+r.rooms.length;
     set(`${top(floor,'hub',true)}<div class="route-screen">
       <div class="route-viewport"><section class="route-table" aria-label="Dungeon Route"><div class="route-sheet">
@@ -1503,6 +1516,7 @@
           <div class="route-status-panel">
             <div class="route-party" role="group" aria-label="Party health">${vitals(r.party)}</div>
             ${boons.length?`<p class="route-boons">${boons.map(html).join(' · ')}</p>`:''}
+            ${button('go','Relics','small','data-to="relics"')}
             ${button('abandon','End expedition','danger small route-abandon')}
           </div>
         </details>
@@ -1858,7 +1872,7 @@
   function battleWorker() {
     if(worker||workerFailed||typeof Worker!=='function') return worker;
     try {
-      worker=new Worker('js/party-sim-worker.js?v=boss-routes1');
+      worker=new Worker('js/party-sim-worker.js?v=treasure1');
       const stop=()=>{
         workerFailed=true;
         worker?.terminate();worker=null;
@@ -2132,20 +2146,71 @@
   };
   function supportRoom() {
     const room=p.run.selected, t=room.type;
+    if(t==='treasure'){treasureRoom();return;}
     const e=A.ROOM_EFFECTS,pct=n=>Math.round(n*100)+'%';
+    const effects=A.relicEffects(p.run),heal=key=>A.relicTotal(effects,key);
     const messages={
       camp:['Campfire','camp',
-        [['heal','Rest','Recover up to '+pct(e.rest)+' max HP.'],['train','Train','+'+e.train+' attack for the rest of this run. No healing.']]],
-      treasure:['Supply cache','cache',[['open','Open the cache','Take a pack and gold.']]],
+        [['heal','Rest','Recover up to '+pct(e.rest+heal('rest'))+' max HP.'],['train','Train','+'+e.train+' attack for this run.'+
+          (heal('trainHeal')?' Recover up to '+pct(heal('trainHeal'))+' max HP.':'')]]],
       event:['Strange shrine','shrine',
-        [['offer','Accept the ward','+'+e.ward+' Shield at the start of every remaining battle. Lose '+pct(e.wardCost)+' max HP now.'],
-          ['leave','Gather herbs','Recover up to '+pct(e.herbs)+' max HP now.']]],
+        [['offer','Accept the ward','+'+(e.ward+heal('shrineWard'))+' Shield at the start of every remaining battle. Lose '+pct(e.wardCost)+' max HP now.'],
+          ['leave','Gather herbs','Recover up to '+pct(e.herbs+heal('herbs'))+' max HP now.']]],
     };
     const [name,picture,choices]=messages[t];
     set(`${top('Room '+(room.floor+1),'hub',true)}<div class="panel result" data-room="${t}">
       ${scene({camp:'camp',event:'shrine',treasure:'cache'}[t])}<h1>${name}</h1>
       <div class="choice-list">${choices.map(([id,label,detail])=>`<button class="choice" data-act="utility" data-id="${id}"><b>${label}</b><span>${detail}</span></button>`).join('')}</div>
       </div>`,'dungeon-page result-page');
+  }
+  function treasureRoom(animate=false) {
+    const r=p.run,chest=r.mode==='reward'?r.recent?.chest:null;
+    const opening=animate&&!p.settings.quick&&!reducePackMotion.matches;
+    const stats=A.relicEffects(r);
+    const bonusOdds=Math.round(Math.min(.95,A.CHEST_BOOST_ODDS+A.relicTotal(stats,'boostChance'))*100);
+    const odds=A.CHEST_RARITY_ODDS.map((value,i)=>A.RARITIES[i].name+' '+value+'%').join(' · ');
+    const chestTip=tipAttrs('Open Chest','Base rarity odds · '+odds+' · '+bonusOdds+'% Stat Boost');
+    const art=`<span class="chest-sprites" aria-hidden="true">
+      <img class="chest-closed" src="assets/ui/treasure-chest-closed.webp" alt="">
+      <img class="chest-open" src="assets/ui/treasure-chest-open.webp" alt="">
+      <i class="chest-flash"></i></span>`;
+    const loot=(item,kind,glyph,detail)=>`<article class="chest-drop" ${rarity(item.rarity)}>
+      <span class="chest-rarity">${A.RARITIES[item.rarity].name} · ${kind}</span>
+      ${glyph}<strong>${html(item.name)}</strong><div class="chest-effect">${detail}</div></article>`;
+    const rewards=chest?()=>{
+      const item=A.GEAR[chest.gear],relic=A.RELICS[chest.relic],boost=A.BOOST_CARDS[chest.boost];
+      const cards=[
+        loot(item,item.slot,itemArt(item.id,'gear','chest-reward-icon'),html(gearText(item))+
+          (item.trigger?'<span>'+html(A.TRIGGERS[item.trigger])+'</span>':'')+
+          (chest.shards?'<span>Duplicate · +'+chest.shards+' shards</span>':'')),
+        loot(relic,'Relic',icon(relic.icon,'chest-reward-icon'),html(relic.text)),
+      ];
+      if(boost) cards.push(loot(boost,'Stat Boost',icon(boost.icon,'chest-reward-icon'),boostLines(boost)));
+      return cards.join('');
+    }:null;
+    const content=chest?`<div class="chest-art">${art}</div>
+      <div class="chest-rewards" ${opening?'inert aria-hidden="true"':''}>${rewards()}</div>
+      <div class="chest-actions" ${opening?'inert aria-hidden="true"':''}>
+        ${boostButton()}${button('go','Relics','small','data-to="relics"')}
+        ${button('chestContinue','Continue','primary',opening?'disabled':'')}
+      </div>`:`<button type="button" class="chest-launch" data-act="openChest" ${chestTip}>${art}<span class="button primary">Open Chest</span></button>`;
+    set(`${top('Treasure Room','hub',true)}
+      <section class="chest-stage ${chest?'looted':'sealed'}${opening?' chest-opening':''}" aria-label="Treasure chest">${content}</section>`,
+      'opening treasure-opening');
+    const treasureTier=chest?Math.max(A.GEAR[chest.gear].rarity,A.RELICS[chest.relic].rarity,A.BOOST_CARDS[chest.boost]?.rarity||0):0;
+    if(!opening) {
+      if(animate) cue('chestReward',treasureTier);
+      return;
+    }
+    const stage=root.querySelector('.chest-stage');
+    window.setTimeout(()=>{
+      if(!stage.isConnected||p.run!==r) return;
+      for(const row of stage.querySelectorAll('.chest-rewards,.chest-actions')) {
+        row.inert=false;row.removeAttribute('aria-hidden');
+      }
+      stage.querySelector('[data-act=chestContinue]').disabled=false;
+      cue('chestReward',treasureTier);
+    },820);
   }
   const SCALED=new Set(['hit','blast','line','chain','execute','heal','healSelf','healTeam','shield','shieldTeam','guardWeak','summon','revive','poisonCloud','burnCloud']);
   function detailsEnemy(i) {
@@ -2211,6 +2276,7 @@
   }
   function reward() {
     const r=p.run, recent=r.recent,relic=A.RELICS[recent.relic],pending=A.relicPending(p);
+    if(recent.chest){treasureRoom();return;}
     if(recent.battlefield){clearedArena();return;}
     set(`${top('Cleared · '+r.floor+'/8','hub',true)}<div class="panel result${r.report||pending?' detailed':''}${pending?' choosing':''}">
       ${scene('cleared')}<h1>Room cleared</h1><p>${html(recent.description)}</p>
@@ -2264,7 +2330,7 @@
     if(name==='roster'||name==='gear') screens[name](true);
     else if(currentTab(name)) screens[name]();
   }
-  const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','quickCombatReward','choosePackReward','chooseCombatReward','buy','craftHero','craftGear','fight','utility','skip','start','confirmAbandon','another','equipCampItem']);
+  const customSound=new Set(['learn','learnCamp','focusCamp','quickDraft','chooseDraft','sound','open','quickOpen','quickCombatReward','choosePackReward','chooseCombatReward','buy','craftHero','craftGear','fight','utility','openChest','skip','start','confirmAbandon','another','equipCampItem']);
   const commands={
     partyDetailed:el=>{
       p.settings.partyDetailed=!p.settings.partyDetailed;
@@ -2490,6 +2556,14 @@
     utility:el=>{
       const choice=el.dataset.id;
       if(A.utility(p,choice)){cue(choice==='heal'?'heal':choice==='open'?'coin':'buff');save();runScreen();}
+    },
+    openChest:()=>{
+      if(p.run?.selected?.type!=='treasure'||!A.utility(p,'open')) return;
+      cue('chestOpen');save();treasureRoom(true);
+    },
+    chestContinue:()=>{
+      const chest=p.run?.mode==='reward'&&p.run.recent?.chest;
+      if(chest){chest.viewed=true;nextRoom();}
     },
     nextRoom,
     combatPack:()=>{

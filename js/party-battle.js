@@ -106,8 +106,9 @@
   function lineup(run) {
     const ids=run.party.map(member=>member.id);
     const resourceCasting=run.mode!=='battle'||run.resourceCasting===true;
+    const relic=A.activeRelics(run);
     return [
-      ...run.party.map((member,i)=>pawn({...member,uid:'p'+i,side:'party',resourceCasting,relic:run.relic,ward:run.ward,trained:run.trained,
+      ...run.party.map((member,i)=>pawn({...member,uid:'p'+i,side:'party',resourceCasting,relic,ward:run.ward,trained:run.trained,
         bonus:A.boostStats(run,member.id,A.campBonus(run.camp,A.HEROES[member.id],A.synergyStats(ids,A.HEROES[member.id].role),run.campRevision))},A.HEROES[member.id])),
       ...A.encounter(run).map(meta=>pawn(meta,A.ENEMIES[meta.id])),
     ];
@@ -207,6 +208,13 @@
   A.battleReport=(record,run,upTo)=>A.battleReporter(record,run)(upTo);
   A.simulate=function (run) {
     const board=A.board(run.selected.layout),random=A.rng(run.selected.seed),units=lineup(run);
+    const relics=A.relicEffects(run);
+    const relicValue=kind=>A.relicTotal(relics,kind);
+    const firstGuard=relicValue('firstGuard'),relicDrain=relicValue('drain');
+    const killHeal=relicValue('killHeal'),killHaste=relicValue('killHaste'),killCharge=relicValue('killCharge');
+    const lowShield=relicValue('lowShield'),lowHeal=relicValue('lowHeal');
+    const eliteAttack=['elite','boss'].includes(run.selected.type)?relicValue('eliteAttack'):0;
+    const revives=(relics.revive||[]).map(([share])=>share);
     const critRandom=A.rng(run.selected.seed^0x16920be3);
     const frames=[{tick:0,units:snapshot(units),events:[]}];
     let t=0,events=[],threat=null;
@@ -267,18 +275,22 @@
     function chargeResource(u,damage,divisor) {
       if(u?.resource&&damage>0) u.resource.value=Math.min(u.resource.cost,u.resource.value+Math.ceil(damage/divisor));
     }
-    function hit(a,b,raw,kind='strike',critical=false) {
+    function hit(a,b,raw,kind='strike',critical=false,accent=null) {
       if(b.hp<=0) return 0;
       const isDot=['poison','burn','bleed','hazard','thorns'].includes(kind);
       let n=int(raw*(has(b,'mark',t)?1.24:1)*(a && has(a,'weak',t)? .76:1));
-      if(!isDot) n=Math.max(1,n-b.guard);
-      const blocked=isDot?0:Math.min(n,b.shield);
+      if(!isDot&&kind!=='relic') n=Math.max(1,n-b.guard);
+      let blocked=isDot?0:Math.min(n,b.shield);
       b.shield-=blocked;
+      if(firstGuard&&!isDot&&b.side==='party'&&!b.echo&&!b.relicGuard&&n>blocked) {
+        blocked+=Math.min(firstGuard,n-blocked);
+        b.relicGuard=true;
+      }
       const loss=Math.min(b.hp,n-blocked);
       b.hp-=loss;
       if(a?.resource?.spentAt!==t) chargeResource(a,loss,4);
       chargeResource(b,loss,6);
-      emit('hit',{from:a?.uid,to:b.uid,n:loss,blocked,kind,...(critical?{critical:true}:{})});
+      emit('hit',{from:a?.uid,to:b.uid,n:loss,blocked,kind,...(critical?{critical:true}:{}),...accent});
       if(!b.hp) {
         const undying=b.hooks?.find(h=>h.on==='undying'&&!h.done);
         if(undying) {
@@ -288,8 +300,22 @@
           fire(b,undying,a&&a.hp>0?a:null);
           return loss;
         }
-        emit('death',{from:a?.uid,to:b.uid,kind});
+        if(b.side==='party'&&!b.echo&&revives.length) {
+          b.hp=Math.max(1,Math.round(b.max*revives.shift()));
+          b.status={};
+          emit('heal',{from:b.uid,to:b.uid,n:b.hp});
+          return loss;
+        }
+        emit('death',{from:a?.uid,to:b.uid,kind,...accent});
         if(b.bossKit?.split||b.splitPlan) splitSlime(b);
+        if(a?.side==='party'&&!a.echo&&a.hp>0&&b.side==='enemy') {
+          if(killHeal) heal(a,killHeal,a);
+          if(killHaste) for(const hero of allies(a)) status(hero,'haste',0,killHaste);
+          if(killCharge) {
+            if(a.resource) chargeResource(a,killCharge,1);
+            else a.castAt=Math.max(t+1,a.castAt-killCharge);
+          }
+        }
         if(a&&a.hp>0) a.hooks?.filter(h=>h.on==='kill').forEach(h=>fire(a,h,b));
         if(!b.echo) {
           for(const v of living(units,b.side)) v.hooks?.filter(h=>h.on==='allyDeath').forEach(h=>fire(v,h));
@@ -297,6 +323,32 @@
         }
       }
       return loss;
+    }
+    function openingRelics() {
+      for(const [side,id,n,duration] of relics.openingStatus||[]) {
+        for(const unit of living(units,side)) status(unit,id,n,duration);
+      }
+      const healing=relicValue('openingHeal'),charge=Math.min(.8,relicValue('charge'));
+      for(const hero of living(units,'party')) {
+        if(healing) heal(hero,healing,hero);
+        if(!charge) continue;
+        if(hero.resource) hero.resource.value=Math.ceil(hero.resource.cost*charge);
+        else if(Number.isFinite(hero.castAt)) hero.castAt=Math.ceil(hero.castAt*(1-charge));
+      }
+    }
+    function ongoingRelics(u) {
+      if(!u.relicThreshold&&u.hp<=u.max*.5&&(lowShield||lowHeal||relics.lowFury)) {
+        u.relicThreshold=true;
+        if(lowShield) shield(u,lowShield,u);
+        if(lowHeal) heal(u,lowHeal,u);
+        for(const [n,duration] of relics.lowFury||[]) status(u,'fury',n,duration);
+      }
+      for(const [n,interval] of relics.reform||[]) if(!u.shield&&t%interval===0) shield(u,n,u);
+      for(const [n,element,interval] of relics.pulse||[]) {
+        if(t%interval) continue;
+        const target=foes(u).reduce((near,enemy)=>dist(u,enemy)<(near?dist(u,near):4.01)?enemy:near,null);
+        if(target) hit(u,target,n,'relic',false,{element});
+      }
     }
     // Run a passive hook's steps. Damage steps aim at the given target, or the unit's current target.
     function fire(u,hook,target) {
@@ -414,7 +466,17 @@
       u.attacks++;
       emit('attack',{...aim(u,target),kind:A.ROLES[u.role].mark});
       const critical=u.crit>0&&critRandom()<u.crit/100;
-      const damage=hit(u,target,int((u.power+bonus(u,'fury',t))*(.94+.12*random())*(critical?u.critPower/100:1)),'strike',critical);
+      const party=u.side==='party'&&!u.echo;
+      const extra=party?(relics.attack||[]).reduce((n,[power,every])=>
+        n+((every?u.attacks%every===0:u.attacks===1)?power:0),eliteAttack):0;
+      const damage=hit(u,target,int((u.power+bonus(u,'fury',t))*(.94+.12*random())*(critical?u.critPower/100:1))+extra,'strike',critical);
+      if(party) for(const [n,element,every] of relics.element||[]) {
+        if(u.attacks%every||target.hp<=0) continue;
+        hit(u,target,n,'relic',false,{element,followAttack:true});
+        if(element==='frost') status(target,'slow',0,20);
+        else if(element==='storm') status(target,'stun',0,4);
+        else if(element==='venom') status(target,'poison',3,30);
+      }
       const trigger=(g)=>u.triggers.filter(x=>x===g).length;
       if(u.attacks%3===0) {
         if(trigger('burn')) status(target,'burn',3*trigger('burn'),24);
@@ -423,8 +485,10 @@
         if(trigger('echo')) hit(u,target,12*trigger('echo'),'skill');
       }
       if(trigger('leech') && damage) heal(u,int(damage*.2*trigger('leech')),u);
+      if(party&&relicDrain&&damage) heal(u,int(damage*relicDrain),u);
       for(const hook of u.hooks) if(hook.on==='attack' && u.attacks%hook.n===0 && target.hp>0) fire(u,hook,target);
-      const thorn=bonus(target,'thorns',t)+4*target.triggers.filter(x=>x==='thorn').length;
+      const thorn=bonus(target,'thorns',t)+4*target.triggers.filter(x=>x==='thorn').length+
+        (target.side==='party'&&!target.echo?relicValue('reflect'):0);
       if(thorn && dist(u,target)<=1) hit(target,u,thorn,'thorns');
     }
     function keepDistance(u,target,targets,speed) {
@@ -554,6 +618,7 @@
       if(t%7===0 && board.hazards.has(key(Math.round(u.x),Math.round(u.y)))) hit(null,u,6,'hazard');
       if(t%50===0 && u.triggers.includes('renew')) heal(u,14*u.triggers.filter(g=>g==='renew').length,u);
       if(!u.hp) return;
+      if(u.side==='party'&&!u.echo) ongoingRelics(u);
       for(const hook of u.hooks) {
         if(hook.done) continue;
         if(hook.on==='start') {hook.done=true;fire(u,hook);}
@@ -634,6 +699,7 @@
     }
     for(t=1;t<=TIME_LIMIT;t++) {
       events=[];
+      if(t===1) openingRelics();
       for(const unit of units) {unit.gait='idle';unit.travelHeading=null;}
       const alive=living(units);
       // Alternate action order to avoid a permanent side advantage on tied ticks.

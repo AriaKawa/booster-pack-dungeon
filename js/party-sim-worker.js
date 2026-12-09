@@ -8,10 +8,11 @@ importScripts(
   'party-talents.js?v=tavern-mana1',
   'party-arenas.js?v=hand-built1',
   'party-combat-rewards.js?v=pick-one1',
-  'party-core.js?v=boss-routes1',
+  'party-relics.js?v=treasure1',
+  'party-core.js?v=treasure1',
   'party-movement.js?v=perf1',
   'party-locomotion.js?v=short-walk1',
-  'party-battle.js?v=boss-routes1',
+  'party-battle.js?v=treasure1',
 );
 self.addEventListener('message',({data:{id,run}})=>{
   try { self.postMessage({id,record:ArenaParty.simulate(run)}); }
