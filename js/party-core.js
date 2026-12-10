@@ -59,27 +59,40 @@
   A.unlocked=(p,i)=>!!A.DIFFICULTY[i] && (i===0 || p.beaten>=i || A.level(p)>=A.DIFFICULTY[i].level);
 
   // A saved route must be the eight-floor shape A.route builds; anything else is discarded rather than crashing later.
-  const validRoom=(room,floor)=>room && typeof room==='object' && room.floor===floor && Object.hasOwn(A.ROOMS,room.type) &&
-    Number.isInteger(room.lane) && room.lane>=0 && room.lane<=2 && room.id===floor+'-'+room.lane &&
+  const validRoom=(room,floor,maxLane)=>room && typeof room==='object' && room.floor===floor && Object.hasOwn(A.ROOMS,room.type) &&
+    Number.isInteger(room.lane) && room.lane>=0 && room.lane<=maxLane && room.id===floor+'-'+room.lane &&
     Number.isInteger(room.layout) && room.layout>=0 && room.layout<6 && Number.isFinite(room.seed) &&
     (room.bossId==null || ['boss','elite'].includes(room.type)&&Object.hasOwn(A.bosses.catalog,room.bossId));
   function validRoute(r) {
     if(!Array.isArray(r.rooms)||r.rooms.length!==8) return false;
-    const modern=r.routeVersion===2||r.routeVersion===3;
+    const singleBoss=r.routeVersion===6,twoExits=singleBoss||r.routeVersion===5;
+    const wide=twoExits||r.routeVersion===4,modern=wide||r.routeVersion===2||r.routeVersion===3;
     const validLayers=r.rooms.every((layer,floor)=>{
-      if(!Array.isArray(layer)||!layer.length||layer.length>3||!layer.every(room=>validRoom(room,floor))) return false;
+      if(!Array.isArray(layer)||!layer.length||layer.length>3||!layer.every(room=>validRoom(room,floor,wide?4:2))) return false;
       if(!modern) return true;
-      if(layer.length!==3||new Set(layer.map(room=>room.lane)).size!==3) return false;
-      return floor!==7||layer.every(room=>room.bossId)&&new Set(layer.map(room=>room.bossId)).size===3;
+      if(new Set(layer.map(room=>room.lane)).size!==layer.length||(!wide&&layer.length!==3)) return false;
+      if(twoExits&&floor===0&&layer.length!==2) return false;
+      if(singleBoss) {
+        if(floor===7) return layer.length===1&&layer[0].type==='boss'&&!!layer[0].bossId;
+        return layer.every(room=>room.type!=='boss'&&(!room.bossId||layer.length===1));
+      }
+      return floor!==7||layer.length===3&&layer.every(room=>room.bossId)&&new Set(layer.map(room=>room.bossId)).size===3;
     });
     if(!validLayers) return false;
-    if(r.routeVersion!==3) return true;
+    if(!wide&&r.routeVersion!==3) return true;
     return r.rooms.every((layer,floor)=>{
       const next=r.rooms[floor+1];
       if(!next) return layer.every(room=>Array.isArray(room.next)&&room.next.length===0);
-      return layer.every(room=>Array.isArray(room.next)&&room.next.length>=2&&room.next.length<=3&&
+      const connected=layer.every(room=>Array.isArray(room.next)&&room.next.length>=(wide?1:2)&&room.next.length<=(twoExits?2:3)&&
         new Set(room.next).size===room.next.length&&room.next.every(lane=>next.some(node=>node.lane===lane)))&&
         next.every(node=>layer.some(room=>room.next.includes(node.lane)));
+      if(!connected||!wide) return connected;
+      let rightmost=-1;
+      return [...layer].sort((a,b)=>a.lane-b.lane).every(room=>{
+        if(room.next.some(lane=>lane<rightmost)) return false;
+        rightmost=Math.max(...room.next);
+        return true;
+      });
     });
   }
   // A won battle can be reopened over its arena without replaying the fight or paying rewards again.
@@ -105,7 +118,7 @@
     r.visits=Array.isArray(r.visits)?r.visits.filter(id=>typeof id==='string'):[];
     const combatRooms=new Set(r.rooms.flat().filter(isCombat).map(room=>room.id));
     r.losses=Array.isArray(r.losses)?[...new Set(r.losses)].filter(id=>combatRooms.has(id)&&r.visits.includes(id)):[];
-    r.lane=Number.isInteger(r.lane)&&r.lane>=-1&&r.lane<=2?r.lane:-1;
+    r.lane=Number.isInteger(r.lane)&&r.lane>=-1&&r.lane<=(r.routeVersion>=4?4:2)?r.lane:-1;
     for(const key of ['gold','xp','packs','ward','trained','campPoints']) r[key]=safeInt(r[key]);
     r.lives=A.lives(r);
     if(r.mode==='retry'&&!r.lives) r.mode='end';
@@ -632,56 +645,100 @@
       if(room&&floor>=firstOpenFloor&&!layer.some(node=>node.type==='shop')) room.type='shop';
     }
   }
-  A.route = seed => {
-    const random=A.rng(seed),branchRandom=A.rng(seed^0x41dac3c7);
-    const earlyShop=random()<.5?1:2,elite=random()<.5?3:4;
-    const recovery=elite+1,lateShop=elite===3&&random()<.5?5:6;
-    const specials=Array.from({length:8},()=>[]);
-    specials[earlyShop].push('shop');
-    specials[lateShop].push('shop');
-    specials[3-earlyShop].push('treasure');
-    specials[11-lateShop].push('treasure');
-    specials[recovery].push('camp');
-
-    const gatekeepers=A.shuffle(A.bosses.gatekeepers,random);
-    const finalBosses=A.shuffle(Object.keys(A.bosses.catalog).filter(id=>!gatekeepers.includes(id)),random).slice(0,3);
-    const shrineFloors=[1,2,3,4,5,6].filter(floor=>floor!==elite&&specials[floor].length<2);
-    specials[A.select(shrineFloors,random)].push('event');
-
-    return specials.map((types,floor)=>{
-      const bossIds=floor===elite?gatekeepers:floor===7?finalBosses:null;
-      if(bossIds) types=Array(3).fill(floor===7?'boss':'elite');
-      else if(floor===0) types=Array(3).fill('battle');
-      else {
-        if(types.length<2) {
-          const variants=['battle','battle','treasure','event','camp',...(floor>=5?['elite']:[])];
-          types.push(A.select(variants.filter(type=>!types.includes(type)),random));
-        }
-        while(types.length<3) types.push('battle');
-        types=A.shuffle(types,random);
-        // The middle lane is reachable from every room on the previous floor.
-        const refuge=types.findIndex(type=>type==='shop'||type==='camp'&&floor===recovery);
-        if(refuge>=0) [types[1],types[refuge]]=[types[refuge],types[1]];
+  function joinRouteFloors(lower,upper,random) {
+    if(lower.length===1) {
+      lower[0].next=upper.map(room=>room.lane);
+      return;
+    }
+    // Give each room an ordered route first, then attach the unused middle room on a wider floor.
+    const primary=lower.map((room,i)=>{
+      const position=i*(upper.length-1)/(lower.length-1);
+      return Number.isInteger(position)?position:random()<.5?Math.floor(position):Math.ceil(position);
+    });
+    lower.forEach((room,i)=>{room.next=[upper[primary[i]].lane];});
+    const missing=upper.findIndex((room,i)=>!primary.includes(i));
+    if(missing>=0) {
+      const branch=A.select(lower,random).next;
+      branch.push(upper[missing].lane);
+      branch.sort((a,b)=>a-b);
+    }
+    for(const [i,room] of lower.entries()) {
+      if(room.next.length===2||random()>=.54) continue;
+      const from=lower[i-1]?.next.at(-1)??upper[0].lane;
+      const to=lower[i+1]?.next[0]??upper.at(-1).lane;
+      const options=upper.filter(node=>node.lane>=from&&node.lane<=to&&
+        Math.abs(node.lane-room.lane)<4&&!room.next.includes(node.lane));
+      if(options.length) {
+        room.next.push(A.select(options,random).lane);
+        room.next.sort((a,b)=>a-b);
       }
-
-      const middleRoute=floor===6?[0,1,2]:A.select([[0,1],[1,2],[0,1,2]],branchRandom);
-      return types.map((type,lane)=>{
-        const next=floor===7?[]:lane===1?middleRoute:lane===0?[0,1]:[1,2];
-        const room={id:floor+'-'+lane,floor,lane,type,layout:Math.floor(random()*6),seed:Math.floor(random()*2**32),next:[...next]};
-        if(bossIds) room.bossId=bossIds[lane];
+    }
+  }
+  A.route = seed => {
+    const random=A.rng(seed^0x5b637ac1),linkRandom=A.rng(seed^0x41dac3c7);
+    const shopFloor=random()<.5?1:2,eliteFloor=random()<.5?3:4;
+    const gatekeeper=A.select(A.bosses.gatekeepers,random);
+    const finale=A.select(Object.keys(A.bosses.catalog).filter(id=>!A.bosses.gatekeepers.includes(id)),random);
+    const plans=[
+      ['battle','battle'],
+      ['battle',shopFloor===1?'shop':'treasure'],
+      ['battle',shopFloor===2?'shop':'treasure'],
+      eliteFloor===3?['elite']:['treasure'],
+      eliteFloor===4?['elite']:['treasure'],
+      ['camp','shop'],
+      ['battle',random()<.5?'camp':'event'],
+      ['boss'],
+    ];
+    // Widen the approach while keeping mandatory rooms and their exits easy to read.
+    const shrineFloor=shopFloor===1?2:1;
+    plans[shrineFloor].push('event');
+    if(random()<.55) plans[shopFloor].push('battle');
+    if(random()<.65) plans[6].push(A.select(['event','elite','treasure'].filter(type=>!plans[6].includes(type)),random));
+    const lanesByCount={1:[2],2:[1,3],3:[0,2,4]};
+    const rooms=plans.map((types,floor)=>{
+      const bossId=floor===eliteFloor?gatekeeper:floor===7?finale:null;
+      const lanes=lanesByCount[types.length];
+      return A.shuffle(types,random).map((type,i)=>{
+        const lane=lanes[i],room={id:floor+'-'+lane,floor,lane,type,
+          layout:Math.floor(random()*6),seed:Math.floor(random()*2**32),next:[]};
+        if(bossId) room.bossId=bossId;
         return room;
       });
     });
+    for(let floor=1;floor<rooms.length;floor++) joinRouteFloors(rooms[floor-1],rooms[floor],linkRandom);
+
+    // The final approach offers recovery, a fight, or a shrine without consecutive campfires.
+    for(const room of rooms[5].filter(node=>node.type==='camp')) {
+      for(const next of rooms[6]) if(next.type==='camp'&&room.next.includes(next.lane)) next.type='event';
+    }
+    return rooms;
+  };
+  A.routeLayer=(run,floor)=>{
+    const layer=run.rooms[floor]||[];
+    if(layer.length<2) return layer;
+    const bosses=layer.filter(room=>room.type==='boss'||room.bossId);
+    if(!bosses.length) return layer;
+    // A restored expedition keeps the boss already entered. Untouched boss floors use the run seed.
+    const entered=bosses.find(room=>room.id===run.selected?.id||run.visits?.includes(room.id));
+    return [entered||A.select(bosses,A.rng(run.seed^0x6f297f57^floor))];
   };
   A.routeTargets = (run,room) => {
-    const layer=run.rooms[room.floor+1]||[];
+    const layer=A.routeLayer(run,room.floor+1);
+    if(layer.length<=1) return layer;
+    if(run.routeVersion>=5) return layer.filter(next=>room.next.includes(next.lane));
     const nearby=layer.filter(next=>Math.abs(next.lane-room.lane)<=1);
-    if(run.routeVersion===3) return nearby.filter(next=>room.next.includes(next.lane));
-    return nearby.length?nearby:layer;
+    const options=run.routeVersion===4?layer.filter(next=>room.next.includes(next.lane)):
+      run.routeVersion===3?nearby.filter(next=>room.next.includes(next.lane)):nearby.length?nearby:layer;
+    return options.length<=2?options:room.seed%2?options.slice(0,2):options.slice(-2);
+  };
+  A.routeStarts=run=>{
+    const first=A.routeLayer(run,0);
+    return first.length>2?[first[0],first.at(-1)]:first;
   };
   A.available = run => {
-    const floor=run.rooms[run.floor]||[];
-    if(run.lane<0||run.floor===0) return floor;
+    const floor=A.routeLayer(run,run.floor);
+    if(run.floor===0) return A.routeStarts(run);
+    if(run.lane<0) return floor;
     const previous=run.rooms[run.floor-1]?.find(room=>room.lane===run.lane);
     return previous?A.routeTargets(run,previous):floor;
   };
@@ -699,7 +756,7 @@
       return {...member,spot:spots[i],hp:maxHP(member,p.relic,camp)};
     });
     p.party=[...ids];
-    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),routeVersion:3,floor:0,lane:-1,party,starter,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],losses:[],reserve:{},boosts:{stash:[],applied:{}},lives:A.MAX_LIVES,relic:p.relic,relicDrops:[],foundRelics:[],gold:0,xp:0,packs:0};
+    p.run={seed,difficulty,bestiary:1,vitality:A.VITALITY,rooms:A.route(seed),routeVersion:6,floor:0,lane:-1,party,starter,camp,campRevision:A.CAMP_REVISION,mode:'map',selected:null,visits:[],losses:[],reserve:{},boosts:{stash:[],applied:{}},lives:A.MAX_LIVES,relic:p.relic,relicDrops:[],foundRelics:[],gold:0,xp:0,packs:0};
     return true;
   };
   A.endRun=p=>{

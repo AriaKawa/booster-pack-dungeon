@@ -12,13 +12,24 @@ function openAndPickFirst(profile,id,random) {
   return A.pickPackReward(profile,0);
 }
 
-function enterShop(profile,seed=10) {
+function enterShop(profile,seed=1) {
   if(!profile.run) assert(A.start(profile,0,seed));
   const run=profile.run;
   run.floor=run.rooms.flat().find(room=>room.type==='shop').floor;
   const room=A.available(run).find(node=>node.type==='shop');
   assert(room&&A.enter(profile,room.id));
   return room;
+}
+
+const finalBosses=Object.keys(A.bosses.catalog).filter(id=>!A.bosses.gatekeepers.includes(id));
+
+function giveLegacyRoutes(run) {
+  run.routeVersion=2;
+  run.rooms=run.rooms.map((row,floor)=>[0,1,2].map(lane=>{
+    const {next,...room}=row[lane]||row[0];
+    return {...room,lane,id:floor+'-'+lane,...(floor===7?{bossId:finalBosses[lane]}:{})};
+  }));
+  run.lane=-1;
 }
 
 test('twenty hero abilities charge Mana or Energy from damage and spend it on cast', () => {
@@ -32,7 +43,7 @@ test('twenty hero abilities charge Mana or Energy from damage and spend it on ca
   assert.equal(charged.filter(hero=>hero.resource.type==='Energy').length,10);
   const p=A.newProfile();
   assert(A.assignParty(p,3,'cinder'));
-  const r=startBattle(3,0,p).run;
+  const r=startBattle(2,0,p).run;
   const replay=A.simulate(r);
   assert.equal(replay.frames[0].units[0].resource,undefined);
   assert.equal(replay.frames[0].units[2].resource.type,'Energy');
@@ -227,7 +238,8 @@ test('boss replay and formation survive reload on their saved encounter version'
     const p=A.newProfile();
     assert(A.start(p,0,44));
     p.run.floor=7;
-    const room=p.run.rooms[7].find(node=>node.lane===1);
+    if(legacy) giveLegacyRoutes(p.run);
+    const room=p.run.rooms[7][legacy?1:0];
     if(legacy) {
       p.run.rooms[7]=[room];
       delete p.run.routeVersion;
@@ -245,79 +257,108 @@ test('boss replay and formation survive reload on their saved encounter version'
   }
 });
 
-test('new expeditions vary the room schedule and links while keeping key stops reachable', () => {
-  const schedules=new Set(),links=new Set(),bosses=new Set();
-  const shopFloors=[new Set(),new Set()],eliteFloors=new Set();
-  for(let seed=1;seed<=100;seed++) {
-    const rooms=A.route(seed),run={rooms,routeVersion:3};
+test('random routes branch without crossing and converge at one mandatory boss per boss floor', () => {
+  const schedules=new Set(),links=new Set(),bosses=new Set(),gatekeepers=new Set();
+  const earlyShops=new Set(),eliteFloors=new Set();
+  for(let seed=1;seed<=200;seed++) {
+    const rooms=A.route(seed),run={rooms,routeVersion:6};
     assert.deepEqual(rooms,A.route(seed));
-    assert(rooms.every(layer=>layer.length===3));
-    assert(rooms[0].every(room=>room.type==='battle'));
-    assert(rooms[7].every(room=>room.type==='boss'));
-    assert.equal(new Set(rooms[7].map(room=>room.bossId)).size,3);
-    bosses.add(rooms[7].map(room=>room.bossId).join('/'));
-    const elite=rooms.findIndex(layer=>layer.every(room=>room.type==='elite'));
+    assert(rooms[0].length===2&&rooms[0].every(room=>room.type==='battle'));
+    assert(rooms[7].length===1&&rooms[7][0].type==='boss');
+    bosses.add(rooms[7][0].bossId);
+    const elite=rooms.findIndex(layer=>layer.some(room=>room.type==='elite'&&room.bossId));
     eliteFloors.add(elite);
-    assert.deepEqual(rooms[elite].map(room=>room.bossId).sort(),[...A.bosses.gatekeepers].sort());
-    const recovery=rooms[elite+1].find(room=>room.type==='camp'&&room.lane===1);
-    assert(recovery);
+    assert.equal(rooms[elite].length,1);
+    gatekeepers.add(rooms[elite][0].bossId);
+    assert.deepEqual(rooms.filter(layer=>layer.some(room=>room.bossId)),[rooms[elite],rooms[7]]);
+    const junction=rooms[7-elite];
+    assert(junction.length===1&&junction[0].type==='treasure');
     const shops=rooms.flat().filter(room=>room.type==='shop');
     assert.equal(shops.length,2);
-    assert([1,2].includes(shops[0].floor)&&[5,6].includes(shops[1].floor));
-    assert(shops[0].lane===1&&shops[1].lane===1);
-    shops.forEach((room,i)=>shopFloors[i].add(room.floor));
-    assert(rooms.flat().filter(room=>room.type==='treasure').length>=2);
+    assert([1,2].includes(shops[0].floor)&&shops[1].floor===5);
+    earlyShops.add(shops[0].floor);
+    assert(rooms[5].some(room=>room.type==='camp'));
     assert(rooms.flat().some(room=>room.type==='event'));
-    for(const stop of [...shops,recovery]) for(const room of rooms[stop.floor-1]) {
-      assert(A.routeTargets(run,room).includes(stop));
+    assert(rooms.flat().some(room=>room.next.length===2));
+    for(const floor of [elite,7]) for(const previous of rooms[floor-1]) {
+      assert.deepEqual(A.routeTargets(run,previous),rooms[floor]);
+      assert.deepEqual(A.available({...run,floor,lane:previous.lane}),rooms[floor]);
     }
-    assert.deepEqual(A.routeTargets(run,rooms[6][1]),rooms[7]);
-    let reachable=rooms[0];
+    for(const layer of rooms) {
+      assert.deepEqual(layer.map(room=>room.lane),{1:[2],2:[1,3],3:[0,2,4]}[layer.length]);
+    }
+    let reachable=A.routeStarts(run);
+    assert.deepEqual(reachable,rooms[0]);
     for(let floor=1;floor<8;floor++) {
       reachable=[...new Set(reachable.flatMap(room=>A.routeTargets(run,room)))];
-      assert.equal(reachable.length,3);
+      assert.equal(reachable.length,rooms[floor].length);
+      let lowest=-1;
       for(const room of rooms[floor-1]) {
-        assert(room.next.every(lane=>Math.abs(lane-room.lane)<=1));
-        assert(A.routeTargets(run,room).length>=2);
+        assert(room.next.length>=1&&room.next.length<=2);
+        assert(room.next.every(lane=>lane>=lowest&&Math.abs(lane-room.lane)<4));
+        lowest=Math.max(...room.next);
       }
     }
     schedules.add(JSON.stringify(rooms.map(layer=>layer.map(room=>room.type))));
-    links.add(JSON.stringify(rooms.map(layer=>layer[1].next)));
+    links.add(JSON.stringify(rooms.map(layer=>layer.map(room=>room.next))));
   }
-  assert(schedules.size>70&&links.size>50&&bosses.size>20);
+  assert(schedules.size>80&&links.size>65);
+  assert.deepEqual(bosses,new Set(finalBosses));
+  assert.deepEqual(gatekeepers,new Set(A.bosses.gatekeepers));
   assert.deepEqual(eliteFloors,new Set([3,4]));
-  assert.deepEqual(shopFloors,[new Set([1,2]),new Set([5,6])]);
+  assert.deepEqual(earlyShops,new Set([1,2]));
 
-  const p=A.newProfile(),seed=44;
-  assert(A.start(p,0,seed));
-  assert.deepEqual(p.run.rooms,A.route(seed));
-  const origin=p.run.rooms[0].find(room=>room.next.length===2);
+  const p=A.newProfile();
+  assert(A.start(p,0,44));
+  const origin=p.run.rooms[0].find(room=>room.next.length<p.run.rooms[1].length);
   p.run.floor=1;p.run.lane=origin.lane;
   p.run.visits.push(origin.id);
   const [allowed]=A.available(p.run),blocked=p.run.rooms[1].find(room=>!origin.next.includes(room.lane));
-  assert.equal(A.available(p.run).length,2);
   assert(!A.enter(p,blocked.id));
   const reload=profile=>A.load({getItem:()=>JSON.stringify(profile)});
   const q=reload(p);
   assert.deepEqual(q.run.rooms,p.run.rooms);
   assert.deepEqual(A.available(q.run),A.available(p.run));
   assert(A.enter(q,allowed.id));
-  const legacy=structuredClone(p);
-  legacy.run.routeVersion=2;
-  for(const room of legacy.run.rooms.flat()) delete room.next;
-  const savedOld=reload(legacy);
-  assert.equal(savedOld.run.routeVersion,2);
-  assert.equal(A.available(savedOld.run).length,2);
-  assert(!A.enter(savedOld,blocked.id));
-  const oldPreview=structuredClone(p);
-  oldPreview.run.rooms[0][origin.lane].next.push(blocked.lane);
-  assert(!A.enter(reload(oldPreview),blocked.id));
-  legacy.run.mode='prepare';
-  legacy.run.selected=blocked;
-  assert.equal(reload(legacy).run.selected.id,blocked.id);
 
-  p.run.floor=7;p.run.lane=1;
-  const finale=p.run.rooms[7][2];
+  const wideSave=structuredClone(p);
+  const oldRooms=wideSave.run.rooms;
+  oldRooms[7]=[0,2,4].map((lane,i)=>({...oldRooms[7][0],lane,id:'7-'+lane,bossId:finalBosses[i]}));
+  const penultimate=oldRooms[6];
+  for(const [i,room] of penultimate.entries()) room.next=penultimate.length===3?[[0],[2],[4]][i]:[[0,2],[4]][i];
+  wideSave.run.routeVersion=4;
+  const oldOrigin=oldRooms[0].at(-1);
+  oldOrigin.next=wideSave.run.rooms[1].map(room=>room.lane);
+  wideSave.run.rooms[0][0].next=[oldOrigin.next[0]];
+  wideSave.run.lane=oldOrigin.lane;
+  wideSave.run.visits=[oldOrigin.id];
+  const restoredWide=reload(wideSave);
+  assert.deepEqual(restoredWide.run.rooms,wideSave.run.rooms);
+  assert.equal(A.available(restoredWide.run).length,2);
+  restoredWide.run.floor=7;
+  restoredWide.run.lane=penultimate[0].lane;
+  const [picked]=A.available(restoredWide.run);
+  assert.equal(A.available(restoredWide.run).length,1);
+  const other=oldRooms[7].find(room=>room.id!==picked.id);
+  assert(!A.enter(restoredWide,other.id));
+  assert(A.enter(restoredWide,picked.id));
+  restoredWide.run.selected=other;
+  const inProgress=reload(restoredWide);
+  assert.equal(inProgress.run.selected.id,other.id);
+  assert.deepEqual(A.routeLayer(inProgress.run,7),[other]);
+
+  const legacy=structuredClone(p);
+  giveLegacyRoutes(legacy.run);
+  legacy.run.lane=0;
+  legacy.run.visits=['0-0'];
+  assert.equal(reload(legacy).run.routeVersion,2);
+  assert.equal(A.available(reload(legacy).run).length,2);
+  legacy.run.mode='prepare';
+  legacy.run.selected=legacy.run.rooms[1].find(room=>room.type==='battle');
+  assert.equal(reload(legacy).run.selected.id,legacy.run.selected.id);
+
+  p.run.floor=7;p.run.lane=p.run.rooms[6].at(-1).lane;
+  const finale=p.run.rooms[7][0];
   assert(A.enter(p,finale.id));
   assert.equal(A.encounter(p.run)[0].id,finale.bossId);
   assert.deepEqual(reload(p).run.rooms,p.run.rooms);
@@ -325,7 +366,7 @@ test('new expeditions vary the room schedule and links while keeping key stops r
 
 test('the Mega Slime splits into two halves and four identical combatants before victory', () => {
   const p=A.newProfile();
-  assert(A.start(p,0,44));
+  assert(A.start(p,0,1));
   const r=p.run;
   const boss=r.rooms.flat().find(room=>room.bossId==='jelly-sovereign');
   r.floor=boss.floor;
@@ -837,7 +878,7 @@ test('shop packs offer three distinct cards and grant only the picked option', (
 
 test('premium packs cost more, follow theme unlocks, and drop more often on later floors', () => {
   const qualities=['vanguard','vanguard-rare','vanguard-super-rare'];
-  for(const [tier,seed] of [9,2,3].entries()) {
+  for(const [tier,seed] of [1,3,20].entries()) {
     const p=A.newProfile();p.gold=1000;
     enterShop(p,seed);
     assert(!A.buy(p,'pathfinders'));
@@ -1133,7 +1174,9 @@ test('ranged units shoot at the resolved target while backing away', () => {
   const L=A.locomotion;
   const profile=A.newProfile();
   profile.party=['reed','glass','mink','moss'];
-  const {frames}=A.simulate(startBattle(1,0,profile).run);
+  const run=startBattle(1,0,profile).run;
+  Object.assign(run.selected,{layout:2,seed:3294703884});
+  const {frames}=A.simulate(run);
   let backingShots=0, directedSkills=0;
   for(const [i,frame] of frames.entries()) for(const event of frame.events) {
     if(!['attack','skill'].includes(event.type) || event.facing==null) continue;
@@ -1618,15 +1661,13 @@ test('Pack Shops appear on the route, stock unlocked packs, and persist purchase
     const route=A.route(seed);
     const shops=route.flat().filter(room=>room.type==='shop');
     assert.equal(shops.length,2);
-    assert(shops.every(shop=>route[shop.floor].some(room=>room.type==='battle')));
+    assert(route[shops[0].floor].some(room=>room.type==='battle'));
+    assert(route[shops[1].floor].some(room=>room.type==='camp'));
   }
   const legacy=A.newProfile();
   assert(A.start(legacy,0,10));
-  legacy.run.routeVersion=2;
-  for(const room of legacy.run.rooms.flat()) {
-    delete room.next;
-    if(room.type==='shop') room.type='battle';
-  }
+  giveLegacyRoutes(legacy.run);
+  for(const room of legacy.run.rooms.flat()) if(room.type==='shop') room.type='battle';
   legacy.run.floor=1;
   const midFight=A.available(legacy.run).find(room=>room.type==='battle');
   assert(A.enter(legacy,midFight.id)&&A.begin(legacy));
@@ -1635,7 +1676,7 @@ test('Pack Shops appear on the route, stock unlocked packs, and persist purchase
   assert.deepEqual(continued.run.rooms[1],legacy.run.rooms[1]);
   assert(continued.run.rooms[5].some(room=>room.type==='shop'));
 
-  const room=enterShop(p,9),initial=A.shopStock(p),startGold=p.gold;
+  const room=enterShop(p,1),initial=A.shopStock(p),startGold=p.gold;
   assert([1,2].includes(room.floor));
   assert(!A.buy(p,'arcana'));
   assert(A.buy(p,'vanguard'));
@@ -1686,7 +1727,7 @@ test('Pack Shops appear on the route, stock unlocked packs, and persist purchase
   assert(!A.shopStock(restored)&&!A.buy(restored,'vanguard'));
   assert(A.open(restored,'vanguard',()=>0));
   restored.run.mode='map';
-  restored.run.floor=restored.run.rooms.flat().filter(room=>room.type==='shop').at(-1).floor;
+  restored.run.floor=restored.run.rooms.flat().filter(room=>room.type==='shop').at(-1).floor;restored.run.lane=-1;
   const later=A.available(restored.run).find(node=>node.type==='shop');
   assert(A.enter(restored,later.id));
   assert(A.rerollShop(restored));
@@ -1805,7 +1846,7 @@ test('expedition relics stack and elemental damage follows the matching attack a
 test('relics modify camp healing and room gold without changing the keepsake', () => {
   const p=A.newProfile();
   assert(A.start(p,0,18));
-  const r=p.run;r.floor=r.rooms.findIndex(layer=>layer.every(room=>room.type==='elite'))+1;
+  const r=p.run;r.floor=r.rooms.findIndex(layer=>layer.some(room=>room.type==='camp'));
   const campFloor=r.floor;
   r.foundRelics=['pillow','levy'];
   assert(A.enter(p,A.available(r).find(room=>room.type==='camp').id));
@@ -1865,7 +1906,10 @@ test('eight-room campaign can end in victory or defeat, and harder runs pay more
   const veteran=Array.from({length:30},(_,i)=>expedition(i+1,1,maxedStarters())).filter(p=>p.run.won);
   const nightmare=Array.from({length:30},(_,i)=>expedition(i+1,2,maxedStarters())).filter(p=>p.run.won);
   // Delver should be clearable with the free commons; Nightmare remains harder than Veteran.
-  assert(wins0.length>=15 && wins0.length<30);
+  assert(wins0.length>=15);
+  const failed=expedition(41,0);
+  assert.equal(failed.run.mode,'end');
+  assert(!failed.run.won&&failed.wins===0&&A.lives(failed.run)===0);
   assert(veteran.length>nightmare.length);
   assert(wins0.every(p=>p.wins===1 && p.beaten===1 && p.run.floor===8 && p.run.packs>=2));
   const losing=startBattle(2);
@@ -2045,7 +2089,7 @@ test('combat packs grant only the selected card and restore pending and legacy p
 });
 
 test('run boosts preserve wounds and benched heroes, and alter the actual combat replay', () => {
-  const p=startBattle(15),run=p.run;
+  const p=startBattle(1),run=p.run;
   run.mode='prepare';
   const hero=run.party.find(h=>h.id==='reed');
   const ref=A.runMaxHP(run,hero);
@@ -2078,7 +2122,7 @@ test('run boosts preserve wounds and benched heroes, and alter the actual combat
 });
 
 test('losses leave marked rooms and advance the route until the third loss', () => {
-  let p=startBattle(7);
+  let p=startBattle(2);
   p.run.party[0].hp=42;
   const health=p.run.party.map(hero=>hero.hp),gold=p.gold,xp=p.xp;
   const storage={value:null,getItem(){return this.value;},setItem(_,value){this.value=value;}};

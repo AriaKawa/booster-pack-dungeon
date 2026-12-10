@@ -386,7 +386,7 @@
     modal('How to play',`<div class="guide">
       <p><b>Recruit.</b> Click the seated hero at camp to choose an unlocked starter. Equip them in the Armory, or choose a Common item from the free Starter Equipment Pack. Win Starter Recruit Packs from expedition bosses to unlock more starting heroes. Buy themed packs and supplies at Pack Shop rooms on the dungeon map. You can add recruited allies at deployment. Use Upgrades to unlock more recruit packs and separate packs for Weapons, Armor and Charms. Each pack shows three cards. Choose one to keep. Standard recruit and equipment packs include a Rare-or-better option. Common recruits and equipment can be crafted with shards.</p>
       <p><b>Build a party.</b> Bring four heroes. Tanks guard space, Fighters brawl, Rangers shoot from range, Mages damage groups, and Supports keep allies standing. Use Party between fights to swap heroes, equip gear, open packs, or spend upgrade points. Heroes earn XP from cleared rooms. Each hero has an Ability, a Passive, or both, and a personal tree: stats and passives on one branch, ability changes on the other, and a choice of two capstones. Each hero can equip one item. Two heroes of one role, or four different roles, unlock a team synergy. Equip a relic to buff the whole party. Bosses and some elites drop new relics. Rarer heroes have more HP and attack.</p>
-      <p><b>Plan the fight.</b> Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage. You have three lives. A loss costs one life, marks the room on your map, and advances the route. You can retry the final boss while you still have lives. The third loss ends the expedition.</p>
+      <p><b>Plan the fight.</b> Follow the connected rooms from left to right. Choose a room and place your heroes anywhere in the deployment zone. They move and fight automatically. Backliners can retreat while firing. Pillars block shots and glowing fissures deal damage. You have three lives. A loss costs one life, marks the room on your map, and advances the route. You can retry the final boss while you still have lives. The third loss ends the expedition.</p>
       <p><b>Bring something home.</b> Bank rewards from every cleared room. Every two cleared rooms and each boss win earn a Camp Point. Spend them between expeditions. Cleared fights restore some HP; campfires restore more. The boss drops bonus packs. Duplicate recruits grant XP to that hero. Duplicates also award shards you can spend to craft a hero or item or to study.</p>
       <p class="quiet">Controls · click a hero then a spot in the deployment zone · <kbd>Space</kbd> pauses combat · <kbd>M</kbd> mutes</p>
     </div>`);
@@ -1390,10 +1390,10 @@
   ];
   const routeInkTime={line:1000,scribble:680,hold:380};
   const routeScribbles=[
-    'M5 15 Q23 11 48 12 Q54 13 48 16 L8 23 Q2 25 9 26 L49 26 Q54 26 48 29 L8 37 Q4 39 9 39 L50 36 Q54 35 48 39 L17 46',
-    'M8 12 L48 17 Q52 18 47 19 L5 22 Q2 23 8 24 L49 30 Q54 31 48 32 L8 36 Q5 38 10 39 L44 43',
-    'M6 15 Q20 11 47 10 Q51 10 47 13 L10 24 Q5 26 12 25 L50 25 Q55 25 48 28 L6 37 Q4 38 10 40 L48 39 Q51 39 46 41 L23 46',
-    'M6 11 Q27 11 49 16 Q53 17 47 19 L8 22 Q3 23 8 24 L46 25 Q52 25 49 28 L7 35 Q3 36 9 37 L49 38 L31 45',
+    'M5 15 L21 11 48 12 53 16 8 23 4 26 49 26 53 29 8 37 5 39 50 36 52 40 11 48',
+    'M8 12 L26 13 48 12 53 16 8 22 5 25 49 25 53 28 9 38 14 40 49 35 51 39 12 46',
+    'M6 15 L22 11 47 10 51 13 10 24 6 26 48 28 52 30 8 37 5 39 49 38 52 42 15 46',
+    'M6 11 L20 14 49 17 52 19 8 22 5 25 49 25 52 29 8 36 5 39 49 39 52 41 13 45',
   ];
   const mapIcon=(name,cls='map-icon')=>{
     const ink=routeInkSymbols.indexOf(name);
@@ -1405,33 +1405,12 @@
     return `<span class="route-defeat-mark${fresh?' fresh':''}${legend?' defeat-legend':''}" aria-hidden="true">
       ${icon('heart','defeat-half left')}${icon('heart','defeat-half right')}</span>`;
   }
-  // Coordinates are percentages of the writing area, left to right across the scroll.
-  function roomSpot(room,layer,shift) {
+  // Coordinates share one column per floor, so ordered branches cannot cross.
+  function roomSpot(room,index,count) {
     const random=A.rng(room.seed^0x2f6b);
-    const lane=layer.length===1?50:18+room.lane*32;
-    const jitter=room.type==='boss'?0:1;
-    return [15+room.floor*11.4+shift+(random()-.5)*2.4*jitter,lane+(random()-.5)*9*jitter];
-  }
-  function routeInk([x,y],[endX,endY],bend,seed) {
-    const dx=endX-x,dy=endY-y,widthScale=3,length=Math.hypot(dx*widthScale,dy);
-    const nx=-dy/(length*widthScale),ny=dx*widthScale/length;
-    const random=A.rng(seed^0x51a927f3),lean=(random()-.5)*1.8;
-    const points=[[x,y]];
-    for(let step=1;step<=5;step++) {
-      const t=(step+(random()-.5)*.48)/6;
-      const offset=(lean+(random()-.5)*2.25)*Math.sin(Math.PI*t);
-      points.push([x+dx*t+nx*offset,y+dy*t+ny*offset+2*bend*t*(1-t)]);
-    }
-    points.push([endX,endY]);
-    const pair=point=>point.map(value=>value.toFixed(2)).join(' ');
-    let path='M'+pair(points[0]);
-    for(let i=0;i<points.length-1;i++) {
-      const a=points[Math.max(0,i-1)],b=points[i],c=points[i+1],d=points[Math.min(points.length-1,i+2)];
-      const control1=b.map((value,axis)=>value+(c[axis]-a[axis])/7);
-      const control2=c.map((value,axis)=>value-(d[axis]-b[axis])/7);
-      path+=' C'+pair(control1)+' '+pair(control2)+' '+pair(c);
-    }
-    return path;
+    const gap=count===2?42:33;
+    const y=50+(index-(count-1)/2)*gap+(count===1?0:(random()-.5)*4);
+    return [14+room.floor*11.45,y];
   }
   function vitals(party,selected,editable) {
     return party.map(h=>{
@@ -1445,44 +1424,45 @@
   }
   function map(drawClear=false) {
     const r=p.run, reachable=new Set(A.available(r).map(n=>n.id)), spots=new Map();
-    const spacing=A.rng(r.seed^0x2278f17c);
-    r.rooms.forEach((layer,floor)=>{
-      const shift=r.routeVersion===3&&floor>0&&floor<r.rooms.length-1?(spacing()-.5)*4:0;
-      layer.forEach(room=>spots.set(room.id,roomSpot(room,layer,shift)));
+    const layers=r.rooms.map((_,floor)=>A.routeLayer(r,floor));
+    const ahead=new Set(reachable);
+    for(const layer of layers.slice(r.floor)) for(const room of layer) {
+      if(ahead.has(room.id)) for(const next of A.routeTargets(r,room)) ahead.add(next.id);
+    }
+    for(const layer of layers) layer.forEach((room,index)=>{
+      spots.set(room.id,roomSpot(room,index,layer.length));
     });
-    const here=r.visits.at(-1), start=[3.8,50],losses=new Set(r.losses);
+    const here=r.visits.at(-1),start=[4,50],losses=new Set(r.losses);
     const fresh=drawClear&&!reduced.matches&&spots.has(here)?here:null;
     const visitedFrom=new Map(r.visits.map((id,i)=>[id,r.visits[i-1]??null]));
     const paths=[],trail=[];
-    const addLink=(from,to,seed)=>{
-      const a=from?spots.get(from.id):start,b=spots.get(to.id);
-      const bend=(((seed>>>0)%7)-3)*.75;
+    const addLink=(from,to)=>{
+      const [x1,y1]=from?spots.get(from.id):start,[x2,y2]=spots.get(to.id);
+      const d=`M${x1} ${y1}L${x2} ${y2}`;
       if(visitedFrom.get(to.id)===(from?.id??null)) {
-        const d=routeInk(a,b,bend,seed), tip=to.id===fresh;
-        trail.push(`<path d="${d}" class="ink-pressure${tip?' fresh-pressure':''}"/><path d="${d}" class="walked${tip?' fresh-ink':''}"/>`);
+        trail.push(`<path d="${d}" class="walked${to.id===fresh?' fresh-ink':''}"/>`);
         return;
       }
       const open=(from?.id??undefined)===here&&reachable.has(to.id);
-      const state=open?'next':(from?from.floor<r.floor:!!here)?'faded':'';
-      const [x1,y1]=a,[x2,y2]=b;
-      paths.push(`<path d="M${x1} ${y1}Q${(x1+x2)/2} ${(y1+y2)/2+bend} ${x2} ${y2}" class="${state}"/>`);
+      const state=open?'next':(from?!ahead.has(from.id):!!here)?'faded':'';
+      paths.push(`<path d="${d}" class="${state}"/>`);
     };
-    for(const room of r.rooms[0]) addLink(null,room,room.seed);
-    r.rooms.slice(0,-1).forEach((layer,i)=>layer.forEach(room=>{
-      const targets=A.routeTargets(r,room);
-      // Preserve ink from routes completed before adjacent lanes became required.
-      for(const next of r.rooms[i+1]) {
-        if(!targets.includes(next)&&visitedFrom.get(next.id)===room.id) targets.push(next);
-      }
-      for(const next of targets) addLink(room,next,room.seed^next.seed);
+    const drawnTargets=(targets,layer,from)=>{
+      const traveled=layer.find(room=>visitedFrom.get(room.id)===from);
+      return traveled&&!targets.includes(traveled)?[targets[0],traveled].filter(Boolean):targets;
+    };
+    for(const room of drawnTargets(A.routeStarts(r),layers[0],null)) addLink(null,room);
+    layers.slice(0,-1).forEach((layer,i)=>layer.forEach(room=>{
+      // Keep an older run's traveled line if it used a connection that is no longer offered.
+      for(const next of drawnTargets(A.routeTargets(r,room),layers[i+1],room.id)) addLink(room,next);
     }));
-    const nodes=r.rooms.flat().map(room=>{
+    const nodes=layers.flat().map(room=>{
       const [x,y]=spots.get(room.id),ok=reachable.has(room.id),done=visitedFrom.has(room.id);
       const bossId=room.bossId||(room.type==='boss'?A.encounter({...r,selected:room,bossRevision:1})[0].id:null);
       const name=bossId?A.ENEMIES[bossId].name:A.ROOMS[room.type].name;
       const glyph=mapIcon(bossId||room.type);
       const lost=losses.has(room.id),newMark=room.id===fresh;
-      const state=ok?'reachable':lost?'lost':done?'visited':room.floor<r.floor?'skipped':room.floor===r.floor?'off-route':'ahead';
+      const state=ok?'reachable':lost?'lost':done?'visited':room.floor<r.floor?'skipped':!ahead.has(room.id)?'off-route':'ahead';
       const mark=lost?defeatMark(newMark):done?`<svg class="route-scribble${room.id===fresh?' fresh':''}" viewBox="0 0 56 56" aria-hidden="true">
         <path pathLength="1" d="${routeScribbles[(room.seed>>>0)%routeScribbles.length]}"/></svg>`:'';
       return `<button class="route-node ${room.type} ${state}${bossId?' named-boss':''}" data-act="room" data-id="${room.id}"${bossId?` data-boss="${bossId}"`:''} style="--x:${x}%;--y:${y}%" ${ok&&!fresh?'':'disabled'}
@@ -1495,13 +1475,19 @@
     const boons=[relicCount&&plural(relicCount,'active relic'),r.ward&&'Ward +'+r.ward+' Shield',r.trained&&'Trained +'+r.trained*A.ROOM_EFFECTS.train+' attack'].filter(Boolean);
     const floor='Floor '+Math.min(r.rooms.length,r.floor+1)+' of '+r.rooms.length;
     set(`${top(floor,'hub',true)}<div class="route-screen">
-      <div class="route-viewport"><section class="route-table" aria-label="Dungeon Route"><div class="route-sheet">
-        <div class="route-plot"${fresh?` data-drawing aria-busy="true" style="--ink-draw:${routeInkTime.line}ms;--ink-mark:${routeInkTime.scribble}ms"`:''}>
-          <svg class="route-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths.join('')+trail.join('')}</svg>
-          ${entrance}${nodes}
+      <section class="route-table" aria-label="Dungeon Route">
+        <div class="route-paper">
+          <div class="route-viewport">
+            <div class="route-sheet">
+              <div class="route-plot"${fresh?` data-drawing aria-busy="true" style="--ink-draw:${routeInkTime.line}ms;--ink-mark:${routeInkTime.scribble}ms"`:''}>
+                <svg class="route-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths.join('')+trail.join('')}</svg>
+                ${entrance}${nodes}
+              </div>
+            </div>
+          </div>
+          <ul class="route-key" aria-label="Map legend">${legend}${losses.size?'<li>'+defeatMark(false,true)+'<span>Defeat</span></li>':''}</ul>
         </div>
-        <ul class="route-key" aria-label="Map legend">${legend}${losses.size?'<li>'+defeatMark(false,true)+'<span>Defeat</span></li>':''}</ul>
-      </div></section></div>
+      </section>
       <footer class="route-status">
         <details class="route-status-menu">
           <summary class="button small route-status-toggle">Expedition</summary>
@@ -1521,20 +1507,14 @@
       status.open=false;
       status.querySelector('summary').focus();
     });
-    const viewport=root.querySelector('.route-viewport');
-    const plot=viewport.querySelector('.route-plot');
-    const next=fresh?plot.querySelector('.route-scribble.fresh,.route-defeat-mark.fresh')?.closest('button'):plot.querySelector('.route-node.reachable');
-    if(next&&viewport.scrollWidth>viewport.clientWidth) {
-      const room=next.getBoundingClientRect(),frame=viewport.getBoundingClientRect();
-      viewport.scrollLeft=room.left-frame.left+(room.width-frame.width)/2;
-    }
+    const plot=root.querySelector('.route-plot');
     if(fresh) setTimeout(()=>{
       if(!plot.isConnected) return;
       plot.removeAttribute('data-drawing');
       plot.removeAttribute('aria-busy');
       for(const node of plot.querySelectorAll('.route-node.reachable')) node.disabled=false;
-      for(const ink of plot.querySelectorAll('.fresh-ink,.fresh-pressure,.route-scribble.fresh,.route-defeat-mark.fresh'))
-        ink.classList.remove('fresh-ink','fresh-pressure','fresh');
+      for(const ink of plot.querySelectorAll('.fresh-ink,.route-scribble.fresh,.route-defeat-mark.fresh'))
+        ink.classList.remove('fresh-ink','fresh');
     },routeInkTime.line+routeInkTime.scribble+routeInkTime.hold);
   }
 
@@ -1864,7 +1844,7 @@
   function battleWorker() {
     if(worker||workerFailed||typeof Worker!=='function') return worker;
     try {
-      worker=new Worker('js/party-sim-worker.js?v=branching-route2');
+      worker=new Worker('js/party-sim-worker.js?v=single-boss-route1');
       const stop=()=>{
         workerFailed=true;
         worker?.terminate();worker=null;

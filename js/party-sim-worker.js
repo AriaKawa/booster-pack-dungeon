@@ -9,7 +9,7 @@ importScripts(
   'party-arenas.js?v=hand-built1',
   'party-combat-rewards.js?v=pick-one1',
   'party-relics.js?v=treasure1',
-  'party-core.js?v=branching-route2',
+  'party-core.js?v=single-boss-route1',
   'party-movement.js?v=perf1',
   'party-locomotion.js?v=short-walk1',
   'party-battle.js?v=treasure1',

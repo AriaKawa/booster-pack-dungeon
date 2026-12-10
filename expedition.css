@@ -883,33 +883,32 @@ html,body{background:#120c08}
 #game.route-page .top .currencies span{
   padding-inline:2px;background:none;border:0;box-shadow:none;text-shadow:0 2px 3px #17130e
 }
-.route-screen{position:relative;min-height:100dvh}
-.route-viewport{
-  display:flex;width:100%;overflow:auto hidden;overscroll-behavior-inline:contain;
-  scrollbar-color:#a98658 #25231d
-}
+.route-screen,.route-table{position:relative;height:100dvh;min-height:400px}
 .route-table{
-  position:relative;flex:none;width:max(720px,100%);height:100dvh;min-height:370px;
   background:url('assets/ui/route-table-scroll.webp') center/100% 108% no-repeat,
     linear-gradient(110deg,#b99770,#e0c5a0) center/85% 67% no-repeat,#28261f;
 }
-.route-sheet{position:absolute;inset:17.5% 11% 18%;color:#352317}
-.route-plot{position:absolute;inset:5% 0 12%}
+.route-paper{
+  position:absolute;inset:16.5% 10.5% 18.5%;color:#352317;
+  display:grid;grid-template-rows:minmax(0,1fr) auto;gap:9px;
+  padding-bottom:clamp(7px,2dvh,19px)
+}
+.route-viewport,.route-sheet{position:relative;min-height:0;height:100%}
+.route-plot{position:absolute;inset:5% 0 7%}
 .route-paths{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.route-paths path{fill:none;stroke:#61452d;stroke-width:1.8;stroke-dasharray:2 6;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:.64}
+.route-paths path{fill:none;stroke:#61452d;stroke-width:1.65;stroke-dasharray:2.2 6.1;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:.64}
 .route-paths path.faded{opacity:.25}
 .route-paths path.walked{stroke:#932d2a;stroke-dasharray:none;stroke-width:2.3;opacity:.95}
-.route-paths path.ink-pressure{stroke:#932d2a;stroke-width:3.3;stroke-dasharray:9 17 4 11 13 19;opacity:.29}
 .route-paths path.next{stroke:#9a3d24;stroke-width:2.5;opacity:1}
 .map-icon,.map-seal,.legend-icon{display:block;background:url('assets/ui/map-icons.png') 0 0/400% 200% no-repeat;image-rendering:pixelated}
 .route-node{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;aspect-ratio:1;padding:0;
-  border:0;background:none;cursor:default;display:grid;place-items:center;width:clamp(32px,5.1%,57px)}
+  border:0;background:none;cursor:default;display:grid;place-items:center;width:clamp(23px,3.3%,40px)}
 .route-node .map-icon{width:100%;height:100%;opacity:.78}
-.route-node.boss{width:clamp(38px,6.4%,67px)}
+.route-node.boss{width:clamp(25px,3.8%,46px)}
 .route-node.boss .map-icon{opacity:.9}
-.route-node.named-boss{width:clamp(38px,6.2%,62px)}
+.route-node.named-boss{width:clamp(25px,3.8%,46px)}
 .route-node.named-boss .map-ink{pointer-events:none}
-.route-node.named-boss .route-label{min-width:88px;width:clamp(94px,10vw,130px);white-space:normal;text-align:center}
+.route-node.named-boss .route-label{width:clamp(64px,8.3vw,125px)}
 .route-node.named-boss.ahead .route-label{opacity:.77}
 .route-node.visited .map-icon{opacity:.56}
 .route-node.skipped .map-icon{opacity:.23}
@@ -925,26 +924,25 @@ html,body{background:#120c08}
 .route-plot[data-drawing] .route-paths .next{stroke:#61452d;stroke-width:1.8;opacity:.64}
 @media(prefers-reduced-motion:no-preference){
   .route-paths .fresh-ink{animation:route-ink-draw var(--ink-draw) ease-in-out both}
-  .route-paths .fresh-pressure{animation:route-ink-pressure .2s ease-out var(--ink-draw) both}
   .route-scribble.fresh path{stroke-dasharray:1 1;animation:route-ink-cross var(--ink-mark) ease-in-out var(--ink-draw) both}
 }
 @keyframes route-ink-draw{
   from{clip-path:inset(0 100% 0 0) stroke-box}
   to{clip-path:inset(0 0 0 0) stroke-box}
 }
-@keyframes route-ink-pressure{from{opacity:0}to{opacity:.29}}
 @keyframes route-ink-cross{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-.route-entrance{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:clamp(25px,5%,44px);aspect-ratio:1}
+.route-entrance{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:clamp(20px,3%,35px);aspect-ratio:1}
 .route-entrance .map-seal{width:100%;height:100%;filter:drop-shadow(0 2px 2px #22150868)}
-.route-label{position:absolute;top:100%;left:50%;translate:-50% 3px;white-space:nowrap;font:clamp(13px,1.4vw,18px)/1 'Vault Small',sans-serif;
-  color:#622f1b;text-shadow:0 1px #f9dfab;pointer-events:none}
+.route-label{position:absolute;top:100%;left:50%;translate:-50% 4px;width:clamp(49px,8.3vw,110px);
+  font:clamp(13px,1.25vw,18px)/1.04 'Vault Small',sans-serif;text-align:center;text-wrap:balance;
+  color:#622f1b;text-shadow:0 1px #f9dfab,1px 0 #ebc890,-1px 0 #ebc890;pointer-events:none}
 .route-node:focus-visible{outline:2px solid #b8481f;outline-offset:2px;border-radius:50%}
 .route-key{
-  position:absolute;inset:auto 0 5%;list-style:none;margin:0;padding:0;display:flex;justify-content:center;
-  flex-wrap:wrap;gap:5px clamp(10px,2vw,27px)
+  display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px clamp(8px,2vw,26px);
+  list-style:none;margin:0;padding:0
 }
-.route-key li{display:flex;align-items:center;gap:4px;font:400 clamp(14px,1.45vw,19px)/1 'Vault Small',sans-serif}
-.route-key .legend-icon{width:clamp(16px,2vw,24px);aspect-ratio:1}
+.route-key li{display:flex;align-items:center;gap:4px;font:400 clamp(13px,1.42vw,19px)/1 'Vault Small',sans-serif}
+.route-key .legend-icon{width:clamp(15px,2vw,24px);aspect-ratio:1}
 .route-status{
   position:absolute;right:var(--route-edge);bottom:clamp(10px,2dvh,24px)
 }
@@ -969,7 +967,10 @@ html,body{background:#120c08}
 @media(max-width:719px){
   #game.route-page .top{flex-wrap:wrap;column-gap:7px;row-gap:1px}
   #game.route-page .top strong{position:static;translate:none;flex:0 0 100%;order:2;text-align:center}
-  .route-table{width:max(720px,calc(100dvh * 1.35))}
+  .route-paper{inset:17.5% 8% 18.5%;gap:6px}
+  :is(.route-node,.route-node.named-boss) .route-label{
+    width:9.25vw;font-size:clamp(10px,2.2vw,12px);overflow-wrap:anywhere
+  }
 }
 
 /* ===== Card boards: relics and tactics written out on cards ===== */
