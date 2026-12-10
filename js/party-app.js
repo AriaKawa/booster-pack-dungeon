@@ -11,7 +11,8 @@
   const gearSilhouettesURL='assets/arena/gear-silhouettes.webp';
   const campUpgradesURL='assets/ui/camp-tree-dusk.webp';
   const difficultyBackdropURL='assets/ui/management-chapel.webp';
-  const routeArtURLs=['assets/ui/route-table-scroll.webp','assets/ui/map-icons.png'];
+  const routeInkSymbolsURL='assets/ui/route-ink-symbols.webp';
+  const routeArtURLs=['assets/ui/route-table-scroll.webp','assets/ui/map-icons.png',routeInkSymbolsURL];
   const difficultyOpponents=['guardian','knight','stag'];
   const state={screen:'hub',role:'All',owned:true,slot:0,partyPick:null,addSlot:false,gearHero:p.run?p.party[0]:A.selectedStarter(p),skillHero:p.party[0],gearSlot:'All',gearOwned:true,
     family:A.MONSTER_FAMILIES[0].id,pack:null,packReturn:'packs',selected:p.party[0],battle:null,scroll:0};
@@ -1379,9 +1380,14 @@
     const pack=A.combatPack(p);
     show(pack?.opened&&!pack.viewed?'combatReward':r.mode==='map'?'party':A.shopStock(p)?'dungeonShop':r.mode);
   }
-  const routeLink=(a,b,layer)=>Math.abs(a.lane-b.lane)<=1 || b.type==='boss' || !layer.some(q=>Math.abs(q.lane-a.lane)<=1);
   // Map icon cells in assets/ui/map-icons.png (4 x 2).
   const MAP_ICONS={battle:0,elite:1,treasure:2,camp:3,event:4,boss:5,entrance:7};
+  // Reading order of the hand-inked atlas, six cells per row.
+  const routeInkSymbols=[
+    'hollowheart','jelly-sovereign','veil-knight','velvet-temptress-boss','dawn-seraph','muck-warlord',
+    'ossuary-regent','winter-lich','gloam-manticore','caldera-atlas','ashen-duchess','spore-monarch',
+    'clockwork-titan','cinder-wyrm','queen','stag','shop',
+  ];
   const routeInkTime={line:1000,scribble:680,hold:380};
   const routeScribbles=[
     'M5 15 Q23 11 48 12 Q54 13 48 16 L8 23 Q2 25 9 26 L49 26 Q54 26 48 29 L8 37 Q4 39 9 39 L50 36 Q54 35 48 39 L17 46',
@@ -1390,8 +1396,9 @@
     'M6 11 Q27 11 49 16 Q53 17 47 19 L8 22 Q3 23 8 24 L46 25 Q52 25 49 28 L7 35 Q3 36 9 37 L49 38 L31 45',
   ];
   const mapIcon=(name,cls='map-icon')=>{
-    if(name==='shop') return icon('gold',cls+' map-shop-icon');
-    const i=MAP_ICONS[name];
+    const ink=routeInkSymbols.indexOf(name);
+    if(ink>=0) return atlasThumb({src:routeInkSymbolsURL,columns:6,rows:3,column:ink%6,row:Math.floor(ink/6)},cls+' map-ink');
+    const i=MAP_ICONS[name]??MAP_ICONS.boss;
     return `<i class="${cls}" style="background-position:${(i%4)/3*100}% ${Math.floor(i/4)*100}%" aria-hidden="true"></i>`;
   };
   function defeatMark(fresh=false,legend=false) {
@@ -1399,11 +1406,11 @@
       ${icon('heart','defeat-half left')}${icon('heart','defeat-half right')}</span>`;
   }
   // Coordinates are percentages of the writing area, left to right across the scroll.
-  function roomSpot(room,layer) {
+  function roomSpot(room,layer,shift) {
     const random=A.rng(room.seed^0x2f6b);
-    const lane=layer.length===1?50:20+room.lane*30;
+    const lane=layer.length===1?50:18+room.lane*32;
     const jitter=room.type==='boss'?0:1;
-    return [15+room.floor*11.4+(random()-.5)*2.4*jitter,lane+(random()-.5)*9*jitter];
+    return [15+room.floor*11.4+shift+(random()-.5)*2.4*jitter,lane+(random()-.5)*9*jitter];
   }
   function routeInk([x,y],[endX,endY],bend,seed) {
     const dx=endX-x,dy=endY-y,widthScale=3,length=Math.hypot(dx*widthScale,dy);
@@ -1438,14 +1445,18 @@
   }
   function map(drawClear=false) {
     const r=p.run, reachable=new Set(A.available(r).map(n=>n.id)), spots=new Map();
-    r.rooms.forEach(layer=>layer.forEach(room=>spots.set(room.id,roomSpot(room,layer))));
+    const spacing=A.rng(r.seed^0x2278f17c);
+    r.rooms.forEach((layer,floor)=>{
+      const shift=r.routeVersion===3&&floor>0&&floor<r.rooms.length-1?(spacing()-.5)*4:0;
+      layer.forEach(room=>spots.set(room.id,roomSpot(room,layer,shift)));
+    });
     const here=r.visits.at(-1), start=[3.8,50],losses=new Set(r.losses);
     const fresh=drawClear&&!reduced.matches&&spots.has(here)?here:null;
     const visitedFrom=new Map(r.visits.map((id,i)=>[id,r.visits[i-1]??null]));
     const paths=[],trail=[];
     const addLink=(from,to,seed)=>{
       const a=from?spots.get(from.id):start,b=spots.get(to.id);
-      const bend=(((seed>>>0)%7)-3)*1.2;
+      const bend=(((seed>>>0)%7)-3)*.75;
       if(visitedFrom.get(to.id)===(from?.id??null)) {
         const d=routeInk(a,b,bend,seed), tip=to.id===fresh;
         trail.push(`<path d="${d}" class="ink-pressure${tip?' fresh-pressure':''}"/><path d="${d}" class="walked${tip?' fresh-ink':''}"/>`);
@@ -1457,21 +1468,25 @@
       paths.push(`<path d="M${x1} ${y1}Q${(x1+x2)/2} ${(y1+y2)/2+bend} ${x2} ${y2}" class="${state}"/>`);
     };
     for(const room of r.rooms[0]) addLink(null,room,room.seed);
-    r.rooms.slice(0,-1).forEach((layer,i)=>layer.forEach(room=>r.rooms[i+1].filter(next=>
-      routeLink(room,next,r.rooms[i+1])||r.routeVersion===2&&(visitedFrom.get(next.id)===room.id||room.id===here&&reachable.has(next.id))).forEach(next=>{
-      addLink(room,next,room.seed^next.seed);
-    })));
+    r.rooms.slice(0,-1).forEach((layer,i)=>layer.forEach(room=>{
+      const targets=A.routeTargets(r,room);
+      // Preserve ink from routes completed before adjacent lanes became required.
+      for(const next of r.rooms[i+1]) {
+        if(!targets.includes(next)&&visitedFrom.get(next.id)===room.id) targets.push(next);
+      }
+      for(const next of targets) addLink(room,next,room.seed^next.seed);
+    }));
     const nodes=r.rooms.flat().map(room=>{
       const [x,y]=spots.get(room.id),ok=reachable.has(room.id),done=visitedFrom.has(room.id);
       const bossId=room.bossId||(room.type==='boss'?A.encounter({...r,selected:room,bossRevision:1})[0].id:null);
       const name=bossId?A.ENEMIES[bossId].name:A.ROOMS[room.type].name;
-      const glyph=bossId?`<img class="route-boss-portrait" src="${A.bosses.portrait(bossId)}" alt="" decoding="async">`:mapIcon(room.type);
+      const glyph=mapIcon(bossId||room.type);
       const lost=losses.has(room.id),newMark=room.id===fresh;
-      const state=ok?'reachable':lost?'lost':done?'visited':room.floor<r.floor?'skipped':'ahead';
+      const state=ok?'reachable':lost?'lost':done?'visited':room.floor<r.floor?'skipped':room.floor===r.floor?'off-route':'ahead';
       const mark=lost?defeatMark(newMark):done?`<svg class="route-scribble${room.id===fresh?' fresh':''}" viewBox="0 0 56 56" aria-hidden="true">
         <path pathLength="1" d="${routeScribbles[(room.seed>>>0)%routeScribbles.length]}"/></svg>`:'';
       return `<button class="route-node ${room.type} ${state}${bossId?' named-boss':''}" data-act="room" data-id="${room.id}"${bossId?` data-boss="${bossId}"`:''} style="--x:${x}%;--y:${y}%" ${ok&&!fresh?'':'disabled'}
-        ${tipAttrs(lost?name+' · Defeat':name,'Room '+(room.floor+1)+(ok?' · Reachable':lost?' · Life lost':done?' · Cleared':''))}>${glyph}${mark}
+        ${tipAttrs(lost?name+' · Defeat':name,'Room '+(room.floor+1)+(ok?' · Reachable':lost?' · Life lost':done?' · Cleared':state==='off-route'?' · No path from your last room':''))}>${glyph}${mark}
         ${ok||bossId?`<span class="route-label">${html(name)}</span>`:''}</button>`;
     }).join('');
     const entrance=`<span class="route-entrance" style="--x:${start[0]}%;--y:${start[1]}%">${mapIcon('entrance','map-seal')}</span>`;
@@ -1849,7 +1864,7 @@
   function battleWorker() {
     if(worker||workerFailed||typeof Worker!=='function') return worker;
     try {
-      worker=new Worker('js/party-sim-worker.js?v=rolled-shop1');
+      worker=new Worker('js/party-sim-worker.js?v=branching-route2');
       const stop=()=>{
         workerFailed=true;
         worker?.terminate();worker=null;

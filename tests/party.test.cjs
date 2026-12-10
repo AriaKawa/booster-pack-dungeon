@@ -15,7 +15,7 @@ function openAndPickFirst(profile,id,random) {
 function enterShop(profile,seed=10) {
   if(!profile.run) assert(A.start(profile,0,seed));
   const run=profile.run;
-  run.floor=run.rooms.findIndex(layer=>layer.some(room=>room.type==='shop'));
+  run.floor=run.rooms.flat().find(room=>room.type==='shop').floor;
   const room=A.available(run).find(node=>node.type==='shop');
   assert(room&&A.enter(profile,room.id));
   return room;
@@ -245,38 +245,91 @@ test('boss replay and formation survive reload on their saved encounter version'
   }
 });
 
-test('all floors offer three choices and keep random boss identities through reload', () => {
+test('new expeditions vary the room schedule and links while keeping key stops reachable', () => {
+  const schedules=new Set(),links=new Set(),bosses=new Set();
+  const shopFloors=[new Set(),new Set()],eliteFloors=new Set();
+  for(let seed=1;seed<=100;seed++) {
+    const rooms=A.route(seed),run={rooms,routeVersion:3};
+    assert.deepEqual(rooms,A.route(seed));
+    assert(rooms.every(layer=>layer.length===3));
+    assert(rooms[0].every(room=>room.type==='battle'));
+    assert(rooms[7].every(room=>room.type==='boss'));
+    assert.equal(new Set(rooms[7].map(room=>room.bossId)).size,3);
+    bosses.add(rooms[7].map(room=>room.bossId).join('/'));
+    const elite=rooms.findIndex(layer=>layer.every(room=>room.type==='elite'));
+    eliteFloors.add(elite);
+    assert.deepEqual(rooms[elite].map(room=>room.bossId).sort(),[...A.bosses.gatekeepers].sort());
+    const recovery=rooms[elite+1].find(room=>room.type==='camp'&&room.lane===1);
+    assert(recovery);
+    const shops=rooms.flat().filter(room=>room.type==='shop');
+    assert.equal(shops.length,2);
+    assert([1,2].includes(shops[0].floor)&&[5,6].includes(shops[1].floor));
+    assert(shops[0].lane===1&&shops[1].lane===1);
+    shops.forEach((room,i)=>shopFloors[i].add(room.floor));
+    assert(rooms.flat().filter(room=>room.type==='treasure').length>=2);
+    assert(rooms.flat().some(room=>room.type==='event'));
+    for(const stop of [...shops,recovery]) for(const room of rooms[stop.floor-1]) {
+      assert(A.routeTargets(run,room).includes(stop));
+    }
+    assert.deepEqual(A.routeTargets(run,rooms[6][1]),rooms[7]);
+    let reachable=rooms[0];
+    for(let floor=1;floor<8;floor++) {
+      reachable=[...new Set(reachable.flatMap(room=>A.routeTargets(run,room)))];
+      assert.equal(reachable.length,3);
+      for(const room of rooms[floor-1]) {
+        assert(room.next.every(lane=>Math.abs(lane-room.lane)<=1));
+        assert(A.routeTargets(run,room).length>=2);
+      }
+    }
+    schedules.add(JSON.stringify(rooms.map(layer=>layer.map(room=>room.type))));
+    links.add(JSON.stringify(rooms.map(layer=>layer[1].next)));
+  }
+  assert(schedules.size>70&&links.size>50&&bosses.size>20);
+  assert.deepEqual(eliteFloors,new Set([3,4]));
+  assert.deepEqual(shopFloors,[new Set([1,2]),new Set([5,6])]);
+
   const p=A.newProfile(),seed=44;
   assert(A.start(p,0,seed));
   assert.deepEqual(p.run.rooms,A.route(seed));
-  const variants=new Set();
-  for(let i=1;i<=25;i++) {
-    const floors=A.route(i);
-    assert(floors.every(layer=>layer.length===3));
-    assert.deepEqual(floors[3].map(room=>room.bossId).sort(),[...A.bosses.gatekeepers].sort());
-    assert.equal(new Set(floors[7].map(room=>room.bossId)).size,3);
-    variants.add(floors[7].map(room=>room.bossId).join('/'));
-  }
-  assert(variants.size>20);
-  for(let floor=0;floor<8;floor++) {
-    p.run.floor=floor;
-    p.run.lane=0;
-    assert.equal(A.available(p.run).length,3);
-  }
+  const origin=p.run.rooms[0].find(room=>room.next.length===2);
+  p.run.floor=1;p.run.lane=origin.lane;
+  p.run.visits.push(origin.id);
+  const [allowed]=A.available(p.run),blocked=p.run.rooms[1].find(room=>!origin.next.includes(room.lane));
+  assert.equal(A.available(p.run).length,2);
+  assert(!A.enter(p,blocked.id));
+  const reload=profile=>A.load({getItem:()=>JSON.stringify(profile)});
+  const q=reload(p);
+  assert.deepEqual(q.run.rooms,p.run.rooms);
+  assert.deepEqual(A.available(q.run),A.available(p.run));
+  assert(A.enter(q,allowed.id));
+  const legacy=structuredClone(p);
+  legacy.run.routeVersion=2;
+  for(const room of legacy.run.rooms.flat()) delete room.next;
+  const savedOld=reload(legacy);
+  assert.equal(savedOld.run.routeVersion,2);
+  assert.equal(A.available(savedOld.run).length,2);
+  assert(!A.enter(savedOld,blocked.id));
+  const oldPreview=structuredClone(p);
+  oldPreview.run.rooms[0][origin.lane].next.push(blocked.lane);
+  assert(!A.enter(reload(oldPreview),blocked.id));
+  legacy.run.mode='prepare';
+  legacy.run.selected=blocked;
+  assert.equal(reload(legacy).run.selected.id,blocked.id);
+
+  p.run.floor=7;p.run.lane=1;
   const finale=p.run.rooms[7][2];
   assert(A.enter(p,finale.id));
   assert.equal(A.encounter(p.run)[0].id,finale.bossId);
-  const db=new Map(),storage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
-  assert(A.save(p,storage));
-  assert.deepEqual(A.load(storage).run.rooms,p.run.rooms);
+  assert.deepEqual(reload(p).run.rooms,p.run.rooms);
 });
 
 test('the Mega Slime splits into two halves and four identical combatants before victory', () => {
   const p=A.newProfile();
   assert(A.start(p,0,44));
   const r=p.run;
-  r.floor=3;
-  assert(A.enter(p,r.rooms[3].find(room=>room.bossId==='jelly-sovereign').id)&&A.begin(p));
+  const boss=r.rooms.flat().find(room=>room.bossId==='jelly-sovereign');
+  r.floor=boss.floor;
+  assert(A.enter(p,boss.id)&&A.begin(p));
   const record=A.simulate(r);
   assert(record.won);
   const parts=new Map();
@@ -784,7 +837,7 @@ test('shop packs offer three distinct cards and grant only the picked option', (
 
 test('premium packs cost more, follow theme unlocks, and drop more often on later floors', () => {
   const qualities=['vanguard','vanguard-rare','vanguard-super-rare'];
-  for(const [tier,seed] of [10,1,2].entries()) {
+  for(const [tier,seed] of [9,2,3].entries()) {
     const p=A.newProfile();p.gold=1000;
     enterShop(p,seed);
     assert(!A.buy(p,'pathfinders'));
@@ -1523,9 +1576,8 @@ test('one relic affects every hero, survives a reload, and new ones drop after e
   assert(A.equipRelic(p,'hearth'));
   assert.equal(p.run.relic,'hearth');
   for(const h of p.run.party) assert.equal(h.hp,A.stats(A.HEROES[h.id],h.gear,h.talents).hp);
-  p.run.floor=3;
+  p.run.floor=p.run.rooms.findIndex(layer=>layer.every(room=>room.type==='elite'));
   const room=A.available(p.run)[0];
-  assert.equal(room.type,'elite');
   assert(A.enter(p,room.id));
   assert(A.begin(p));
   assert(!A.equipRelic(p,null));
@@ -1564,12 +1616,17 @@ test('Pack Shops appear on the route, stock unlocked packs, and persist purchase
   assert(!A.buy(p,'vanguard')&&!A.buyShopOffer(p,'gear','g0_0')&&!A.rerollShop(p));
   for(let seed=1;seed<=25;seed++) {
     const route=A.route(seed);
-    assert.deepEqual(route.map(row=>row.filter(room=>room.type==='shop').length),[0,1,0,0,0,1,0,0]);
-    assert(route[1].some(room=>room.type==='battle')&&route[5].some(room=>room.type==='battle'));
+    const shops=route.flat().filter(room=>room.type==='shop');
+    assert.equal(shops.length,2);
+    assert(shops.every(shop=>route[shop.floor].some(room=>room.type==='battle')));
   }
   const legacy=A.newProfile();
   assert(A.start(legacy,0,10));
-  legacy.run.rooms.flat().filter(room=>room.type==='shop').forEach(room=>{room.type='battle';});
+  legacy.run.routeVersion=2;
+  for(const room of legacy.run.rooms.flat()) {
+    delete room.next;
+    if(room.type==='shop') room.type='battle';
+  }
   legacy.run.floor=1;
   const midFight=A.available(legacy.run).find(room=>room.type==='battle');
   assert(A.enter(legacy,midFight.id)&&A.begin(legacy));
@@ -1578,8 +1635,8 @@ test('Pack Shops appear on the route, stock unlocked packs, and persist purchase
   assert.deepEqual(continued.run.rooms[1],legacy.run.rooms[1]);
   assert(continued.run.rooms[5].some(room=>room.type==='shop'));
 
-  const room=enterShop(p),initial=A.shopStock(p),startGold=p.gold;
-  assert.equal(room.floor,1);
+  const room=enterShop(p,9),initial=A.shopStock(p),startGold=p.gold;
+  assert([1,2].includes(room.floor));
   assert(!A.buy(p,'arcana'));
   assert(A.buy(p,'vanguard'));
   assert.equal(p.gold,startGold-A.packPrice(p,'vanguard'));
@@ -1625,11 +1682,11 @@ test('Pack Shops appear on the route, stock unlocked packs, and persist purchase
   assert(!A.rerollShop(restored)&&!A.buyShopOffer(restored,'gear',offers.gear));
   assert(A.utility(restored,'leave'));
   assert.equal(restored.gold,beforeLeave);
-  assert(restored.run.visits.includes(room.id)&&restored.run.floor===2);
+  assert(restored.run.visits.includes(room.id)&&restored.run.floor===room.floor+1);
   assert(!A.shopStock(restored)&&!A.buy(restored,'vanguard'));
   assert(A.open(restored,'vanguard',()=>0));
   restored.run.mode='map';
-  restored.run.floor=5;
+  restored.run.floor=restored.run.rooms.flat().filter(room=>room.type==='shop').at(-1).floor;
   const later=A.available(restored.run).find(node=>node.type==='shop');
   assert(A.enter(restored,later.id));
   assert(A.rerollShop(restored));
@@ -1637,11 +1694,11 @@ test('Pack Shops appear on the route, stock unlocked packs, and persist purchase
 
 test('random shop stock favors Standard packs and improves on later floors', () => {
   const sample=[[0,0,0],[0,0,0]];
-  for(let seed=1;seed<=160;seed++) for(const [i,floor] of [1,5].entries()) {
+  for(let seed=1;seed<=160;seed++) for(const i of [0,1]) {
     const p=A.newProfile();
     assert(A.start(p,0,seed));
-    p.run.floor=floor;
-    const shop=A.available(p.run).find(room=>room.type==='shop');
+    const shop=p.run.rooms.flat().filter(room=>room.type==='shop')[i];
+    p.run.floor=shop.floor;
     assert(A.enter(p,shop.id));
     const {packs}=A.shopStock(p);
     assert.equal(Object.values(packs).reduce((sum,count)=>sum+count,0),3);
@@ -1660,8 +1717,8 @@ test('a chest offers equipment, a relic, and sometimes a boost, and pays only th
     const p=A.newProfile();
     if(ownGear) for(const id of Object.keys(A.GEAR)) p.gear[id]=true;
     assert(A.start(p,0,46));
-    const r=p.run;r.floor=1;
-    assert(A.enter(p,A.available(r).find(room=>room.type==='treasure').id));
+    const r=p.run,room=r.rooms.flat().find(node=>node.type==='treasure');r.floor=room.floor;
+    assert(A.enter(p,room.id));
     return p;
   }
   const profile=enterChest(),run=profile.run,tiers=new Set();
@@ -1748,14 +1805,15 @@ test('expedition relics stack and elemental damage follows the matching attack a
 test('relics modify camp healing and room gold without changing the keepsake', () => {
   const p=A.newProfile();
   assert(A.start(p,0,18));
-  const r=p.run;r.floor=4;
+  const r=p.run;r.floor=r.rooms.findIndex(layer=>layer.every(room=>room.type==='elite'))+1;
+  const campFloor=r.floor;
   r.foundRelics=['pillow','levy'];
   assert(A.enter(p,A.available(r).find(room=>room.type==='camp').id));
   for(const hero of r.party) hero.hp=1;
   const oldGold=p.gold;
   assert(A.utility(p,'heal'));
   assert.equal(p.relic,null);
-  assert.equal(p.gold-oldGold,10+4*2+8);
+  assert.equal(p.gold-oldGold,10+campFloor*2+8);
   for(const hero of r.party) assert.equal(hero.hp,1+Math.ceil(A.runMaxHP(r,hero)*.78));
 });
 
@@ -1872,6 +1930,8 @@ test('corrupt saved routes are dropped or reset instead of crashing the game', (
   assert.equal(A.load(store(brokenFloor)).run,null);
   const badLayout=copy();badLayout.run.rooms[0][0].layout=99;
   assert.equal(A.load(store(badLayout)).run,null);
+  const badLink=copy();badLink.run.rooms[0][0].next=[0,8];
+  assert.equal(A.load(store(badLink)).run,null);
   const reward=copy();reward.run.mode='reward';delete reward.run.recent;
   assert.equal(A.load(store(reward)).run.mode,'map');
 });
@@ -2018,7 +2078,7 @@ test('run boosts preserve wounds and benched heroes, and alter the actual combat
 });
 
 test('losses leave marked rooms and advance the route until the third loss', () => {
-  let p=startBattle(15);
+  let p=startBattle(7);
   p.run.party[0].hp=42;
   const health=p.run.party.map(hero=>hero.hp),gold=p.gold,xp=p.xp;
   const storage={value:null,getItem(){return this.value;},setItem(_,value){this.value=value;}};

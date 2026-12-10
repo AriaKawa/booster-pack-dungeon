@@ -890,11 +890,11 @@ html,body{background:#120c08}
 }
 .route-table{
   position:relative;flex:none;width:max(720px,100%);height:100dvh;min-height:370px;
-  background:url('assets/ui/route-table-scroll.webp') center/100% 100% no-repeat,
+  background:url('assets/ui/route-table-scroll.webp') center/100% 108% no-repeat,
     linear-gradient(110deg,#b99770,#e0c5a0) center/85% 67% no-repeat,#28261f;
 }
-.route-sheet{position:absolute;inset:19% 12% 20%;color:#352317}
-.route-plot{position:absolute;inset:7% 0 12%}
+.route-sheet{position:absolute;inset:17.5% 11% 18%;color:#352317}
+.route-plot{position:absolute;inset:5% 0 12%}
 .route-paths{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .route-paths path{fill:none;stroke:#61452d;stroke-width:1.8;stroke-dasharray:2 6;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:.64}
 .route-paths path.faded{opacity:.25}
@@ -904,22 +904,16 @@ html,body{background:#120c08}
 .map-icon,.map-seal,.legend-icon{display:block;background:url('assets/ui/map-icons.png') 0 0/400% 200% no-repeat;image-rendering:pixelated}
 .route-node{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;aspect-ratio:1;padding:0;
   border:0;background:none;cursor:default;display:grid;place-items:center;width:clamp(32px,5.1%,57px)}
-img.map-shop-icon{object-fit:contain;background:none;image-rendering:pixelated}
-.route-node .map-shop-icon{padding:12%}
 .route-node .map-icon{width:100%;height:100%;opacity:.78}
 .route-node.boss{width:clamp(38px,6.4%,67px)}
 .route-node.boss .map-icon{opacity:.9}
-.route-node.named-boss{width:clamp(40px,6.4%,68px)}
-.route-boss-portrait{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;
-  filter:drop-shadow(0 1px 1px #2d211d9c);pointer-events:none}
-.route-node.ahead .route-boss-portrait{opacity:.73}
-.route-node:is(.skipped,.visited) .route-boss-portrait{opacity:.46}
-.route-node.reachable .route-boss-portrait{filter:drop-shadow(0 0 4px #ffe9ad) drop-shadow(0 2px 1px #42250c)}
-.route-node.reachable:hover .route-boss-portrait,.route-node.reachable:focus-visible .route-boss-portrait{scale:1.12}
+.route-node.named-boss{width:clamp(38px,6.2%,62px)}
+.route-node.named-boss .map-ink{pointer-events:none}
 .route-node.named-boss .route-label{min-width:88px;width:clamp(94px,10vw,130px);white-space:normal;text-align:center}
 .route-node.named-boss.ahead .route-label{opacity:.77}
 .route-node.visited .map-icon{opacity:.56}
 .route-node.skipped .map-icon{opacity:.23}
+.route-node.off-route .map-icon{opacity:.31}
 .route-node.reachable{cursor:pointer}
 .route-node.reachable .map-icon{opacity:1;filter:drop-shadow(0 0 3px #ffefbe) drop-shadow(0 0 8px #ffce6c)}
 .route-node.reachable:hover .map-icon,.route-node.reachable:focus-visible .map-icon{scale:1.13}
